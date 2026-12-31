@@ -8,6 +8,7 @@ module.exports = {
         surface: "#0b101c", // layered card surface
         accent: "#22d3ee", // electric cyan
         viol: "#8b5cf6", // violet
+        sea: "#34d399", // natural green for climate content
       },
       fontFamily: {
         display: ["var(--font-display)", "ui-sans-serif", "system-ui", "sans-serif"],

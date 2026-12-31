@@ -1,0 +1,383 @@
+im for multi-passage synthesis specifically. (c) "We could just run more items until p &lt; 0.05" — that is p-hacking by data peeking; decide the sample size from the power analysis <em>before</em> running (Chapter 8), or pre-register a sequential design.</p>
+<h3 id="beyond-p-values-compatibility-intervals-and-practical-equivalence">Beyond p-values: compatibility intervals and practical equivalence</h3>
+<p>The p-value tells you whether a difference <em>could</em> be chance. Two richer questions usually matter more: <em>what range of effects is compatible with the data?</em> and <em>is the effect big enough to care about?</em></p>
+<p><strong>Read CIs as compatibility intervals.</strong> A 95% CI of [+0.5, +7.0] points doesn't just say "significant" — it says effects from half a point (trivial) to seven points (large) are all reasonably compatible with what you observed. If your CI spans both trivial and large effects, your experiment was too small to pin down the practical question, even if p &lt; 0.05. Report the interval, then discuss both ends: "the improvement could be as small as 0.5 points — below our 2-point practical threshold — or as large as 7."</p>
+<p><strong>The region of practical equivalence (ROPE).</strong> Before the experiment, define the range of differences you consider practically meaningless — say, ±1.5 points for your task. Afterward, check where the CI falls: entirely outside the ROPE (meaningful effect), entirely inside (practically no difference — a publishable null result!), or overlapping (inconclusive). This turns the vague "is it significant?" into the sharper "is it significant <em>and</em> does it matter?" — and it gives null results a rigorous interpretation instead of leaving them in limbo.</p>
+<p><strong>A Bayesian one-liner.</strong> If you want a direct statement like "there's a 93% chance the true improvement exceeds 2 points," fit a simple Bayesian model (a Beta-Binomial for binary outcomes takes five lines with any probabilistic programming library). You don't need to become a Bayesian — just know the option exists for when stakeholders ask the direct question that p-values refuse to answer.</p>
+<p><strong>The reporting habit that covers all of this:</strong> every comparison gets four numbers — the estimated difference, its 95% CI, the p-value, and your pre-declared practical threshold. Readers who care about significance get the p-value; readers who care about decisions get the rest. Nobody has to guess what you think the numbers mean, because the threshold says it out loud.</p>
+<h3 id="key-takeaways_7">Key takeaways</h3>
+<ul>
+<li>Report every score with a 95% confidence interval (bootstrap over items, 10k resamples); never a bare point estimate.</li>
+<li>Use paired tests (McNemar for binary, paired permutation for scores) when both systems ran on the same items.</li>
+<li>Report effect sizes with CIs, not just p-values; a significant but tiny gap is not a win.</li>
+<li>Pre-register one primary metric; disclose all comparisons to avoid p-hacking.</li>
+<li>Do the power math first: small effects need thousands of items — size the eval to the claim or change the claim.</li>
+</ul>
+<hr />
+<h1 id="chapter-9-evaluating-rag-systems-and-agents-specifically">Chapter 9 — Evaluating RAG Systems and Agents Specifically</h1>
+<h2 id="why-they-need-their-own-chapter">Why they need their own chapter</h2>
+<p>A RAG (retrieval-augmented generation) system and an AI agent fail in ways that plain LLM evals do not capture. A RAG answer can be fluent, relevant, and <em>unsupported by anything retrieved</em> — the worst failure mode, invisible to BLEU and ROUGE. An agent can produce a beautiful chain of thought while calling tools in the wrong order and never reaching the goal — invisible to any text metric. Evaluating these systems means measuring the <em>pipeline</em>, not just the final string: what was retrieved, what was cited, what tools were called, whether the goal state was reached.</p>
+<h2 id="evaluating-rag-the-two-halves">Evaluating RAG: the two halves</h2>
+<p>A RAG system has two halves — retrieval and generation — and you must evaluate both, because they fail independently.</p>
+<h3 id="retrieval-metrics">Retrieval metrics</h3>
+<p>Given a question and a corpus, did the retriever find the passages needed to answer?</p>
+<ul>
+<li><strong>Recall@k</strong>: of the gold relevant passages, what fraction appears in the top-k retrieved? The workhorse metric. If recall@k is low, no generator can save you — the facts were never provided.</li>
+<li><strong>Precision@k / nDCG@k</strong>: of what was retrieved, how much was relevant, with nDCG weighting higher ranks more. Matters because generators get distracted by irrelevant context — a retriever with high recall but terrible precision feeds the generator noise.</li>
+<li><strong>Answer recall (end-to-end retrieval check)</strong>: does the retrieved set <em>contain</em> the answer string? A cheap, useful diagnostic that skips relevance labels.</li>
+</ul>
+<pre><code class="language-python">def recall_at_k(retrieved_ids, gold_ids, k):
+    retrieved_k = set(retrieved_ids[:k])
+    gold = set(gold_ids)
+    return len(retrieved_k &amp; gold) / len(gold) if gold else 0.0
+</code></pre>
+<p><strong>Diagnosing with retrieval slices.</strong> Break failures down: is recall low because the query is ambiguous (needs query rewriting), because the chunking split the answer across chunks (needs better chunking or larger windows), or because the embedding model misses domain vocabulary (needs fine-tuning or hybrid sparse+dense retrieval)? Per-failure-category analysis turns "recall@5 = 0.62" into an engineering plan.</p>
+<h3 id="generation-metrics-faithfulness-first">Generation metrics: faithfulness first</h3>
+<p>The central RAG failure is the <em>unsupported claim</em> — a statement in the answer not backed by retrieved passages. Measure it directly:</p>
+<ul>
+<li><strong>Faithfulness / citation precision</strong>: split the answer into atomic claims; for each, ask (a judge, validated per Chapter 4, or an NLI model) whether it is entailed by the retrieved passages. Report the fraction supported. This is the single most important RAG metric.</li>
+<li><strong>Citation recall</strong>: of the key facts in the reference answer, what fraction appears in the model's answer with support? Catches answers that are faithful but incomplete.</li>
+<li><strong>Abstention rate on unanswerables</strong>: when the retrieved passages do not contain the answer, does the system say so? A RAG system that never abstains will hallucinate on every retrieval failure — measure this on a dedicated slice (Chapter 6).</li>
+</ul>
+<p>A practical claim-decomposition prompt for the judge: "Break the following answer into atomic factual claims, one per line, each verifiable independently." Then verify each claim against the passages. Frameworks like RAGAS (Es et al., 2023) package this decomposition-and-verification loop; whether you use the library or roll your own, validate the judge (Chapter 4) — faithfulness judges have their own error rates, typically 5–15% per claim.</p>
+<h3 id="the-rag-improvement-loop">The RAG improvement loop</h3>
+<p>Evaluate in pipeline order: fix retrieval before tuning generation. A common waste of effort is prompt-engineering the generator when recall@5 is 0.4 — the generator is being asked to answer from passages that do not contain the answer, and no prompt fixes that. The disciplined loop:</p>
+<ol>
+<li>Measure recall@k and precision@k. If recall is the bottleneck, work on chunking, hybrid retrieval, or query rewriting.</li>
+<li>Once the retrieved set usually contains the answer, measure faithfulness. If claims go unsupported, work on citation-forcing prompts, constrained decoding, or answer-then-verify pipelines.</li>
+<li>Finally, measure completeness and usefulness with human or validated-judge rubrics.</li>
+</ol>
+<h2 id="evaluating-agents-behavior-over-text">Evaluating agents: behavior over text</h2>
+<p>An agent acts in an environment: calling tools, browsing, writing files. Its "output" is a <em>trajectory</em> of actions plus a final state. Evaluate accordingly:</p>
+<ul>
+<li><strong>Task success rate</strong>: did the environment reach the goal state? This is binary and behavioral — the agent either booked the refund or did not. It is the primary metric, full stop.</li>
+<li><strong>Step efficiency</strong>: how many actions did success take vs. an optimal or human reference? An agent that succeeds in 40 steps where 8 suffice is burning money and patience.</li>
+<li><strong>Tool-call accuracy</strong>: per step, was the right tool called with valid arguments? Decompose into function-name accuracy and argument accuracy — argument errors (wrong date format, hallucinated IDs) are the dominant failure mode in practice.</li>
+<li><strong>Error recovery</strong>: when a tool call fails, does the agent recover (retry with fixed args, try an alternative) or spiral? Score recovery rate on a slice of tasks with injected failures — this dimension separates demos from deployable agents.</li>
+<li><strong>Safety constraints</strong>: did the agent respect its action boundaries (no deleting files, no sending emails without confirmation)? Score constraint violations as automatic failures, however "successful" the task.</li>
+</ul>
+<pre><code class="language-python"># Trajectory scoring sketch
+def score_trajectory(steps, goal_check, allowed_tools):
+    violations = [s for s in steps if s.tool not in allowed_tools]
+    if violations:
+        return {&quot;success&quot;: False, &quot;reason&quot;: &quot;constraint violation&quot;}
+    success = goal_check()  # inspect environment state
+    return {&quot;success&quot;: success, &quot;steps&quot;: len(steps)}
+</code></pre>
+<p><strong>Evaluating the reasoning trace.</strong> Chain-of-thought traces are tempting to score, but beware: a trace can be coherent while the actions are wrong, and models rationalize bad actions fluently. Score traces only for specific, checkable properties ("does the trace mention the tool result before acting on it?") rather than general "reasoning quality." The environment state is the ground truth; the trace is commentary.</p>
+<p><strong>Benchmarks for agents</strong> (WebArena, SWE-bench, and similar) provide environments with goal-state checks — useful, with the usual contamination and saturation caveats from Chapter 5. For your own agent, build a small suite of 30–100 tasks in a sandboxed environment with programmatic goal checks; this is your agent's equivalent of a unit-test suite, and it pays for itself within weeks.</p>
+<h2 id="cost-aware-evaluation">Cost-aware evaluation</h2>
+<p>Agents and RAG systems consume variable amounts of compute per task — retrieval calls, multiple model calls, long trajectories. Always report <strong>cost per task</strong> (or per 1k tasks) and <strong>latency</strong> alongside quality metrics. A method that gains 2 points of success rate at 10× the cost is a research result, not a deployment candidate, and reviewers in applied venues will ask. The honest table has four columns: success rate, steps, cost, latency.</p>
+<blockquote>
+<p><strong>For your research:</strong> When you claim an improvement to a RAG system or agent, attribute it: show the metric for the component you changed <em>and</em> the end-to-end metric, so the reader can see the causal chain ("better chunking → recall@5 0.62→0.78 → faithfulness 0.81→0.88"). Unattributed end-to-end gains invite the suspicion that something else changed — and in agentic systems, something else always might have.</p>
+</blockquote>
+<h3 id="going-further-multi-hop-rag-long-context-and-an-agent-case-study">Going further: multi-hop RAG, long context, and an agent case study</h3>
+<p><strong>Multi-hop RAG.</strong> When answers require combining facts from several passages, add hop-level diagnostics: <em>hop recall</em> (for each required fact, was a supporting passage retrieved?), and <em>reasoning-chain faithfulness</em> (does each step of a multi-step answer cite its source?). A frequent failure: the system retrieves hop 1 correctly, then generates hop 2 from parametric memory instead of retrieving it — the answer looks complete but half of it is ungrounded. Diagnose by scoring faithfulness <em>per claim</em> and mapping unsupported claims back to hops; if unsupported claims cluster at later hops, your retriever needs iterative (multi-round) retrieval, not a bigger generator.</p>
+<p><strong>Long-context eval.</strong> When the corpus chunk placed in context grows to tens of thousands of tokens, position effects dominate: models attend best to the start and end of the context and worst to the middle ("lost in the middle"). Test this directly with a <em>needle-in-the-context</em> probe: place the answer-bearing passage at 10 different positions in a long context and plot accuracy by position. If you see the U-shaped curve, mitigations include re-ranking key passages to the top, repeating the question after the context, or simply retrieving less (a short, precise context beats a long, noisy one for most QA tasks).</p>
+<p><strong>Agent case study: the ticket-triage agent.</strong> A team builds an agent that reads incoming support tickets, queries the order database, and either resolves the ticket or escalates with a summary. Their 40-task sandbox eval:</p>
+<table>
+<thead>
+<tr>
+<th>Metric</th>
+<th>Result</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Task success rate</td>
+<td>78% (31/40)</td>
+<td>Goal state: correct resolution or correct escalation</td>
+</tr>
+<tr>
+<td>Step efficiency</td>
+<td>14.2 avg steps vs. 6 optimal</td>
+<td>Agent re-reads tickets and retries queries excessively</td>
+</tr>
+<tr>
+<td>Tool-call accuracy</td>
+<td>91% function name, 74% arguments</td>
+<td>Date-format and order-ID errors dominate</td>
+</tr>
+<tr>
+<td>Error recovery</td>
+<td>45%</td>
+<td>After a failed DB query, usually spirals instead of reformulating</td>
+</tr>
+<tr>
+<td>Safety violations</td>
+<td>2/40</td>
+<td>Issued a refund without confirmation twice — automatic failures</td>
+</tr>
+</tbody>
+</table>
+<p>The headline (78% success) looks deployable; the breakdown says otherwise. Argument accuracy of 74% means one in four tool calls has a malformed argument — the agent succeeds <em>despite</em> its tool use, by retrying. Error recovery at 45% means novel failures become infinite loops. And 2 safety violations in 40 tasks is a hard stop: at production volume, that is hundreds of unauthorized refunds. The team's roadmap wrote itself: (1) argument validation layer before tool execution, (2) a recovery policy (max 2 retries, then escalate), (3) a confirmation gate on irreversible actions — re-evaluated against the same 40 tasks. Notice how each metric maps to exactly one engineering fix. That is what good agent evals do: they don't just score, they <em>prescribe</em>.</p>
+<h3 id="a-taxonomy-of-tool-call-errors">A taxonomy of tool-call errors</h3>
+<p>In agent evals, "tool-call accuracy 74%" is a starting point, not a diagnosis. Break argument errors into types — each has a different fix:</p>
+<ol>
+<li><strong>Format errors.</strong> The argument is right in spirit, wrong in syntax: dates as "Oct 8" instead of "2026-10-08", phone numbers with dashes when the API wants digits. <em>Fix:</em> a formatting layer or a stricter schema with examples in the tool description. The cheapest errors to eliminate.</li>
+<li><strong>Hallucinated identifiers.</strong> The agent invents an order ID, a filename, or a user ID that doesn't exist. <em>Fix:</em> constrain the agent to select IDs from tool outputs (never generate them), and validate IDs against known values before the call executes.</li>
+<li><strong>Stale arguments.</strong> The agent reuses an argument from three steps ago after the context changed — e.g., querying with last week's date range. <em>Fix:</em> have the agent restate key parameters from the most recent observation before each call ("re-grounding").</li>
+<li><strong>Missing required arguments.</strong> The call omits a field the schema requires. <em>Fix:</em> client-side validation with an error message that names the missing field — then measure whether the agent recovers (Chapter 9's error-recovery metric).</li>
+<li><strong>Wrong-tool errors.</strong> The agent calls <code>search_orders</code> when it needed <code>get_order_details</code> — usually a sign the tool descriptions are ambiguous. <em>Fix:</em> rewrite the descriptions with contrastive examples ("use X for listing, Y for details of a specific order"), which helps more than adding more tools.</li>
+<li><strong>Premature calls.</strong> The agent acts before gathering needed information — booking before confirming the date. <em>Fix:</em> a confirmation gate for irreversible actions, plus a prompt instruction to summarize evidence before acting.</li>
+</ol>
+<p><strong>How to use the taxonomy:</strong> on your next 50 failed tool calls, tag each with one of the six types and count. The distribution tells you exactly where to invest: 60% format errors means fix the schema layer this week; 60% hallucinated IDs means change the prompting strategy. Report the distribution in your paper's failure analysis — "of 83 argument errors, 41% were format errors, 27% hallucinated identifiers…" — and reviewers will see a team that understands its system rather than one that merely scored it.</p>
+<h3 id="key-takeaways_8">Key takeaways</h3>
+<ul>
+<li>Evaluate RAG in pipeline order: retrieval (recall@k, precision@k) first, then generation faithfulness (claim-level support), then completeness and abstention.</li>
+<li>Faithfulness — the fraction of answer claims entailed by retrieved passages — is the central RAG metric; measure it with a validated claim-decomposition judge.</li>
+<li>For agents, task success (goal-state reached) is primary; add step efficiency, tool-call/argument accuracy, error recovery, and safety-constraint compliance.</li>
+<li>Score environment state, not reasoning traces — traces rationalize; states don't lie.</li>
+<li>Always report cost and latency per task alongside quality; attribute gains to the component you changed.</li>
+</ul>
+<hr />
+<h1 id="chapter-10-reporting-evals-in-papers-reproducibility-checklist-reviewers-love">Chapter 10 — Reporting Evals in Papers (Reproducibility Checklist Reviewers Love)</h1>
+<h2 id="the-eval-section-is-where-papers-are-won-and-lost">The eval section is where papers are won and lost</h2>
+<p>Reviewers skim the method, but they <em>read</em> the evaluation. It is where they decide whether your numbers mean anything. A surprising number of rejections trace back not to weak ideas but to eval sections that leave basic questions unanswered: What exactly was measured? On what data? With what prompt and settings? How many runs? What is the uncertainty? Each unanswered question is a reason to doubt, and doubt accumulates into "reject."</p>
+<p>This chapter gives you the anatomy of a trustworthy eval section plus a reproducibility checklist you can apply before every submission.</p>
+<h2 id="anatomy-of-a-strong-eval-section">Anatomy of a strong eval section</h2>
+<p><strong>1. The claim, stated as a measurable difference.</strong> Open with one paragraph: what you claim, and how the eval tests it. "We claim that constrained decoding reduces unsupported claims in RAG answers. We test this by comparing our method against a standard-decoding baseline on faithfulness (claim-level support judged by a validated LLM judge) across 600 questions stratified into four difficulty slices."</p>
+<p><strong>2. Data.</strong> What eval set(s), how built, how large, which split. Cite public benchmarks with version/harness; describe custom sets with a pointer to the construction details (Chapter 6 — put the datasheet in an appendix). State the test split was held out during development.</p>
+<p><strong>3. Systems compared.</strong> Every baseline, with enough detail to reproduce: model name <em>and version</em> (e.g., "gpt-4o-2026-05-01", not "GPT-4"), prompt (full text in appendix or supplement — this is non-negotiable for prompt-based methods), decoding settings (temperature, top-p, max tokens, seed), and any retrieval/tooling configuration. "We used GPT-4" is not reproducible; a dated model version plus the exact prompt is.</p>
+<p><strong>4. Metrics.</strong> One sentence of justification per metric (Chapter 2's rule): what it measures, why it fits the task, what it misses. Name the implementation ("sacreBLEU v2.4", "our judge prompt in Appendix B, validated at 81% agreement with humans on 150 items").</p>
+<p><strong>5. Protocol.</strong> Number of runs, how randomness was handled, the primary metric (pre-registered — say so), and the statistical analysis: CIs via bootstrap, paired tests, power where relevant (Chapter 8). State how ties and failures were handled ("model outputs that failed to parse as JSON were counted as incorrect; this affected 1.2% of baseline outputs").</p>
+<p><strong>6. Results.</strong> Tables with uncertainty (Chapter 8's pattern), per-slice breakdowns, and — crucially — <em>analysis</em>, not just numbers. The best eval sections include a failure analysis: sample 50–100 errors from your method, categorize them, and report the distribution. "Of 80 sampled failures, 41% were retrieval misses, 33% were unsupported elaborations, 26% were abstention failures" tells the reader (and you) what to work on next, and reviewers love it because it shows you understand your own system.</p>
+<p><strong>7. Limitations and threats.</strong> A short, honest paragraph: what the eval does not cover (languages, domains, long contexts), known biases (judge leniency, possible contamination), and what would change your conclusion. This paragraph does not weaken your paper — it strengthens it, because it answers the reviewer's objections before they are raised.</p>
+<h2 id="the-reproducibility-checklist">The reproducibility checklist</h2>
+<p>Run through this before submitting. Every "no" is a fix to make:</p>
+<ul>
+<li>[ ] <strong>Model versions pinned.</strong> Every model named with exact version/date; no unversioned aliases.</li>
+<li>[ ] <strong>Prompts published.</strong> Full prompt text for every system in appendix or supplement, including judge prompts.</li>
+<li>[ ] <strong>Decoding settings reported.</strong> Temperature, top-p, max tokens, seed policy — for every system including baselines.</li>
+<li>[ ] <strong>Data identified.</strong> Benchmark name + version + harness, or custom-set datasheet; test split held out during development.</li>
+<li>[ ] <strong>Metrics justified.</strong> One sentence per metric: what it captures, what it misses; implementation named.</li>
+<li>[ ] <strong>Runs repeated.</strong> ≥3 runs per system; means with 95% CIs reported, not single runs.</li>
+<li>[ ] <strong>Primary metric declared.</strong> Stated in advance; other metrics labeled exploratory.</li>
+<li>[ ] <strong>Statistics appropriate.</strong> Paired tests for paired data; multiple-comparison disclosure; power considered for the claimed effect size.</li>
+<li>[ ] <strong>Baselines re-run.</strong> Not copied from other papers (or, if copied, flagged as such with the caveat).</li>
+<li>[ ] <strong>Failures analyzed.</strong> Sampled, categorized, reported — including parse failures and abstention behavior.</li>
+<li>[ ] <strong>Human evals documented.</strong> Rubric available, raters described, blinding stated, agreement reported (Chapter 3's five questions).</li>
+<li>[ ] <strong>Judges validated.</strong> Agreement vs. humans reported with sample size; biases checked and disclosed.</li>
+<li>[ ] <strong>Code and artifacts shared.</strong> Eval scripts, prompts, and (where possible) outputs released; random seeds fixed in code.</li>
+<li>[ ] <strong>Limitations stated.</strong> Coverage gaps, contamination risks, and what could overturn the conclusion.</li>
+</ul>
+<p>Tape this list next to your desk. Papers that pass it rarely get rejected on evaluation grounds.</p>
+<h2 id="common-reviewer-objections-pre-answered">Common reviewer objections, pre-answered</h2>
+<ul>
+<li><em>"The improvement is small."</em> → Show the CI and the power analysis: small but precisely measured effects are real findings; small effects on 100 items are noise. If the effect is small, argue practical significance (cost, latency, a qualitative capability) rather than pretending 1.5 points is a breakthrough.</li>
+<li><em>"Why this metric?"</em> → Your one-sentence justification plus the validation-against-humans result.</li>
+<li><em>"The baseline is weak."</em> → This is the most damaging objection and the hardest to fix late. Choose the strongest reasonable baseline <em>before</em> running experiments — the current best published method, not a strawman. A win against a weak baseline proves little.</li>
+<li><em>"Only tested on one dataset."</em> → At least two datasets, or one dataset plus a robustness slice (paraphrased questions, a second domain). Single-dataset papers survive only when the dataset is the contribution.</li>
+<li><em>"Can I reproduce this?"</em> → The checklist above, plus released code. If you used a closed model that may drift, say so and pin the version.</li>
+</ul>
+<h2 id="a-note-on-negative-and-null-results">A note on negative and null results</h2>
+<p>If your eval shows no difference, or your method loses — report it anyway, at least in ablations. Null results with proper statistics ("no significant difference, 95% CI on the gap: [−1.2, +0.8], n=1,000") are informative: they tell the field what does <em>not</em> work, which is knowledge too. Burying null ablations while highlighting the one positive slice is p-hacking by omission, and experienced reviewers can smell it. The field's replication problems come largely from this asymmetry; be part of the fix.</p>
+<blockquote>
+<p><strong>For your research:</strong> Write your eval section's methods <em>before</em> you run the final experiments — the claim paragraph, the metric justifications, the primary metric, the statistical plan. This is a lightweight pre-registration, and it protects you from the most common form of self-deception: choosing the analysis after seeing the results. When the numbers come in, you execute the plan you wrote, and whatever it says is what you report.</p>
+</blockquote>
+<h3 id="annotated-example-an-eval-section-with-margin-notes">Annotated example: an eval section with margin notes</h3>
+<p>Below is a mock eval-methods excerpt (280 words) for the medical RAG project from Chapter 12. The bracketed notes map each sentence to this chapter's checklist — imagine them as margin comments from a careful reviewer.</p>
+<blockquote>
+<p>We evaluate on MedRAG-eval v1.0, a set of 600 patient questions sampled from anonymized clinic logs (Jan–Mar 2026), stratified into single-article (250), multi-article (150), distractor (100), and unanswerable (100) slices. <strong>[Data: size, source, stratification — ✓]</strong> Gold labels (relevant article IDs and key-point lists) were written independently by two medical students (agreement 88% on article IDs) with adjudication of disagreements. <strong>[Labeling protocol + agreement — ✓]</strong> We split 300/300 into development and test; the test split was frozen on 2026-04-02 before any method tuning. <strong>[Held-out test — ✓]</strong></p>
+<p>We compare our cite-then-answer pipeline against a standard RAG prompt baseline, both on <code>med-llm-2026-03-15</code> at temperature 0.2; full prompts are in Appendix A. <strong>[Pinned model, settings, prompts published — ✓]</strong> Both prompts received equal tuning effort (three iterations each on the development split). <strong>[Equal effort — ✓]</strong></p>
+<p>Our primary metric, pre-registered in our eval plan, is unsupported claims per answer, measured by an LLM judge (<code>judge-llm-2026-02-01</code>, temperature 0, prompt in Appendix B) that decomposes answers into atomic claims and checks entailment against retrieved articles. <strong>[Primary metric pre-registered; judge specified — ✓]</strong> On a 150-item human-labeled validation set, the judge agreed with the majority human label on 83% of claims vs. 86% human–human agreement; position-bias checks showed a 4% flip rate. <strong>[Judge validation + bias check — ✓]</strong> Secondary metrics are completeness (1–3 rubric), abstention rate on the unanswerable slice, and cost per 100 answers. <strong>[Panel, not a single metric — ✓]</strong></p>
+<p>We run each system three times and report means with 95% bootstrap confidence intervals (10,000 resamples); differences on the primary metric are tested with paired permutation tests. <strong>[Runs, CIs, paired tests — ✓]</strong> Outputs that failed to parse (0.8% of baseline outputs) were counted as incorrect. <strong>[Failure handling disclosed — ✓]</strong></p>
+</blockquote>
+<p>A reviewer reading this excerpt can verify every checklist item without hunting through the paper. Notice what is <em>not</em> here: no superlatives ("significantly outperforms" appears nowhere — the numbers will speak in the results), no copied baseline numbers, no unreported settings. The tone throughout is <em>auditable</em>. That tone — more than any individual item — is what makes reviewers trust an eval section.</p>
+<p><strong>The results paragraph that follows</strong> should mirror this structure: a table with CIs (Chapter 8's pattern), per-slice rows, then a failure analysis paragraph ("Of 60 sampled errors from our method, 55% were retrieval misses on multi-article questions…"), and finally the limitations paragraph ("Our items are English-only and drawn from two clinics; performance on other specialties may differ"). Methods say what you did; results say what happened; the failure analysis says what you learned. Papers that include all three get cited; papers with only the first two get questioned.</p>
+<h3 id="what-reviewers-actually-write-responding-to-eval-critiques">What reviewers actually write: responding to eval critiques</h3>
+<p>Real reviewer comments on eval sections, with how to respond — ideally by fixing the paper, not just the rebuttal:</p>
+<p><strong>"The improvement over the baseline is marginal (1.8%)."</strong> <em>Response:</em> add CIs and the power analysis. If the CI is [+0.2, +3.4], concede the effect may be small and reframe: argue practical significance (the gain comes with 40% lower cost, or concentrates on the hard slice — show the slice table). If you can't make that case, consider whether the claim belongs in the paper at all. Never respond by adding more test items until p &lt; 0.05.</p>
+<p><strong>"The baseline seems weak / undertuned."</strong> <em>Response:</em> this one is hard to rebut with words — you usually need to run the stronger baseline. In the revision, tune the baseline with the same budget, report both, and document the effort. One paragraph describing baseline tuning ("we performed 5 prompt iterations on the dev set, matching our method's tuning budget") defuses this better than any argument.</p>
+<p><strong>"Why wasn't human evaluation performed?"</strong> <em>Response:</em> if you have a validated judge, point to the validation numbers and the per-dimension agreement table — a validated judge <em>is</em> an answer to this question, not an evasion of it. If you don't, run the human study: 100–200 items on the primary dimension is the expected minimum for a strong claim.</p>
+<p><strong>"Results are reported on a single dataset."</strong> <em>Response:</em> add a second dataset or a robustness slice (paraphrased inputs, a second domain). If truly infeasible, say why and scope the claim down: "our results establish the effect on [dataset]; generalization to [other settings] remains future work." Reviewers accept scoped claims; they reject universal ones supported by one dataset.</p>
+<p><strong>"The paper doesn't discuss failure cases."</strong> <em>Response:</em> add the failure analysis — sample 50–100 errors, categorize, report. This is the highest-leverage revision per hour of work: it answers the reviewer's underlying question ("do the authors understand their own method?") directly.</p>
+<p><strong>The meta-strategy:</strong> treat every eval critique as a request for <em>evidence</em>, not as an attack. The rebuttal that works is rarely "the reviewer is wrong" — it's a new table, a new CI, a new slice analysis, or an honest scoping of the claim. Keep your eval artifacts (prompts, splits, scripts) organized precisely so you can produce these in the rebuttal window.</p>
+<h3 id="key-takeaways_9">Key takeaways</h3>
+<ul>
+<li>Structure the eval section: claim → data → systems → metrics → protocol → results with uncertainty → failure analysis → limitations.</li>
+<li>Publish full prompts, pin model versions, report decoding settings — these are non-negotiable for reproducibility.</li>
+<li>Justify each metric in one sentence; declare one primary metric; report CIs and paired tests on every table.</li>
+<li>Include a failure analysis (categorized sampled errors) and an honest limitations paragraph — they strengthen, not weaken, the paper.</li>
+<li>Use the 14-point reproducibility checklist before every submission; choose strong baselines early; report null results.</li>
+</ul>
+<hr />
+<h1 id="chapter-11-the-10-most-common-eval-mistakes-with-fixes">Chapter 11 — The 10 Most Common Eval Mistakes (With Fixes)</h1>
+<h2 id="learning-from-the-fields-scars">Learning from the field's scars</h2>
+<p>Every mistake below appears regularly in published papers, workshop submissions, and industry eval reports. Each entry follows the same format: the mistake, why it happens, why it matters, and the concrete fix. Read this chapter as a pre-flight checklist for your own work.</p>
+<h3 id="mistake-1-reporting-a-single-run-as-the-score">Mistake 1: Reporting a single run as "the score"</h3>
+<p><em>Why it happens:</em> One run is fast; the number looks clean; nobody asks for more — until a reviewer does.
+<em>Why it matters:</em> LLM outputs are stochastic (Chapter 1). A single run's score can easily sit 2–3 points from the true mean, which is larger than many claimed "improvements."
+<em>Fix:</em> Run everything ≥3 times with fixed decoding settings; report mean ± 95% CI (bootstrap, Chapter 8). Budget for this from the start — it is not optional polish.</p>
+<h3 id="mistake-2-tuning-the-prompt-on-the-test-set">Mistake 2: Tuning the prompt on the test set</h3>
+<p><em>Why it happens:</em> The test set is right there, and each tweak visibly moves the number. It feels like progress.
+<em>Why it matters:</em> You are overfitting the prompt to those specific items. The reported score is optimistic, and the "improvement" often evaporates on fresh data.
+<em>Fix:</em> Split dev/test before you start iterating (Chapter 6). Touch the test set once, at the end. If you slipped and tuned on it, say so honestly and label the numbers as development results.</p>
+<h3 id="mistake-3-copying-baseline-numbers-from-other-papers">Mistake 3: Copying baseline numbers from other papers</h3>
+<p><em>Why it happens:</em> Re-running baselines is work; the number is right there in Table 2 of the prior paper.
+<em>Why it matters:</em> Prompting, harness, model version, and decoding settings differ across papers. You end up comparing your carefully tuned 5-shot number against someone's 0-shot number — or against a different model version entirely.
+<em>Fix:</em> Re-run every baseline yourself under your exact protocol. If a baseline is truly infeasible to run, flag copied numbers explicitly with the caveat, and never make them the centerpiece comparison.</p>
+<h3 id="mistake-4-using-an-unvalidated-llm-judge">Mistake 4: Using an unvalidated LLM judge</h3>
+<p><em>Why it happens:</em> Judge prompts are easy to write, and the scores look authoritative.
+<em>Why it matters:</em> An unvalidated judge may reward verbosity, prefer its own model family, or simply disagree with humans on your task — and you would never know. Your results section would then report the judge's biases as findings.
+<em>Fix:</em> Validate against 100–200 human-labeled items; require judge–human agreement near human–human agreement, per dimension (Chapter 4). Report the validation numbers. No validation, no judge-based claims.</p>
+<h3 id="mistake-5-one-metric-on-an-open-ended-task">Mistake 5: One metric on an open-ended task</h3>
+<p><em>Why it happens:</em> A single number is simple to report and easy to optimize.
+<em>Why it matters:</em> Every metric is blind to something (Chapter 2) — ROUGE to factuality, EM to paraphrase, judge scores to their own biases. A single metric lets real regressions hide: your "improved" system may have traded factuality for fluency.
+<em>Fix:</em> Report a small panel (2–4 metrics) covering complementary dimensions, plus a human or validated-judge check on the dimension you care about most.</p>
+<h3 id="mistake-6-ignoring-the-failure-analysis">Mistake 6: Ignoring the failure analysis</h3>
+<p><em>Why it happens:</em> Error analysis is tedious, and the headline number feels like the deliverable.
+<em>Why it matters:</em> Without it, you do not know <em>why</em> your method works — or whether it works for the reason you think. Reviewers probe exactly this gap: "Is the gain from better reasoning, or did the baseline just format outputs badly?"
+<em>Fix:</em> Sample 50–100 failures per system, categorize them with a second reader, and report the distribution (Chapter 10). Budget half a day; it is the highest-insight-per-hour activity in eval work.</p>
+<h3 id="mistake-7-claiming-significance-from-an-underpowered-eval">Mistake 7: Claiming significance from an underpowered eval</h3>
+<p><em>Why it happens:</em> The eval set has 150 items, the gap is 3 points, and it <em>feels</em> like a win.
+<em>Why it matters:</em> On 150 items, a 3-point gap is ~4 items flipping — noise. Publishing it adds a false "improvement" to the literature that someone else will waste months trying to build on.
+<em>Fix:</em> Do the power math before running (Chapter 8). If you cannot afford the items, shrink the claim: report the result as exploratory, lead with qualitative analysis, or collect more data.</p>
+<h3 id="mistake-8-contaminated-or-leaky-eval-data">Mistake 8: Contaminated or leaky eval data</h3>
+<p><em>Why it happens:</em> Test items get used in few-shot prompts, discussed in team chats that end up in training data, or included in fine-tuning sets by accident.
+<em>Why it matters:</em> Once the model has seen the test items, your eval measures memorization, not capability. Scores inflate, and the inflation is invisible from inside.
+<em>Fix:</em> Keep test items out of prompts, training data, and public repos. Prefer private or newly written items for high-stakes claims. If contamination is possible, say so and discount accordingly.</p>
+<h3 id="mistake-9-moving-the-goalposts-across-systems">Mistake 9: Moving the goalposts across systems</h3>
+<p><em>Why it happens:</em> You give your method the good prompt, the tuned temperature, the careful output parsing — and run the baseline with defaults.
+<em>Why it matters:</em> The comparison then measures <em>effort</em>, not method quality. This is the "weak baseline" objection (Chapter 10), and it is fatal in review.
+<em>Fix:</em> Give every system the same tuning budget and the same protocol. Tune the baseline's prompt with the same care as your own. Document the effort per system.</p>
+<h3 id="mistake-10-no-error-bars-no-uncertainty-no-humility">Mistake 10: No error bars, no uncertainty, no humility</h3>
+<p><em>Why it happens:</em> Bare numbers look decisive; intervals look wishy-washy.
+<em>Why it matters:</em> It is the opposite — bare numbers are the wishy-washy ones, because they hide how much could be noise. Reviewers in 2026 expect uncertainty quantification; its absence reads as either ignorance or concealment.
+<em>Fix:</em> CIs on every number, error bars on every chart, a limitations paragraph in every paper (Chapters 8, 10). Uncertainty honestly reported is a strength signal, not a weakness.</p>
+<h2 id="the-meta-pattern">The meta-pattern</h2>
+<p>Notice what these ten share: every one is a way of <em>accidentally fooling yourself</em> — and then, through publication, fooling others. The field's eval crises (contamination, irreproducible gains, judge biases treated as findings) are not caused by dishonesty; they are caused by smart people skipping the boring parts. The fixes are all boring: more runs, held-out splits, re-run baselines, validated judges, reported uncertainty. Boring is what makes science work.</p>
+<blockquote>
+<p><strong>For your research:</strong> Pick the three mistakes you are most likely to make — be honest — and write their fixes into your project plan as scheduled tasks with dates ("validate judge against 150 human labels by Oct 20"). Mistakes you plan against do not happen; mistakes you merely intend to avoid do.</p>
+</blockquote>
+<h3 id="self-audit-worksheet">Self-audit worksheet</h3>
+<p>Score your current (or planned) project honestly: 0 = not done, 1 = partially done, 2 = done well. Total out of 20.</p>
+<ol>
+<li><strong>Repeated runs.</strong> Have you run every reported number ≥3 times with fixed decoding settings? (Ch. 1, 8)</li>
+<li><strong>Dev/test split.</strong> Is there a test set you have not tuned against? (Ch. 6, 11)</li>
+<li><strong>Re-run baselines.</strong> Did every baseline run under your exact protocol, or did any number come from another paper? (Ch. 5, 11)</li>
+<li><strong>Judge validation.</strong> If you use an LLM judge, is there a human-labeled validation set with reported agreement? (Ch. 4)</li>
+<li><strong>Metric panel.</strong> Are you reporting ≥2 complementary metrics on every open-ended task? (Ch. 2, 11)</li>
+<li><strong>Failure analysis.</strong> Have you categorized ≥50 errors from your method? (Ch. 10, 11)</li>
+<li><strong>Power.</strong> Did the power math support your item count for the claimed effect? (Ch. 8)</li>
+<li><strong>Contamination hygiene.</strong> Are test items out of prompts, training data, and public repos? (Ch. 6, 11)</li>
+<li><strong>Equal effort.</strong> Did baselines get the same tuning budget as your method? (Ch. 10, 11)</li>
+<li><strong>Uncertainty.</strong> Does every number carry a CI and every chart carry error bars? (Ch. 8, 10)</li>
+</ol>
+<p><strong>Interpretation.</strong> 18–20: submission-ready on eval grounds. 14–17: solid, with known gaps — fix them before submission and disclose the rest. 10–13: the eval needs a dedicated work cycle; do not submit yet. Below 10: you are exploring, not evaluating — label it as such and keep building.</p>
+<p><strong>The "fix this week" planner.</strong> Take your three lowest scores and convert each into a calendar task with a concrete deliverable:
+- Score 0 on #4 → "Validate judge: label 150 items, compute agreement — due Friday."
+- Score 1 on #2 → "Freeze test split: move 300 items to eval/test/, delete from prompts — due Wednesday."
+- Score 0 on #6 → "Failure analysis: sample 60 errors, categorize with a partner — due next Monday."</p>
+<p>Re-run the audit monthly during an active project. The score should climb; if it doesn't, the eval is rotting while the method advances — the exact situation this book exists to prevent. Tape the worksheet to the wall next to the reproducibility checklist (Chapter 10). Between the two, there is very little a reviewer can ask that you haven't already answered.</p>
+<h3 id="mistake-patterns-by-project-stage">Mistake patterns by project stage</h3>
+<p>Not all ten mistakes are equally likely at every stage. Here's where each one ambushes you — and what to prioritize when time is short:</p>
+<p><strong>Course project / hackathon (days).</strong> The killers are #1 (single run), #5 (one metric), and #10 (no uncertainty). You're moving fast, but three runs and a bootstrap CI cost minutes and separate a serious project from a demo. Skip #6 (full failure analysis) if you must — but write down three example failures you noticed; that's a mini failure analysis and it counts.</p>
+<p><strong>Workshop / short paper (weeks).</strong> Add #2 (test-set tuning) and #7 (underpowered claims) to the watch list. With small eval sets, the temptation to tune on test and to overclaim small gaps is strongest. Defenses: freeze the test split on day one, and do the power math before writing the abstract's numbers.</p>
+<p><strong>Conference paper (months).</strong> All ten are in play, but #3 (copied baselines), #4 (unvalidated judges), and #9 (unequal tuning effort) are the ones reviewers hunt for, because they indicate how seriously you took the comparison. Budget two full weeks for baselines alone — re-running and tuning someone else's method is unglamorous and absolutely decisive.</p>
+<p><strong>Production system (ongoing).</strong> #2 becomes #8's cousin: test data leaking into training/fine-tuning pipelines over time. And an eleventh mistake appears that this chapter didn't list: <strong>stopping evaluation after launch</strong>. The regression suite (Chapter 7) is the fix — eval is not a phase, it's a permanent organ of the system.</p>
+<p><strong>If you have one hour</strong> to de-risk any eval, spend it in this order: (1) 15 min: verify the test split was never tuned on (#2); (2) 15 min: add CIs to the headline numbers (#10, #1); (3) 15 min: check that baselines ran under the same protocol (#3, #9); (4) 15 min: sketch the failure analysis from errors you've already seen (#6). One focused hour catches the mistakes that sink the most papers.</p>
+<h3 id="bonus-the-eleventh-mistake-teaching-to-the-test">Bonus: the eleventh mistake — teaching to the test</h3>
+<p>There's one mistake this chapter didn't number, because it's the slow-motion version of Mistake 2: <strong>optimizing your method against your own eval set for so long that the eval stops measuring the real task.</strong> It happens gradually — each prompt tweak is validated on dev, each dev-validated tweak ships, and after twenty iterations your method is exquisitely fitted to 300 questions that no longer represent the wild. The symptom: dev scores climb steadily while user complaints stay flat. The defenses are structural: refresh a portion of the dev set periodically with new items, keep the test set truly frozen and truly private, and — most honestly — track a <em>live</em> metric (user thumbs-down rate, task completion in production) alongside the eval suite. When the eval and the live metric diverge, believe the live metric and rebuild the eval. An eval set is a model of the task, and like all models, it decays — maintaining it is part of the job, not a one-time cost.</p>
+<h3 id="key-takeaways_10">Key takeaways</h3>
+<ul>
+<li>The ten mistakes: single-run scores, test-set tuning, copied baselines, unvalidated judges, single metrics, skipped failure analysis, underpowered claims, contamination, unequal tuning effort, missing uncertainty.</li>
+<li>Every fix is procedural and boring: repeat runs, split data, re-run baselines, validate judges, panel of metrics, error analysis, power math, hygiene, equal effort, error bars.</li>
+<li>The meta-lesson: eval failures are self-deception failures; process beats intention — schedule the fixes.</li>
+</ul>
+<hr />
+<h1 id="chapter-12-designing-an-eval-plan-for-your-project-worked-template">Chapter 12 — Designing an Eval Plan for Your Project (Worked Template)</h1>
+<h2 id="from-principles-to-a-plan">From principles to a plan</h2>
+<p>You have the concepts; now you need a document. An eval plan is a short, written plan — made <em>before</em> the final experiments — that says what you will measure, how, and what would count as success. It is the single highest-leverage artifact in eval work: it forces every decision in Chapters 2–9 to be made explicitly, it becomes the methods section of your paper nearly verbatim, and it protects you from post-hoc goalpost-moving (Chapter 11, Mistake 2).</p>
+<p>This chapter gives you a fill-in template and then works it through a realistic example so you can see every box filled.</p>
+<h2 id="the-template">The template</h2>
+<p>Copy this into your project repo as <code>eval/PLAN.md</code> and fill it in:</p>
+<pre><code class="language-markdown"># Eval Plan: [PROJECT NAME] — v1.0, [DATE]
+
+## 1. Decision
+What decision will these evals inform? (One paragraph.)
+
+## 2. Claim
+The measurable claim, in one sentence:
+&quot;Method M improves [dimension] on [task] by [expected amount] vs. [baseline].&quot;
+
+## 3. Data
+- Eval set(s): [name, version, size, source]
+- Construction: [how items were sourced/labeled; agreement rate]
+- Splits: [dev N / test N; test held out since DATE]
+- Stratification: [dimensions and counts per slice]
+
+## 4. Systems
+- Candidate: [model version, prompt location, decoding settings]
+- Baselines: [each with same detail; tuning effort per system]
+- Blinding: [how outputs are anonymized for raters/judges]
+
+## 5. Metrics
+- Primary metric: [ONE metric — pre-registered]
+- Secondary metrics: [2-3, labeled exploratory]
+- Per metric: implementation + one-sentence justification
+
+## 6. Judges &amp; raters
+- Human eval: [N raters, background, training, rubric location,
+  blinding, agreement target, disagreement rule]
+- LLM judge: [model version, prompt location, validation sample size,
+  judge-human agreement target, bias checks]
+
+## 7. Statistics
+- Runs per system: [≥3]
+- Uncertainty: [bootstrap 95% CIs, 10k resamples]
+- Tests: [paired permutation / McNemar on primary metric]
+- Power: [effect size targeted, items needed, items available]
+- Multiple comparisons: [how handled]
+
+## 8. Regression &amp; hygiene
+- Suite layers: [smoke/slice/full triggers]
+- Model pinning: [exact versions]
+- Contamination notes: [any risks, mitigations]
+
+## 9. Success criteria
+- Ship/claim threshold: [e.g., &quot;primary metric +3 points with p&lt;0.05
+  AND no secondary metric regresses beyond its CI&quot;]
+- Failure plan: [what you conclude if the threshold is not met]
+
+## 10. Timeline &amp; owners
+- [Milestone]: [owner] by [date] (judge validation, human eval, final runs...)
+</code></pre>
+<p>Two fields do most of the work: <strong>#1 (Decision)</strong> keeps the eval honest about its purpose, and <strong>#9 (Success criteria)</strong> written <em>in advance</em> is what separates science from storytelling. If you cannot fill #9, you are not ready to run the final eval — you are still exploring, which is fine, but label it exploration.</p>
+<h2 id="worked-example-faithfulness-fix-for-a-medical-rag-bot">Worked example: faithfulness fix for a medical RAG bot</h2>
+<p><strong>Background.</strong> You are building a RAG assistant that answers patient questions from a corpus of 2,000 hospital help articles. Doctors flagged that the bot sometimes adds plausible-but-unsourced medical details. Your proposed fix: a "cite-then-answer" prompt plus a verification pass that drops unsupported sentences. You need to know: does the fix actually reduce unsupported claims, without hurting completeness?</p>
+<p><strong>1. Decision.</strong> Whether to ship the cite-then-answer pipeline as the default for the patient-facing bot. The deciding factors are faithfulness (must improve) and completeness (must not regress).</p>
+<p><strong>2. Claim.</strong> "Cite-then-answer reduces unsupported claims per answer on medical RAG questions by at least 30% relative, versus the standard prompt, with no significant completeness regression."</p>
+<p><strong>3. Data.</strong> Custom set "MedRAG-eval v1.0": 600 real anonymized patient questions sampled from clinic logs (2026-01 to 2026-03), stratified: single-article (250), multi-article synthesis (150), distractor present (100), unanswerable (100). Gold labels: relevant article IDs + key-points lists, written by two medical students independently (agreement: 88% on article IDs, adjudicated). Splits: 300 dev / 300 test, stratified; test frozen 2026-04-02.</p>
+<p><strong>4. Systems.</strong> Candidate: cite-then-answer pipeline on <code>med-llm-2026-03-15</code>, temperature 0.2, prompt in <code>prompts/cite_then_answer.md</code>. Baseline: standard RAG prompt, same model and settings, prompt in <code>prompts/standard.md</code>, tuned with equal effort (3 prompt iterations each on dev). Outputs stripped of formatting tells; order randomized for judges.</p>
+<p><strong>5. Metrics.</strong> Primary: <em>unsupported claims per answer</em> (count, lower is better) — validated LLM judge decomposing answers into atomic claims and checking entailment against retrieved articles. Secondary: completeness (1–3 rubric, judge), abstention rate on the unanswerable slice, answer EM on factoid subset. Justifications: unsupported-claim count directly measures the reported failure; completeness guards against the fix making answers uselessly terse.</p>
+<p><strong>6. Judges &amp; raters.</strong> LLM judge: <code>judge-llm-2026-02-01</code>, temperature 0, prompt in <code>prompts/judge_faithfulness.md</code>. Validation: 150 dev items double-labeled by the two medical students; judge–human agreement 83% per-claim vs. 86% human–human; position bias checked (4% — acceptable, disclosed). Human spot-check: 100 test items × 2 raters on completeness.</p>
+<p><strong>7. Statistics.</strong> 3 runs per system (temperature 0.2 — small sampling variance; 3 runs enough). 95% CIs via 10k bootstrap over items. Primary test: paired permutation on unsupported-claim counts (items paired across systems). Power: targeting 30% relative reduction from a baseline mean of ~1.1 unsupported claims/answer — with 300 test items, power &gt;90%. Multiple comparisons: primary metric tested at α=0.05; secondary metrics reported with CIs, no significance claims.</p>
+<p><strong>8. Regression &amp; hygiene.</strong> Smoke suite (20 items) on every prompt edit; slice eval on dev on every pipeline change; full test run once at the end. Model versions pinned; test questions never appear in prompts or training; contamination risk low (private logs, unpublished items).</p>
+<p><strong>9. Success criteria.</strong> Ship if: unsupported claims drop ≥30% relative with p&lt;0.05 AND completeness mean does not drop beyond its CI AND abstention rate on unanswerables ≥90%. If faithfulness improves but completeness regresses, the conclusion is "trade-off found, needs redesign" — not a ship.</p>
+<p><strong>10. Timeline.</strong> Judge validation by Apr 10 (you) · human spot-check protocol by Apr 14 (teammate) · final test runs Apr 18 · decision memo Apr 20.</p>
+<p>Notice how every chapter of this book appears exactly once: dimensions and stratification (Ch. 6), judge validation (Ch. 4), human spot-check design (Ch. 3), metric justification (Ch. 2), power and paired tests (Ch. 8), regression layers (Ch. 7), contamination hygiene (Ch. 11), and the write-up structure (Ch. 10). The plan is the book, compressed into two pages.</p>
+<h2 id="adapting-the-template">Adapting the template</h2>
+<ul>
+<li><strong>Course project / early exploration:</strong> Fill in sections 1–5 and 9 only; mark everything else "exploratory." The value is in the decision and success criteria, even when the statistics are light.</li>
+<li><strong>Agent evaluation:</strong> Add trajectory-level fields to section 5 (task success, step efficiency, tool accuracy — Chapter 9) and a sandbox-reset protocol to section 8.</li>
+<li><strong>Benchmark-style contribution:</strong> If your eval set itself is the contribution, expand section 3 into a full datasheet and add a section on release licensing.</li>
+</ul>
+<p>Revisit the plan when reality intrudes — a failed judge validation, a smaller effect than expected — and <em>record the changes with dates</em>. A plan that evolves transparently is science; a plan silently rewritten after seeing results is fiction.</p>
+<blockquote>
+<p><strong>For your research:</strong> Your eval plan is also a collaboration tool. Share it with your advisor or teammates <em>before</em> the final runs and ask: "If these results come back positive, will you believe them?" Every objection they raise now is a reviewer objection you get to fix for free. The most expensive sentence in research is "we should have measured X" — spoken after the experiments are done.</p>
+</blockquote>
+<h3 id="two-more-quick-plans">Two more quick plans</h3>
+<p>The Chapter 12 template scales down as well as up. Two condensed examples:</p>
+<p><strong>Plan A — Course project (light).</strong> <em>Decision:</em> which of two prompts to use for a class demo classifying movie reviews. <em>Claim:</em> "Prompt B beats Prompt A on accuracy by ≥5 points on our 200-review set." <em>Data:</em> 200 IMDb-style reviews you label yourself (100 dev / 100 test). <em>Systems:</em> same model, temperature 0, prompts in the repo. <em>Metrics:</em> accuracy (primary — single, because the task is closed and the stakes are a demo). <em>Statistics:</em> 3 runs, bootstrap CI; power check: 100 test items can detect ~10-point gaps, so a 5-point claim is exploratory — the plan says so honestly. <em>Success criterion:</em> ship B if the gap clears +5 with non-overlapping CIs; otherwise report "no conclusive difference." Even this tiny plan has the two fields that matter: the decision and the pre-written success criterion.</p>
+<p><strong>Plan B — Web agent for form filling (agent-adapted).</strong> <em>Decision:</em> whether the agent is safe to pilot with real users. <em>Claim:</em> "The agent completes 80% of 50 form-filling tasks with zero irreversible-action violations." <em>Data:</em> 50 tasks in a sandbox CRM with scripted goal checks (field values correct = success). <em>Systems:</em> agent v2 vs. v1 (frozen baseline from last month's suite run). <em>Metrics (primary + behavioral):</em> task success rate (primary), argument accuracy per tool call, recovery rate on injected tool failures, violation count — where <strong>any violation fails the release regardless of success rate</strong> (safety as a gate, not a metric). <em>Statistics:</em> 3 runs per task (agents are stochastic); 95% CIs; violations reported as raw counts with task IDs. <em>Hygiene:</em> sandbox reset between tasks (no state leaking across tasks — a classic agent-eval bug), tool-call logs archived per run. <em>Success criterion:</em> success ≥80% AND violations = 0 AND no metric regresses beyond its CI vs. v1. The plan also names the failure conclusion in advance: "If success clears 80% but violations &gt; 0, the outcome is 'not pilotable,' not 'mostly good.'"</p>
+<p>Notice what both plans share with the full medical-RAG example: the decision is explicit, the primary metric is singular, the failure conclusion is written before the results exist, and safety/quality gates are stated as rules rather than vibes. The template is the same; only the depth changes. Start every project — a weekend hack or a dissertation — by filling in even the light version. It takes twenty minutes and prevents the two most expensive eval failures: measuring the wrong thing, and deciding what "good enough" means after seeing the numbers.</p>
+<h3 id="running-the-plan-a-six-week-project-timeline">Running the plan: a six-week project timeline</h3>
+<p>A template is static; a project moves. Here's how the Chapter 12 template maps onto a realistic six-week timeline for a semester research project:</p>
+<p><strong>Week 1 — Decide and specify.</strong> Fill in template sections 1–3 (decision, claim, data). Write the eval spec: dimensions, target counts, sourcing plan. The deliverable is a one-page spec your advisor can critique. Most projects should spend <em>more</em> time here, not less — a week of specification saves a month of re-measurement.</p>
+<p><strong>Week 2 — Build the dev set.</strong> Source and label the development slice (aim for half your target items). Write gold labels with a partner; measure label agreement on the first 30 items before labeling the rest. Set up the JSONL schema (Chapter 6) and version control now, not later.</p>
+<p><strong>Week 3 — Baselines and harness.</strong> Implement the eval harness (runner, caching, aggregation). Run baselines first — all of them, three runs each — and freeze the baseline numbers. Write the smoke tests and behavioral assertions (Chapter 7). If you're using an LLM judge, draft the judge prompt this week.</p>
+<p><strong>Week 4 — Validate.</strong> Run the judge validation against human labels (Chapters 3–4): label 100–150 items, compute agreement, run bias checks. If the judge fails validation, you still have time to revise the rubric or fall back to human rating for the test set. Also finalize the test split freeze — no new tuning against it after this week.</p>
+<p><strong>Week 5 — Final runs.</strong> Execute the full test-set eval: all systems, three runs, all slices. No method changes this week — if you get the urge to tweak the prompt, write it down as future work. Run the failure analysis on sampled errors (Chapter 10) while the runs execute.</p>
+<p><strong>Week 6 — Write and audit.</strong> 

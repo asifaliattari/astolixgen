@@ -3,14 +3,27 @@ import type { Metadata } from "next";
 import SectionHeading from "@/components/SectionHeading";
 import Reveal from "@/components/Reveal";
 import { posts } from "@/lib/data";
+import { CategoryNav, Pagination, PostCards, allCategories, paginate } from "@/components/BlogList";
 
 export const metadata: Metadata = {
+  openGraph: {
+    title: "Blog | AstolixGen",
+    description: "AstolixGen insights — practical notes on AI and automation, ocean and marine-pollution reporting, and scam-awareness guides.",
+    url: "https://astolixgen.com/blog",
+  },
+  twitter: {
+    card: "summary",
+    title: "Blog | AstolixGen",
+    description: "AstolixGen insights — practical notes on AI and automation, ocean and marine-pollution reporting, and scam-awareness guides.",
+  },
+  alternates: { canonical: "https://astolixgen.com/blog" },
   title: "Blog",
   description:
-    "AstolixGen insights — practical notes on AI, automation, data, IoT and what actually works for small businesses.",
+    "AstolixGen insights — practical notes on AI and automation, ocean and marine-pollution reporting, and scam-awareness guides.",
 };
 
-export default function BlogPage() {
+export default function BlogPage({ searchParams }: { searchParams: { page?: string } }) {
+  const { page, totalPages, items } = paginate(posts, searchParams.page);
   return (
     <>
       <section className="bg-grid bg-glow pt-16">
@@ -21,7 +34,7 @@ export default function BlogPage() {
               Insights, <span className="text-gradient">not hype.</span>
             </h1>
             <p className="mt-5 max-w-2xl text-lg leading-relaxed text-slate-400">
-              Practical notes on AI, automation, data and IoT — written from real work.
+              Practical notes on AI and automation, ocean and marine-pollution reporting, and scam-awareness guides — written from real work.
             </p>
           </Reveal>
         </div>
@@ -33,29 +46,12 @@ export default function BlogPage() {
           title="Latest posts"
           description="Short, honest reads on technology that actually helps businesses."
         />
-        <div className="mx-auto mt-10 grid max-w-4xl gap-5">
-          {posts.map((post, i) => (
-            <Reveal key={post.slug} delay={i * 80}>
-              <Link
-                href={`/blog/${post.slug}`}
-                className="card-border group block rounded-2xl p-6 transition-all duration-300 hover:-translate-y-1 hover:border-accent/40 sm:p-8"
-              >
-                <p className="text-xs text-slate-500">
-                  {post.date} · {post.readTime}
-                </p>
-                <h2 className="mt-2 font-display text-xl font-semibold text-white transition-colors group-hover:text-accent sm:text-2xl">
-                  {post.title}
-                </h2>
-                <p className="mt-2 leading-relaxed text-slate-400">{post.excerpt}</p>
-                <span className="mt-4 inline-flex items-center text-sm font-medium text-accent">
-                  Read article
-                  <svg className="ml-1.5 h-4 w-4 transition-transform group-hover:translate-x-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <path d="M5 12h14M13 6l6 6-6 6" />
-                  </svg>
-                </span>
-              </Link>
-            </Reveal>
-          ))}
+        <div className="mx-auto mt-8 max-w-4xl">
+          <CategoryNav categories={allCategories(posts)} />
+        </div>
+        <div className="mt-10">
+          <PostCards list={items} />
+          <Pagination page={page} totalPages={totalPages} basePath="/blog" />
         </div>
       </section>
     </>

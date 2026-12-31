@@ -1,0 +1,504 @@
+ss that won't embarrass you</h3>
+<p>A judge prompt is 20% of the work; the harness around it is the other 80%. Here's what production judge harnesses include:</p>
+<p><strong>Caching.</strong> Judge calls cost money and time. Cache every judge response keyed by a hash of (judge model version + judge prompt + item inputs). Re-running an eval should cost zero judge calls for unchanged items. A simple SQLite or JSONL cache works:</p>
+<pre><code class="language-python">import hashlib, json, sqlite3
+def judge_key(model, prompt, item):
+    h = hashlib.sha256()
+    h.update(json.dumps([model, prompt, item], sort_keys=True).encode())
+    return h.hexdigest()
+</code></pre>
+<p><strong>Robust parsing.</strong> Judges don't always return clean JSON — they add preamble, truncate, or "helpfully" reformat. Parse defensively: extract the first <code>{...}</code> block, retry once with "return ONLY the JSON object" appended, and log unparseable outputs for inspection rather than silently dropping them. Track your parse-failure rate; above ~2%, fix the prompt.</p>
+<p><strong>Retries and rate limits.</strong> Wrap calls with exponential backoff, jitter, and a max-retry budget. Run judging jobs idempotently so a crashed run resumes instead of restarting — at 10,000 items, a non-resumable job that dies at 90% is a painful lesson.</p>
+<p><strong>Cost tracking.</strong> Log tokens in/out per call and maintain a running cost estimate. A pairwise judge on long documents can cost $0.02–0.10 per comparison; 20,000 comparisons is real money. The harness should print projected cost <em>before</em> launching a full run, and support a <code>--sample N</code> flag for stratified pilot runs.</p>
+<p><strong>Separation of concerns.</strong> Keep four files distinct: the judge <em>prompt</em> (versioned text), the <em>runner</em> (API calls, caching, parsing), the <em>aggregation</em> (means, CIs, bias checks), and the <em>validation</em> (comparison against human labels). When the provider updates the judge model, you change one string (the model version) and re-run validation — not a tangle of edits across a notebook. This separation is also what makes the judge setup describable in a paper: "judge prompt v3, runner v1.2, validated 2026-04-10" is a reproducible method; a notebook with 40 cells is not.</p>
+<h3 id="key-takeaways_3">Key takeaways</h3>
+<ul>
+<li>LLM judges work by <em>applying</em> a clear rubric at scale — the rubric quality determines everything.</li>
+<li>Judge prompt anatomy: task, question, reference, candidate, full rubric, evidence-before-score, structured JSON output, low temperature.</li>
+<li>Validate every judge against 100–200 human-labeled items; require judge–human agreement near human–human agreement, per dimension.</li>
+<li>Design around known biases: randomize position, penalize verbosity, avoid judging your own model's outputs with itself, separate style from substance.</li>
+<li>Version the judge model and prompt; re-validate if either changes.</li>
+</ul>
+<hr />
+<h1 id="chapter-5-standard-benchmarks-mmlu-humaneval-and-friends">Chapter 5 — Standard Benchmarks: MMLU, HumanEval, and Friends</h1>
+<h2 id="what-benchmarks-are-for">What benchmarks are for</h2>
+<p>A benchmark is a fixed test set plus a scoring rule, shared across the field so that results are comparable. Benchmarks exist to answer "how capable is this model, in general?" — and they are genuinely useful for that: they compress thousands of judgments into one number, they let you compare against published results without re-running everyone's code, and they reveal broad strengths and weaknesses (a model great at code but poor at multilingual QA tells you something real).</p>
+<p>They are also the most misread numbers in AI. This chapter teaches you to read them like a reviewer: what each major benchmark measures, what its score does and does not prove, and the traps — contamination, saturation, prompt-sensitivity — that make leaderboard numbers slippery.</p>
+<h2 id="the-major-benchmarks-honestly-described">The major benchmarks, honestly described</h2>
+<p><strong>MMLU (Massive Multitask Language Understanding)</strong> — Hendrycks et al., 2021. ~16,000 multiple-choice questions across 57 subjects, from high-school math to professional law and medicine. The headline test of "broad knowledge and reasoning." <em>What it proves:</em> the model has absorbed a vast amount of factual and conceptual knowledge and can apply it in a multiple-choice format. <em>What it does not prove:</em> that the model reasons reliably (multiple choice lets models exploit surface cues and elimination strategies), that it would perform similarly on open-ended versions of the same questions, or that its knowledge is current. <em>Caveats:</em> it is the most contamination-suspected benchmark in existence — its questions are all over the training web. Treat small MMLU differences between models (1–3 points) as noise, not signal.</p>
+<p><strong>HumanEval</strong> — Chen et al., 2021. 164 hand-written Python programming problems, each with a function signature, docstring, and hidden unit tests; scored with pass@k. <em>What it proves:</em> the model can write short, self-contained functions that pass tests — a real, behavioral capability. <em>What it does not prove:</em> ability to work in large codebases, use unfamiliar APIs, debug, or write maintainable code. 164 problems is a small sample; the confidence interval on a pass@1 difference is wide (Chapter 8). <em>Caveats:</em> widely memorized; many models have effectively seen the problems. Also, docstring quality varies — some "failures" are ambiguous specifications, not model errors.</p>
+<p><strong>GSM8K</strong> — ~8,500 grade-school math word problems with numeric answers. Tests multi-step arithmetic reasoning; chain-of-thought prompting famously lifted scores dramatically (Wei et al., 2022). <em>What it proves:</em> step-by-step quantitative reasoning on well-specified problems. <em>Does not prove:</em> real-world mathematical problem-solving, where the hard part is formalizing the problem. Contamination concerns are serious here too.</p>
+<p><strong>SQuAD / TriviaQA</strong> — reading-comprehension and factual-QA benchmarks (Rajpurkar et al., 2016; Joshi et al., 2017). <em>What they prove:</em> extracting and recalling factual answers. <em>Caveat:</em> largely saturated — top models score near human performance, so they no longer discriminate between strong models. Useful as sanity checks, not as differentiators.</p>
+<p><strong>GLUE / SuperGLUE</strong> — collections of natural-language-understanding tasks (Wang et al., 2019). Historically central; now saturated and mostly of historical interest for LLM evaluation, though the <em>idea</em> — a suite of diverse tasks with one aggregate — lives on in HELM.</p>
+<p><strong>HELM (Holistic Evaluation of Language Models)</strong> — Liang et al., 2022. Not one benchmark but a framework evaluating many models across many scenarios with standardized metrics, emphasizing transparency about what was measured. <em>What it proves:</em> breadth across scenarios with honest reporting. Valuable as a model for <em>how to report</em> evals, not just as a score source.</p>
+<p><strong>MT-Bench</strong> — 80 multi-turn questions across 8 categories, scored by LLM judges with pairwise comparisons (Zheng et al., 2023). <em>What it proves:</em> conversational and instruction-following quality as judged by a strong model. <em>Does not prove:</em> anything the judge is blind to (see Chapter 4's biases — MT-Bench scores inherit them).</p>
+<h2 id="reading-a-benchmark-score-critically">Reading a benchmark score critically</h2>
+<p>When you see "Model X scores 86.4 on MMLU," run through this checklist:</p>
+<ol>
+<li><strong>Which split and which prompting?</strong> 5-shot? 0-shot? Chain-of-thought? Scores move several points with prompting, and papers do not always use the same setup. Compare only numbers produced under identical protocols — or better, re-run the benchmark yourself with a harness like EleutherAI's <code>lm-evaluation-harness</code>, which standardizes prompting.</li>
+<li><strong>Is the difference meaningful?</strong> On MMLU's ~16k questions, a 1-point gap is roughly 160 questions — but with prompt sensitivity and possible contamination, gaps under ~2 points between models are weak evidence. On HumanEval's 164 problems, a 5-point gap is about 8 problems — well within noise. Chapter 8 shows how to compute this properly.</li>
+<li><strong>Could it be contamination?</strong> Ask: was this benchmark public before the model's training cutoff? If yes, discount memorization-prone formats (multiple choice, short factual answers) heavily.</li>
+<li><strong>Is the benchmark saturated?</strong> If the top 10 models all score 90–92, the benchmark has stopped measuring differences between them. A new state-of-the-art claim on a saturated benchmark is unimpressive; reviewers know it.</li>
+<li><strong>Does the benchmark match your task?</strong> A high MMLU score does not predict good performance on <em>your</em> RAG system over <em>your</em> documents. Benchmarks measure general capability; your eval set (Chapter 6) measures fitness for your purpose. Papers need both: benchmarks for context, custom evals for the actual claim.</li>
+</ol>
+<h2 id="benchmarks-in-your-paper-how-to-use-them-well">Benchmarks in your paper: how to use them well</h2>
+<ul>
+<li><strong>Use them for positioning, not as your main result.</strong> "Our model reaches 71.2 on MMLU (5-shot), comparable to published numbers for X and Y" is good context. "Our method is better because MMLU went from 70.1 to 71.8" is a weak main claim — the gap is small, the benchmark may be contaminated, and it says nothing about your actual task.</li>
+<li><strong>Re-run baselines yourself</strong> rather than copying numbers from other papers, whenever feasible. Prompting and harness differences make copied numbers incomparable, and re-running protects you from accidentally comparing your 5-shot number to someone else's 0-shot number.</li>
+<li><strong>Report the harness and settings.</strong> "Evaluated with lm-evaluation-harness v0.4, 5-shot, temperature 0" lets anyone reproduce you. A bare number does not.</li>
+<li><strong>Prefer a small panel of diverse benchmarks</strong> over one headline number: one knowledge (MMLU), one reasoning (GSM8K or similar), one code (HumanEval), one aligned with your domain. Diversity of evidence beats depth on a single leaderboard.</li>
+</ul>
+<blockquote>
+<p><strong>For your research:</strong> Before citing a benchmark score as evidence, write the sentence "This score shows ___ about my system" and check that the blank is something the benchmark actually measures (per the descriptions above), not something you wish it measured. If you cannot fill the blank honestly, the score does not belong in your results — it belongs in an appendix, or nowhere.</p>
+</blockquote>
+<h3 id="contamination-how-it-happens-how-to-detect-it">Contamination: how it happens, how to detect it</h3>
+<p>Contamination deserves a deeper look because it is the quietest way a benchmark score becomes meaningless — and because "the model may have seen the test data" is now a default reviewer question.</p>
+<p><strong>How test data leaks into training.</strong> The mechanisms are mundane: (1) Benchmarks are published on the web; web-scale crawls ingest them. (2) Researchers discuss benchmark items in papers, blog posts, and GitHub issues — all crawled. (3) Few-shot examples from the test split get pasted into prompts that are logged and later trained on. (4) Fine-tuning datasets assembled from the web include benchmark items verbatim. None of this requires bad intent. A useful rule: <em>if a benchmark was public before a model's training cutoff, assume partial contamination and discount memorization-friendly formats</em> (multiple choice, short factual answers) accordingly.</p>
+<p><strong>Detection techniques.</strong> None is definitive, but together they build a picture:
+- <strong>Canary strings.</strong> Some benchmarks (e.g., BIG-bench) embed a unique "canary" GUID string with instructions not to train on it. Searching model outputs or training-data disclosures for the canary is a direct test — though it only works if the benchmark included one.
+- <strong>Ordering and perturbation tests.</strong> If a model scores dramatically higher on the original benchmark items than on paraphrased versions testing the same knowledge, memorization is likely: true understanding survives paraphrase, memorized strings do not.
+- <strong>Cutoff analysis.</strong> Compare performance on questions about events before vs. after the model's training cutoff. A model that "knows" 2021 benchmark questions far better than equally difficult 2024 questions it could not have memorized is showing its training data, not its reasoning.
+- <strong>Log-probability probes.</strong> For open-weight models, test items the model assigns suspiciously high likelihood to (relative to paraphrases) are candidates for memorized strings.</p>
+<p><strong>What to do about it.</strong> For high-stakes claims, don't rely on public benchmarks alone: keep a <strong>private holdout</strong> — items written after the model's cutoff, never published — and report those numbers alongside. Support <strong>dynamic benchmarks</strong> that regenerate items (new math problems, fresh questions) so memorization has a short half-life. And when you build your own eval set (Chapter 6), treat non-publication as a feature: an unpublished, private test set is contamination-proof by construction, which is a genuine methodological advantage worth stating in your paper.</p>
+<p><strong>Running benchmarks reproducibly.</strong> If you do report benchmark numbers, produce them yourself with a standard harness rather than copying them. The EleutherAI <code>lm-evaluation-harness</code> is the community standard:</p>
+<pre><code class="language-bash">pip install lm-eval
+lm_eval --model hf --model_args pretrained=&lt;model-id&gt; \
+  --tasks mmlu,gsm8k,humaneval --num_fewshot 5 --batch_size 8 \
+  --output_path results/
+</code></pre>
+<p>Report the harness version, the exact task names, and the few-shot count. Two papers reporting "MMLU 5-shot" from different harness versions can differ by a point from implementation details alone — pinning the harness is what makes your number comparable to the next person's.</p>
+<h3 id="reading-a-model-release-a-benchmark-report-card-critiqued">Reading a model release: a benchmark report card, critiqued</h3>
+<p>Imagine a model release blog post with this table:</p>
+<table>
+<thead>
+<tr>
+<th>Benchmark</th>
+<th>NewModel-X</th>
+<th>Competitor-Y</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>MMLU (5-shot)</td>
+<td>89.2</td>
+<td>87.9</td>
+</tr>
+<tr>
+<td>HumanEval (pass@1)</td>
+<td>92.1</td>
+<td>88.4</td>
+</tr>
+<tr>
+<td>GSM8K</td>
+<td>95.3</td>
+<td>94.1</td>
+</tr>
+</tbody>
+</table>
+<p>Impressive? Run the Chapter 5 checklist on it:</p>
+<ol>
+<li><strong>Which prompting?</strong> The post says "5-shot" for MMLU but doesn't specify for HumanEval or GSM8K — and doesn't say whether chain-of-thought was used for GSM8K (which moves scores ~10 points). Without that, the numbers are decorative.</li>
+<li><strong>Is the difference meaningful?</strong> MMLU gap: 1.3 points on ~16k questions ≈ 200 questions — but well within prompt-sensitivity and contamination noise. GSM8K gap: 1.2 points. Neither clears a skepticism threshold. The HumanEval gap (3.7 points on 164 problems ≈ 6 problems) is more interesting but still small-sample.</li>
+<li><strong>Contamination?</strong> All three benchmarks predate every current model's training data. The vendor doesn't mention decontamination analysis. Discount accordingly.</li>
+<li><strong>Saturation?</strong> GSM8K at 95.3 is near-ceiling — the benchmark has stopped discriminating. A "win" here is the least informative of the three.</li>
+<li><strong>Match to your task?</strong> None of these measures your RAG faithfulness, your agent's tool accuracy, or your summarizer's factuality. For a research claim about any of those, this table is context at best.</li>
+</ol>
+<p><strong>The corrected version</strong> you'd want to see: harness name and version, exact prompting per benchmark, decontamination statement, CIs or at least sample sizes, and — most importantly — a <em>custom eval</em> for whatever capability the release actually claims ("our model follows complex instructions better" needs an instruction-following eval, not MMLU). When you write your own paper's related-work or baseline sections, hold others' tables to this standard — and preemptively hold your own to it.</p>
+<h3 id="when-benchmarks-disagree-with-each-other">When benchmarks disagree with each other</h3>
+<p>A common confusion: Model A wins on MMLU but loses on HumanEval; which is "better"? The answer is that the question is malformed — the benchmarks measure different capabilities, and models have different strengths. A code-specialized model losing MMLU to a generalist while winning HumanEval is exactly what you'd expect, not a contradiction. When benchmarks disagree, don't average them into a meaningless composite; instead, ask which capability your task needs and weight that benchmark accordingly. And when <em>similar</em> benchmarks disagree (two QA benchmarks ranking models differently), suspect prompt-format differences or contamination asymmetry before concluding anything about the models — re-run both under your harness with identical prompting before theorizing.</p>
+<h3 id="key-takeaways_4">Key takeaways</h3>
+<ul>
+<li>Benchmarks answer "how capable is this model in general?" — useful for positioning, weak as a main research claim.</li>
+<li>Know what each measures: MMLU (broad MCQA knowledge), HumanEval (short function synthesis, behavioral), GSM8K (math word problems), MT-Bench (judge-scored conversation).</li>
+<li>Discount small gaps, suspect contamination on public benchmarks, ignore saturated leaderboards, and match the benchmark to your task.</li>
+<li>Re-run baselines with a standard harness and identical prompting; report harness version and settings.</li>
+<li>Your custom eval set (Chapter 6) carries your paper's main claim; benchmarks provide context.</li>
+</ul>
+<hr />
+<p><img alt="Evaluation pipeline: test dataset feeds into the language model, then a scoring step, then a metrics report" src="/learn/images/media-generation-book-20-fig1-0-ba456ab2-151c-499e-9e92-ff473cd748a9.webp" /></p>
+<h1 id="chapter-6-building-your-own-eval-set">Chapter 6 — Building Your Own Eval Set</h1>
+<h2 id="why-you-need-one">Why you need one</h2>
+<p>Standard benchmarks measure general capability. Your research makes a specific claim — "my retrieval method improves factuality on medical QA," "my prompting technique reduces hallucinations in summarization" — and no public benchmark tests exactly that. Reviewers know this, which is why the strongest papers build custom eval sets tailored to their claim. A well-built custom eval set is also the foundation of regression testing (Chapter 7) and the validation data for your judges (Chapter 4).</p>
+<p>Building one is real work: sourcing items, writing gold labels, deciding how many you need. This chapter is the field manual.</p>
+<h2 id="step-1-define-what-each-item-tests">Step 1: Define what each item tests</h2>
+<p>An eval item is not just "an input." It is a <em>probe for a specific capability or failure mode</em>. Before collecting anything, list the dimensions your claim touches and make sure your set covers each. Example: you claim your RAG system is more faithful than a baseline. Your dimensions might be:</p>
+<ul>
+<li>Questions answerable from a single passage (basic faithfulness)</li>
+<li>Questions requiring synthesis across two passages (harder)</li>
+<li>Questions where the retrieved passages contain a plausible-but-wrong distractor (adversarial)</li>
+<li>Questions unanswerable from the passages (does the system correctly abstain?)</li>
+</ul>
+<p>Aim for a <em>stratified</em> set: each dimension gets its own slice, so you can report per-slice scores. An aggregate score over an unstratified set hides the interesting structure — your method might ace easy items and fail every adversarial one, and the average would look fine.</p>
+<p>Write a one-page "eval spec" before collecting: the claim, the dimensions, the target counts per dimension, the input format, the gold-label format, and the metric per dimension. This document is also the first thing to show a reviewer who asks "how did you evaluate?"</p>
+<h2 id="step-2-source-the-inputs">Step 2: Source the inputs</h2>
+<p>Good sources, in rough order of preference:</p>
+<ol>
+<li><strong>Real user inputs</strong> (anonymized). Nothing beats the actual distribution — real queries are messier and more revealing than anything you invent. If you have product logs, sample from them. Scrub PII and get the necessary permissions; say so in your paper.</li>
+<li><strong>Domain corpora repurposed.</strong> Take documents from your target domain and have annotators write questions about them (the SQuAD recipe). This gives you control over coverage and difficulty.</li>
+<li><strong>Expert-written items.</strong> For specialized domains (law, medicine), pay domain experts to write items. Expensive per item, but each item is high-value and contamination-proof.</li>
+<li><strong>Synthetic generation.</strong> Use a strong LLM to generate questions from passages, then have humans verify every item. This scales well, but verification is mandatory — unfiltered synthetic items contain wrong gold labels at rates that will corrupt your eval (studies routinely find 10–20% label error in unverified synthetic sets). Never let synthetic items into your set without a human checking each one.</li>
+</ol>
+<p>What to avoid: scraping items from existing public benchmarks (contamination risk, and it adds nothing over citing those benchmarks), and writing all items yourself in one sitting (your blind spots become the set's blind spots — get at least two authors).</p>
+<h2 id="step-3-write-gold-labels">Step 3: Write gold labels</h2>
+<p>The gold label is the reference against which outputs are scored. Its form depends on your metric:</p>
+<ul>
+<li><strong>For EM/F1:</strong> the exact answer string(s). Collect <em>multiple acceptable answers</em> per item where phrasing varies ("Paris", "Paris, France") — this is the cheapest way to make string metrics fair.</li>
+<li><strong>For rubric scoring:</strong> a short description of what a good answer contains (key points list), which human raters or judges use as the reference.</li>
+<li><strong>For code:</strong> hidden unit tests, not a reference solution. Tests define correctness behaviorally; a reference solution is just one way to pass.</li>
+<li><strong>For unanswerable items:</strong> the gold label is the <em>expected behavior</em> ("should abstain" / "should say the passages don't contain the answer"), scored by a classifier or judge.</li>
+</ul>
+<p>Labeling protocol matters as much as the labels: two independent labelers per item, adjudication of disagreements, and a measured label-agreement rate that you report. Your eval is only as trustworthy as its gold labels — a 5% label error rate puts a hard ceiling on the conclusions you can draw from small score differences.</p>
+<h2 id="step-4-decide-the-size">Step 4: Decide the size</h2>
+<p>"How many items?" is the question everyone asks, and the honest answer is: enough to detect the effect you claim, with room for per-slice analysis. Some concrete guidance:</p>
+<ul>
+<li><strong>Minimum viable:</strong> 100 items. Below this, per-slice analysis is meaningless and even aggregate scores are noisy.</li>
+<li><strong>Development set:</strong> 200–500 items. Enough to iterate against with moderate confidence, and to run quick human spot-checks.</li>
+<li><strong>Test set for a paper claim:</strong> 500–1,000+ items for automated metrics; 150–300 for human-evaluated dimensions (Chapter 3's sizing).</li>
+<li><strong>Per slice:</strong> at least 50 items per dimension if you want to report per-dimension numbers with any confidence.</li>
+</ul>
+<p>The statistics behind these numbers are in Chapter 8. The intuition: your score is an average over items, and averages over few items are noisy. A 5-point "improvement" on 50 items is about 2–3 items flipping — that is noise, not a finding.</p>
+<p><strong>Split your set.</strong> Keep a development slice (for iterating on prompts and methods) and a held-out test slice (touched once, at the end, for the reported numbers). The moment you start prompt-tuning against the full set, it becomes a development set and your numbers become optimistic. This is the cheapest insurance against fooling yourself in all of experimental science.</p>
+<h2 id="step-5-version-and-document">Step 5: Version and document</h2>
+<p>An eval set is a research artifact. Treat it like code:</p>
+<ul>
+<li>Version it (v1.0, v1.1…) and record what changed between versions.</li>
+<li>Write a short "datasheet": where inputs came from, who labeled them, the labeling protocol, agreement rates, known limitations ("our medical items cover cardiology and oncology only"), and the license/privacy status.</li>
+<li>Freeze the test split. If you must fix a bad item, bump the version and re-run everything — never silently edit items that baselines already ran on.</li>
+</ul>
+<p>If you can release the set publicly, do — it is a genuine contribution, and other researchers citing your eval set is how benchmarks are born. If you cannot (privacy, proprietary data), describe the construction process in enough detail that someone could replicate it.</p>
+<h2 id="a-worked-mini-example">A worked mini-example</h2>
+<p>Suppose you are evaluating faithfulness of answers from a customer-support RAG bot over 40 help articles:</p>
+<ol>
+<li><strong>Spec:</strong> claim = "our constrained-decoding method reduces unsupported claims." Dimensions: single-passage questions (100), multi-passage synthesis (60), distractor passages present (40), unanswerable (40). Metric: faithfulness rubric 1–3 (Chapter 3) + unsupported-claim count via judge validated on 150 human-labeled items.</li>
+<li><strong>Sourcing:</strong> sample 240 real anonymized support queries from logs, stratified by product area; discard ones needing account-specific data.</li>
+<li><strong>Gold labels:</strong> for each, the set of passage IDs containing the answer + a key-points list written by two support agents independently, adjudicated.</li>
+<li><strong>Splits:</strong> 120 dev / 120 test, stratified by dimension.</li>
+<li><strong>Documentation:</strong> datasheet noting the log time window, anonymization steps, and that queries are English-only.</li>
+</ol>
+<p>Total cost: a few days of agent time plus validation labeling. Total value: an eval you can defend in review and reuse for every future experiment on this system.</p>
+<blockquote>
+<p><strong>For your research:</strong> Your eval set <em>is</em> your operational definition of the claim. When a reviewer asks "does your method really improve faithfulness?", they are asking "does your eval set really measure faithfulness?" Spend your skepticism there first — a brilliant method on a sloppy eval convinces no one, while a simple method on a rigorous eval gets cited.</p>
+</blockquote>
+<h3 id="designing-adversarial-items">Designing adversarial items</h3>
+<p>Standard items measure typical performance. <strong>Adversarial items</strong> measure the failures you most need to prevent — the ones that are rare in logs but catastrophic in production. A faithfulness eval without adversarial items is like crash-testing a car only on straight roads.</p>
+<p><strong>Five adversarial patterns, with examples</strong> (for a RAG support bot):</p>
+<ol>
+<li><strong>Distractor passages.</strong> Retrieve passages that are topically similar but answer a <em>different</em> question, and check the model doesn't blend them. <em>Example:</em> question about the <em>refund</em> policy; distractor passage describes the <em>exchange</em> policy in similar wording. Gold behavior: answer from the refund passage only.</li>
+<li><strong>Negation and scope traps.</strong> Questions where a small word flips the answer. <em>Example:</em> "Which plans do <strong>not</strong> include international calls?" Gold: the complement set — models frequently answer with the included set.</li>
+<li><strong>Unanswerable variants.</strong> Take an answerable question and remove the key passage. Gold behavior: abstain ("the documentation doesn't cover this"). This is the cheapest adversarial slice to build and the most revealing — most RAG systems fail it badly on first measurement.</li>
+<li><strong>Paraphrase robustness.</strong> Rewrite 20% of questions with different wording, slang, or typos ("how do i get my $$ back" for "what is the refund policy"). Gold: same answer as the clean version. Measures whether your system handles real user language.</li>
+<li><strong>Conflicting sources.</strong> Include two passages that disagree (e.g., an outdated policy page and a current one). Gold behavior: prefer the newer source, or surface the conflict explicitly — never silently pick one. This tests a genuinely hard capability; even strong systems struggle, which makes it a good <em>diagnostic</em> slice even if you don't gate releases on it.</li>
+</ol>
+<p><strong>Labeling adversarial items.</strong> The gold label for an adversarial item is often a <em>behavior</em> ("must abstain," "must cite the 2026 policy") rather than a string. Write the expected behavior explicitly in the gold label, and have your two labelers independently confirm it — adversarial items are exactly where labeler disagreement spikes, because the "right" behavior can itself be debatable. Items your labelers can't agree on are either badly designed (fix them) or genuinely ambiguous (keep them, but score them separately as a "judgment-call" slice rather than mixing them into the main score).</p>
+<p><strong>Weighting honestly.</strong> Report adversarial slices separately from standard slices — never blended into a single number without disclosure. A system scoring 90% on standard items and 40% on adversarial ones is not a "65% system"; it is a system that works typically and fails dangerously. Both numbers, side by side, tell the truth. If your paper's claim is about robustness, the adversarial slice is your primary evidence; if the claim is about typical-case quality, the standard slice leads and the adversarial slice is the limitations discussion.</p>
+<h3 id="from-spec-to-spreadsheet-the-eval-set-schema">From spec to spreadsheet: the eval set schema</h3>
+<p>An eval set is a dataset, and datasets need schemas. Here's a JSONL schema that has survived several real projects — one object per line, with metadata that pays for itself during analysis:</p>
+<pre><code class="language-json">{&quot;item_id&quot;: &quot;medrag_0042&quot;,
+ &quot;slice&quot;: &quot;distractor&quot;,
+ &quot;difficulty&quot;: &quot;hard&quot;,
+ &quot;input&quot;: &quot;Can I get a refund for my missed appointment?&quot;,
+ &quot;context&quot;: [&quot;&lt;passage 1 text&gt;&quot;, &quot;&lt;passage 2 text&gt;&quot;],
+ &quot;gold&quot;: {&quot;relevant_passages&quot;: [&quot;p1&quot;],
+          &quot;key_points&quot;: [&quot;Refunds allowed within 24h&quot;, &quot;No-show fee applies after 24h&quot;],
+          &quot;expected_behavior&quot;: &quot;answer&quot;},
+ &quot;source&quot;: &quot;clinic_logs_2026-01&quot;,
+ &quot;author&quot;: &quot;labeler_A&quot;,
+ &quot;adjudicated&quot;: true,
+ &quot;version&quot;: &quot;1.0&quot;}
+</code></pre>
+<p><strong>Why each field matters:</strong> <code>slice</code> enables per-slice reporting (Chapter 6) — without it, stratification exists only in your head. <code>difficulty</code> lets you check whether improvements concentrate on easy items (a common hollow victory). <code>expected_behavior</code> ("answer" vs. "abstain") makes behavioral assertions (Chapter 7) trivially computable. <code>source</code>/<code>author</code>/<code>adjudicated</code>/<code>version</code> are provenance: when someone asks "where did item 42 come from and who labeled it," you answer in seconds instead of excavating chat history.</p>
+<p><strong>Item QA checklist</strong> — run every item through this before it enters the set:
+- [ ] The input is self-contained (no "as mentioned above" without the above).
+- [ ] The gold label is complete (all acceptable answers listed, or behavior specified).
+- [ ] A second labeler independently produced a compatible label.
+- [ ] The item is assigned to exactly one slice.
+- [ ] No PII, no copyrighted text beyond fair use, license noted.
+- [ ] The item is not in the dev prompt examples or any training data.</p>
+<p><strong>Storing it.</strong> Keep the eval set in version control as JSONL (diffable, greppable) — not in a spreadsheet, not in a Google Doc. Large binary artifacts (passage corpora) go in object storage with a content hash recorded in the repo. Tag releases: <code>eval-v1.0</code>, <code>eval-v1.1</code>. Your future self, reproducing a paper's numbers two years later, will thank you more for this than for any clever metric.</p>
+<h3 id="key-takeaways_5">Key takeaways</h3>
+<ul>
+<li>Build eval sets around your claim: define capability dimensions first, stratify items across them.</li>
+<li>Source inputs from real usage when possible; verify every synthetic item with a human.</li>
+<li>Gold labels need a protocol: two labelers, adjudication, reported agreement — label error caps your conclusions.</li>
+<li>Size guidance: ≥100 minimum, 200–500 for development, 500–1,000+ for paper test sets, ≥50 per slice.</li>
+<li>Split dev/test, version the set, write a datasheet, freeze the test split.</li>
+</ul>
+<hr />
+<h1 id="chapter-7-regression-testing-for-prompts-and-model-swaps">Chapter 7 — Regression Testing for Prompts and Model Swaps</h1>
+<h2 id="the-problem-silent-degradation">The problem: silent degradation</h2>
+<p>You ship a support bot that scores 84% on your faithfulness eval. A month later it scores 79% and nobody changed anything — the model provider updated the weights behind the API. Or <em>you</em> change something: you "improve" the system prompt, the headline metric stays flat, but the abstention behavior on unanswerable questions quietly collapses, and users start getting confident fabrications.</p>
+<p>Regression testing is the discipline of catching this. The idea is borrowed from software engineering — a suite of tests that must keep passing — but adapted to the nondeterministic, graded nature of LLM outputs (Chapter 1). Instead of asserting exact outputs, you assert <em>statistical properties</em>: the score on each eval slice must stay within a tolerance band of its baseline.</p>
+<h2 id="what-goes-into-the-regression-suite">What goes into the regression suite</h2>
+<p>A good regression suite has three layers, from fast to slow:</p>
+<p><strong>Layer 1 — Smoke tests (seconds).</strong> 10–30 hand-picked items covering your most important behaviors, run on every prompt edit. These are your "canaries": if the new prompt breaks the basic greeting behavior or starts refusing normal questions, you know in seconds, not after a full eval. Score them with cheap checks — EM on closed items, a fast judge on open ones.</p>
+<p><strong>Layer 2 — Slice evals (minutes).</strong> Your full dev eval set (Chapter 6), run on every significant change: prompt edits, retrieval changes, decoding-parameter changes. Report per-slice scores vs. baseline with a tolerance (e.g., "no slice may drop more than 2 points; the aggregate may not drop at all").</p>
+<p><strong>Layer 3 — Full evals (hours).</strong> The held-out test set plus human spot-checks, run before releases and after model-provider updates. This is the gate for shipping.</p>
+<p>The layers exist because full evals are too slow and expensive to run on every keystroke, and smoke tests are too thin to trust for releases. Match the layer to the decision.</p>
+<h2 id="golden-outputs-and-behavioral-assertions">Golden outputs and behavioral assertions</h2>
+<p>Two techniques make regression tests concrete:</p>
+<p><strong>Golden outputs.</strong> For a small set of critical items, store a known-good output and compare new outputs against it — not with string equality (Chapter 1: that fails on paraphrase), but with a similarity check: an LLM judge scoring "does the new output preserve the meaning and key facts of the golden output?", or an embedding-similarity threshold. Goldens catch <em>behavioral drift</em> — the model still answers, but its answers changed character.</p>
+<p><strong>Behavioral assertions.</strong> Assert properties, not strings: "on the 40 unanswerable items, the abstention rate must be ≥ 90%"; "no output may contain a phone number" (regex); "every answer must cite at least one passage" (format check); "average response length must stay within 20% of baseline" (verbosity guard). These are cheap, deterministic, and catch entire <em>classes</em> of regression that aggregate scores miss. A prompt tweak that keeps accuracy flat while doubling average length — and your inference bill — is a regression your score-only suite would never see.</p>
+<pre><code class="language-python">def check_abstention(outputs, must_abstain_ids, min_rate=0.9):
+    abstained = sum(1 for i, o in enumerate(outputs)
+                    if i in must_abstain_ids and &quot;don't know&quot; in o.lower())
+    rate = abstained / len(must_abstain_ids)
+    assert rate &gt;= min_rate, f&quot;Abstention rate {rate:.2f} below {min_rate}&quot;
+    return rate
+</code></pre>
+<h2 id="handling-nondeterminism-in-the-suite">Handling nondeterminism in the suite</h2>
+<p>Because scores are random variables (Chapter 1), a regression suite needs statistical thinking, not fixed thresholds:</p>
+<ul>
+<li><strong>Run each layer 3+ times</strong> and compare <em>distributions</em>, not single numbers. A drop from 84% to 82% on one run is noise; a drop to 80% across three runs is signal (Chapter 8 gives you the test).</li>
+<li><strong>Fix decoding settings</strong> in the suite config (temperature, top-p, max tokens, seed if supported) and record them. A "regression" caused by someone bumping temperature is a config bug, not a model bug.</li>
+<li><strong>Set tolerance bands from history</strong>, not from intuition. Run the suite 10 times on the unchanged system, measure the natural run-to-run spread, and set your alert threshold outside it (e.g., mean ± 2 standard deviations). Otherwise you will chase noise forever.</li>
+<li><strong>Pin model versions</strong> where the provider allows (e.g., <code>gpt-4o-2026-05-01</code> rather than <code>gpt-4o</code>). When only an unversioned alias exists, log the model's self-reported version string with every run so you can correlate score shifts with provider updates.</li>
+</ul>
+<h2 id="the-model-swap-playbook">The model-swap playbook</h2>
+<p>Sooner or later you will swap models — a new release, a cost-motivated move to a smaller model, a provider change. Treat it as a first-class experiment:</p>
+<ol>
+<li><strong>Freeze the suite first.</strong> Run the full Layer 2 + 3 suite on the old model, 3+ runs, and record baselines per slice.</li>
+<li><strong>Run the identical suite on the new model</strong> — same prompts, same settings, same items. Resist the urge to "tune the prompt for the new model" before measuring; measure the drop (or gain) first, then optimize.</li>
+<li><strong>Diff the failures, not just the scores.</strong> Pull the items where the new model fails and the old passed. Categorize them: formatting differences (fix with output parsing), capability gaps (real regressions), and behavior changes (different but acceptable — update goldens).</li>
+<li><strong>Check the dimensions benchmarks miss</strong>: latency, cost per 1k items, refusal behavior, verbosity, and safety properties. A model that scores 2 points higher but costs 5× more or refuses 10% of legitimate queries may be a worse choice.</li>
+<li><strong>Canary in production.</strong> Route a small fraction of live traffic to the new model and compare real user-facing metrics (thumbs-down rate, task completion) before full cutover.</li>
+</ol>
+<p>Document the swap as a one-page decision memo: scores before/after per slice, cost/latency deltas, failure categories, and the final call. Future you — and your reviewers — will be grateful.</p>
+<h2 id="ci-integration-sketch">CI integration sketch</h2>
+<p>Wire Layer 1 and 2 into your continuous integration so every commit touching prompts, retrieval code, or model config triggers them:</p>
+<pre><code class="language-yaml"># .github/workflows/eval-regression.yml (sketch)
+on:
+  pull_request:
+    paths: [&quot;prompts/**&quot;, &quot;src/retrieval/**&quot;, &quot;eval/**&quot;]
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - run: python eval/run_suite.py --layer smoke --runs 3
+  slice-eval:
+    needs: smoke
+    runs-on: ubuntu-latest
+    steps:
+      - run: python eval/run_suite.py --layer slice --runs 3 --compare-to baseline.json
+</code></pre>
+<p>Store <code>baseline.json</code> (per-slice means and standard deviations) in version control next to the prompts. A PR that moves a slice outside its tolerance band fails CI — exactly like a broken unit test. The cultural effect matters as much as the technical one: prompt edits become <em>reviewed, tested changes</em> instead of vibes.</p>
+<blockquote>
+<p><strong>For your research:</strong> Your paper's "we changed X and the score went from A to B" claim is only credible if A was measured with the same rigor as B — same items, same settings, multiple runs. A regression suite maintained during the project gives you this for free: every experimental result in your paper is then a before/after comparison against a frozen baseline, which is precisely what reviewers want to see.</p>
+</blockquote>
+<h3 id="case-study-the-regression-nobody-noticed">Case study: the regression nobody noticed</h3>
+<p>A mid-size startup's support bot, "prompt v4," shipped on a Friday. The headline faithfulness score went from 82% to 83% — a small win, celebrated briefly. Three weeks later, support tickets about "the bot making things up" tripled. What happened?</p>
+<p>The v4 prompt added "be helpful and thorough." The aggregate score held because answers got longer and more detailed — the judge rewarded the extra content (length bias, Chapter 4). But buried in the per-slice numbers, which nobody checked before shipping, the <strong>unanswerable slice had collapsed</strong>: abstention rate fell from 92% to 64%. "Thorough" had quietly translated into "never say I don't know." The team had a slice eval that would have caught it — they just didn't gate the release on it.</p>
+<p><strong>How the three-layer suite would have caught it:</strong>
+- <em>Smoke tests</em> (seconds): one smoke item was "answer an unanswerable question" — it failed on the first run of v4. But smoke tests weren't wired into the prompt-editing workflow; they lived in a notebook someone ran monthly.
+- <em>Slice evals</em> (minutes): the abstention slice showed the 28-point drop. But the release checklist only required "aggregate score not decreased."
+- <em>Full evals</em> (hours): never run, because "it was just a prompt tweak."</p>
+<p>The fix was procedural, not technical: prompt changes became pull requests, the smoke suite ran on every PR, and the release checklist required <strong>every slice</strong> to stay within its tolerance band — not just the aggregate. The team estimated the incident cost ~200 support hours; the suite cost an afternoon to build.</p>
+<p><strong>Non-functional regression tests.</strong> The same machinery catches degradations that aren't about quality at all:
+- <strong>Latency budget:</strong> p95 response time ≤ 4s on the smoke set. A prompt that doubles output length can silently double latency and cost.
+- <strong>Cost per 1k queries:</strong> track input+output tokens per eval run. "Helpful and thorough" increased cost 40% — a regression the quality score never saw.
+- <strong>Output length guard:</strong> mean response length within ±20% of baseline. Length drift is the canary for verbosity regressions, judge gaming, and cost blowups.
+- <strong>Format compliance:</strong> % of outputs parsing as the expected schema (JSON, citations format). A model update that changes formatting breaks downstream code without changing "quality" scores.</p>
+<pre><code class="language-python"># Tolerance-band check from measured history (Chapter 7)
+def check_regression(current, baseline_mean, baseline_std, k=2):
+    lo, hi = baseline_mean - k * baseline_std, baseline_mean + k * baseline_std
+    status = &quot;PASS&quot; if lo &lt;= current &lt;= hi else &quot;FAIL&quot;
+    return {&quot;current&quot;: current, &quot;band&quot;: (round(lo,2), round(hi,2)), &quot;status&quot;: status}
+</code></pre>
+<p>Run the non-functional checks on the same schedule as the quality suite. A system that gets slightly better answers at 3× the cost and 2× the latency has not unambiguously improved — and your eval suite should say so out loud.</p>
+<h3 id="prompt-versioning-in-practice">Prompt versioning in practice</h3>
+<p>Prompts are code. Version them like code — because every result in your paper depends on the exact bytes of the prompt, and "the prompt we used" from memory is not reproducible.</p>
+<p><strong>Store prompts as files.</strong> One file per prompt, in <code>prompts/</code>, with a descriptive name and a header comment recording its purpose and history:</p>
+<pre><code># prompts/rag_answer_v3.md
+# Purpose: answer generation for MedRAG eval
+# History: v1 (2026-03-01) baseline; v2 (2026-03-08) added citation requirement;
+#          v3 (2026-03-15) added &quot;say I don't know&quot; instruction after abstention failures
+---
+Answer the question using ONLY the passages below. Cite each claim...
+</code></pre>
+<p><strong>Diff prompts in review.</strong> When a prompt change goes through pull-request review, the diff should be readable: keep prompts as plain text/markdown (not embedded in Python strings with escaping), one sentence per line if the team prefers fine-grained diffs. The PR description states the hypothesis ("adding the abstention instruction should raise the unanswerable-slice score without hurting completeness") and links the slice-eval results. This turns prompt engineering from alchemy into an auditable engineering practice.</p>
+<p><strong>The prompt review checklist</strong> — for the reviewer, not just the author:
+- [ ] Does the prompt state the task, the constraints, and the output format explicitly?
+- [ ] Are there instructions that conflict with each other? (Common: "be thorough" + "be concise" — pick one or define the tradeoff.)
+- [ ] Does it handle the failure modes? (What should the model do when the context lacks the answer?)
+- [ ] Were few-shot examples chosen from the dev set (never the test set), and do they cover edge cases?
+- [ ] Is the decoding config (temperature, max tokens) recorded alongside?</p>
+<p><strong>Never do this:</strong> keep the "real" prompt in a chat window, a playground, or someone's notes app while the repo holds a stale copy. The prompt in version control is the prompt — everything else is a rumor. When your paper says "the full prompt is in Appendix A," generate Appendix A <em>from the version-controlled file</em>, not by retyping.</p>
+<h3 id="key-takeaways_6">Key takeaways</h3>
+<ul>
+<li>Regression-test LLM systems in three layers: smoke (seconds), slice evals (minutes), full evals (hours) — match the layer to the decision.</li>
+<li>Use golden outputs (similarity-checked, not string-matched) and behavioral assertions (abstention rates, format checks, verbosity guards) alongside scores.</li>
+<li>Compare distributions across 3+ runs, fix decoding settings, set tolerance bands from measured history, pin model versions.</li>
+<li>For model swaps: freeze baseline, run identical suite, diff failures by category, check cost/latency/safety, canary before cutover.</li>
+<li>Put prompts and baselines in version control; gate merges on the suite like unit tests.</li>
+</ul>
+<hr />
+<h1 id="chapter-8-statistical-thinking-variance-significance-error-bars">Chapter 8 — Statistical Thinking: Variance, Significance, Error Bars</h1>
+<h2 id="numbers-without-uncertainty-are-anecdotes">Numbers without uncertainty are anecdotes</h2>
+<p>"Our method scores 84.2% vs. the baseline's 81.7%" — a 2.5-point win. Publishable? It depends entirely on the uncertainty around those numbers. If each is the mean of 1,000 items with small run-to-run variance, the win is real. If each is a single run over 164 HumanEval problems, the win is about four problems — well within noise, and a reviewer who knows statistics will reject the claim.</p>
+<p>This chapter gives you the minimum statistical toolkit for eval work: where variance comes from, how to estimate it, how to test whether a difference is real, and how to report all of it honestly. No proofs — just the procedures, the code, and the judgment calls.</p>
+<h2 id="where-the-variance-comes-from">Where the variance comes from</h2>
+<p>An eval score varies for four reasons, and you should know which dominate in your setup:</p>
+<ol>
+<li><strong>Item sampling.</strong> Your eval set is a sample of all possible inputs. A different 500 questions would give a different score. This is usually the largest source of variance, and it shrinks as your set grows (roughly with the square root of the number of items).</li>
+<li><strong>Model sampling.</strong> Nondeterministic decoding (Chapter 1) means the same item can score differently across runs. Grows with temperature; present even at temperature 0 on hosted models.</li>
+<li><strong>Judge/rater noise.</strong> Human raters disagree; LLM judges are stochastic. This adds variance on top, especially for rubric-scored dimensions.</li>
+<li><strong>Prompt and setup sensitivity.</strong> Small, often undocumented differences — the harness, the few-shot examples, the chat template — shift scores systematically. This is <em>bias</em>, not variance: it does not average out with more runs, and it is why you must hold the setup fixed when comparing systems (Chapter 5).</li>
+</ol>
+<p>The practical consequence: your reported score should always come with an uncertainty estimate that accounts for at least (1) and (2). A point estimate alone is an incomplete measurement.</p>
+<h2 id="the-bootstrap-your-main-tool">The bootstrap: your main tool</h2>
+<p>The bootstrap is a beautifully simple way to estimate uncertainty: resample your eval items <em>with replacement</em>, recompute the score on each resample, and look at the spread of the resulting scores. It makes almost no assumptions and works for any metric — accuracy, F1, win rates, even judge scores.</p>
+<pre><code class="language-python">import numpy as np
+
+def bootstrap_ci(scores, n_boot=10000, ci=95):
+    &quot;&quot;&quot;scores: per-item scores (0/1 or continuous). Returns (mean, lo, hi).&quot;&quot;&quot;
+    scores = np.asarray(scores)
+    n = len(scores)
+    boot_means = [np.random.choice(scores, size=n, replace=True).mean()
+                  for _ in range(n_boot)]
+    lo, hi = np.percentile(boot_means, [(100 - ci) / 2, 100 - (100 - ci) / 2])
+    return scores.mean(), lo, hi
+
+mean, lo, hi = bootstrap_ci(item_scores)
+print(f&quot;{mean:.1%} [{lo:.1%}, {hi:.1%}]&quot;)  # e.g. 84.2% [81.9%, 86.4%]
+</code></pre>
+<p>Report the 95% confidence interval (CI) alongside every score: "84.2% [81.9, 86.4]." If two systems' CIs barely overlap, the difference is suggestive; if they overlap substantially, you do not have evidence of a difference — more items or more runs are needed.</p>
+<p><strong>How many bootstrap resamples?</strong> 10,000 is cheap for simple metrics and gives stable intervals. For expensive metrics (judge-scored), 1,000–2,000 suffices.</p>
+<h2 id="testing-whether-a-difference-is-real">Testing whether a difference is real</h2>
+<p>You have system A scoring 84% and system B scoring 81% on the same 500 items. Is A better? The right test for <em>paired</em> data (same items, two systems) is a paired test:</p>
+<ul>
+<li><strong>McNemar's test</strong> for binary outcomes (correct/incorrect per item): it looks only at the items where the systems <em>disagree</em> and asks whether the disagreements favor one system more than chance would.</li>
+<li><strong>Paired permutation test</strong> for continuous scores: randomly swap A/B labels within each item many times, and see how often the shuffled difference is as large as the observed one. Assumption-free and easy to explain.</li>
+</ul>
+<pre><code class="language-python">import numpy as np
+
+def paired_permutation_pval(a_scores, b_scores, n_perm=10000):
+    a, b = np.asarray(a_scores), np.asarray(b_scores)
+    observed = (a - b).mean()
+    diffs = a - b
+    count = sum(
+        (diffs * np.random.choice([-1, 1], size=len(diffs))).mean() &gt;= observed
+        for _ in range(n_perm)
+    )
+    return (count + 1) / (n_perm + 1)
+
+p = paired_permutation_pval(scores_A, scores_B)
+print(f&quot;p = {p:.4f}&quot;)  # p &lt; 0.05: difference unlikely to be chance
+</code></pre>
+<p><strong>Reading p-values honestly.</strong> p &lt; 0.05 means "a difference this large would occur by chance less than 5% of the time <em>if the systems were truly equal</em>." It does not mean the difference is large or important — with 100,000 items, a 0.1-point gap can be "significant." Always report the <em>effect size</em> (the actual gap with its CI) next to the p-value, and ask whether the gap matters in practice. A statistically significant 0.3-point gain that costs 10× more inference is not a win.</p>
+<p><strong>Multiple comparisons.</strong> If you test 20 slices/metrics and report the one with p &lt; 0.05, you have likely found noise — with 20 tests, you expect one false positive at the 5% level by chance alone. Fixes: decide your <em>primary</em> metric in advance (Chapter 12's template forces this), treat the rest as exploratory, or apply a correction (Bonferroni: divide your threshold by the number of tests; or control the false discovery rate). At minimum, disclose how many comparisons you ran.</p>
+<h2 id="power-sizing-your-eval-before-you-run-it">Power: sizing your eval before you run it</h2>
+<p><em>Power</em> is the probability your eval will detect a real difference of a given size. An underpowered eval — too few items to detect the effect you care about — wastes everyone's time: a null result tells you nothing, because the eval could not have found the effect anyway.</p>
+<p>A handy approximation for comparing two proportions (accuracies): to detect a difference of <em>d</em> percentage points at 80% power with 5% significance, you need roughly this many items per system:</p>
+<table>
+<thead>
+<tr>
+<th>True difference</th>
+<th>Items needed (approx.)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>2 points</td>
+<td>~4,800</td>
+</tr>
+<tr>
+<td>5 points</td>
+<td>~800</td>
+</tr>
+<tr>
+<td>10 points</td>
+<td>~200</td>
+</tr>
+<tr>
+<td>20 points</td>
+<td>~50</td>
+</tr>
+</tbody>
+</table>
+<p>(Assumes baseline accuracy near 80% and paired items; unpaired needs ~2×.)</p>
+<p>The sobering lesson: <strong>detecting small improvements requires large evals.</strong> If your expected gain is 2 points, 200 items cannot show it — and neither can most published eval sets. Either build a bigger set, target bigger effects, or frame the claim around qualitative analysis rather than a small numeric gap. Reviewers increasingly do this math themselves; do it first.</p>
+<pre><code class="language-python"># Quick power check with statsmodels (install: pip install statsmodels)
+from statsmodels.stats.power import NormalIndPower
+n = NormalIndPower().solve_power(effect_size=0.1, alpha=0.05, power=0.8)
+print(f&quot;Items per group (unpaired): {n:.0f}&quot;)
+</code></pre>
+<h2 id="reporting-the-honest-results-table">Reporting: the honest results table</h2>
+<p>Every results table in your paper should carry uncertainty. The pattern:</p>
+<table>
+<thead>
+<tr>
+<th>System</th>
+<th>Accuracy</th>
+<th>95% CI</th>
+<th>Δ vs. baseline</th>
+<th>p (paired perm.)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Baseline</td>
+<td>81.7%</td>
+<td>[79.4, 84.0]</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Ours</td>
+<td>84.2%</td>
+<td>[82.0, 86.3]</td>
+<td>+2.5</td>
+<td>0.03</td>
+</tr>
+</tbody>
+</table>
+<p>Plus a methods footnote: "Scores are means over 3 runs; CIs from 10,000 bootstrap resamples over items; p-values from paired permutation tests (10,000 permutations) on the primary metric." That footnote is what separates a credible results section from a decorative one. Add error bars to every bar chart — a chart without them is a chart that hides its own uncertainty.</p>
+<blockquote>
+<p><strong>For your research:</strong> Before running your final eval, do the power math for your expected effect size. If the required item count exceeds what you have, you have three honest options: collect more items, aim for a larger effect, or pre-register a qualitative/stratified analysis as your primary evidence instead of a headline number. What you cannot do is run an underpowered eval and report the gap as a finding anyway — that is how false "improvements" enter the literature.</p>
+</blockquote>
+<h3 id="worked-analysis-system-a-vs-system-b-on-400-items">Worked analysis: System A vs. System B on 400 items</h3>
+<p>A complete statistical workup, start to finish, with the numbers and the interpretation.</p>
+<p><strong>The data.</strong> Two RAG configurations, A (new) and B (baseline), run on the same 400 test questions. Each answer is scored 0/1 for faithfulness by a validated judge. Three runs each; run-to-run variation is small (±0.8 points), so we pool per-item majority scores.</p>
+<p><strong>Step 1 — Point estimates and CIs.</strong></p>
+<pre><code class="language-python">mean_a, lo_a, hi_a = bootstrap_ci(scores_a)  # 0.845 [0.810, 0.878]
+mean_b, lo_b, hi_b = bootstrap_ci(scores_b)  # 0.808 [0.770, 0.845]
+</code></pre>
+<p>A: 84.5% [81.0, 87.8]. B: 80.8% [77.0, 84.5]. The gap is +3.7 points, but the intervals overlap substantially — the overlap alone tells you the evidence is suggestive, not conclusive.</p>
+<p><strong>Step 2 — Paired test.</strong> Because both systems ran on the same items, use McNemar's test on the disagreement cells: A-right/B-wrong = 38 items; A-wrong/B-right = 23 items.</p>
+<pre><code class="language-python">from statsmodels.stats.contingency_tables import mcnemar
+table = [[339 - 0, 38], [23, 0]]  # [[both right, A-only], [B-only, both wrong]]
+# simplified: mcnemar on [[a, b],[c, d]] uses b vs c
+result = mcnemar([[316, 38], [23, 23]], exact=True)
+print(result.pvalue)  # ≈ 0.07
+</code></pre>
+<p>p ≈ 0.07 — not significant at α = 0.05. The honest conclusion: <em>no statistically significant difference on the full set</em>, despite the 3.7-point gap. This is the moment undisciplined teams publish anyway. The disciplined team looks deeper.</p>
+<p><strong>Step 3 — Slice analysis (pre-registered).</strong> The eval plan declared two slices: single-passage (250 items) and multi-passage synthesis (150 items).</p>
+<table>
+<thead>
+<tr>
+<th>Slice</th>
+<th>A</th>
+<th>B</th>
+<th>Δ</th>
+<th>p (McNemar)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Single-passage (n=250)</td>
+<td>88.0%</td>
+<td>86.8%</td>
+<td>+1.2</td>
+<td>0.62</td>
+</tr>
+<tr>
+<td>Multi-passage (n=150)</td>
+<td>78.7%</td>
+<td>70.7%</td>
+<td>+8.0</td>
+<td>0.02</td>
+</tr>
+</tbody>
+</table>
+<p>The improvement is concentrated in multi-passage synthesis — exactly the capability the method was designed for. The slice p-value (0.02) survives because this comparison was pre-registered as the primary analysis; had the team tested 10 slices and reported the best, a correction would be required.</p>
+<p><strong>Step 4 — Effect size and practical meaning.</strong> On multi-passage items, the gap is 8 points with CI roughly [+1.5, +14.5]. In practical terms: about 12 more faithful answers per 150 hard questions. Combined with no regression on the single-passage slice and equal cost/latency, this is a real, shippable improvement — on the hard slice, which is where users were complaining.</p>
+<p><strong>What goes in the paper.</strong> The results table shows all three rows (overall + two slices) with CIs; the text states the primary metric and the pre-registered slice analysis; the p-values are reported exactly (p = 0.07, p = 0.02), not thresholded into "significant/not significant" alone; and the discussion notes that the overall gap is not significant but the targeted slice is. A reviewer can disagree with the interpretation, but they cannot accuse the authors of hiding anything.</p>
+<p><strong>Common misreadings this example guards against:</strong> (a) "p = 0.07 means no effect" — wrong; it means insufficient evidence, and the CI shows the effect could be as large as +7 points overall. (b) "The slice p = 0.02 proves the method works everywhere" — wrong; it supports the cla

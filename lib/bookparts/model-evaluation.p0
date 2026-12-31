@@ -1,0 +1,750 @@
+<h2 id="model-evaluation-accuracy-precision-recall">Model Evaluation: Accuracy, Precision, Recall</h2>
+<p><strong>Book 5 of 51 — AstolixGen Learning Series (Detailed Edition)</strong> · For researcher and publication students</p>
+<p><img alt="Cover" src="/learn/images/media-generation-book-05-cover-detailed-0-f60d148c-f919-4ad4-945b-c0354b17df31.webp" /></p>
+<hr />
+<h2 id="about-this-book">About This Book</h2>
+<p>A model that has not been measured properly is not a result — it is a guess. This book teaches you how to measure machine learning models honestly and convincingly. You will learn what accuracy, precision, and recall really mean, why the famous "99% accuracy" claim is often meaningless, how to read a confusion matrix like a diagnostic report, and how to design an evaluation plan that reviewers trust. Everything is explained with small, hand-computable examples so you can follow every number yourself.</p>
+<p><strong>Learning objectives:</strong>
+- Explain why evaluation is the core of any ML research claim
+- Compute accuracy, precision, recall, and F1 score by hand from a confusion matrix
+- Read a confusion matrix and diagnose what a model gets wrong
+- Describe what a ROC curve and AUC score mean, and when they mislead
+- Compute MAE, RMSE, and R-squared for regression problems
+- Design a k-fold cross-validation setup, including stratified folds
+- Explain why a single train/test split is not enough evidence
+- Apply basic statistical significance tests when comparing two models
+- Choose the right metrics for imbalanced data and rare events
+- Perform error analysis by slicing results into meaningful groups
+- Read results sections in papers critically and spot weak evaluation
+- Write a complete, pre-registered evaluation plan for your own project</p>
+<hr />
+<h2 id="learning-dashboard">Learning Dashboard</h2>
+<table>
+<thead>
+<tr>
+<th>Concept</th>
+<th>Definition (one line)</th>
+<th>Example</th>
+<th>Use in research</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Accuracy</td>
+<td>Fraction of all predictions that are correct</td>
+<td>95 of 100 predictions right = 95%</td>
+<td>First-line metric in balanced classification papers</td>
+</tr>
+<tr>
+<td>Precision</td>
+<td>Of predicted positives, fraction truly positive</td>
+<td>8 of 10 flagged emails are spam</td>
+<td>Report when false alarms are costly</td>
+</tr>
+<tr>
+<td>Recall (sensitivity)</td>
+<td>Of actual positives, fraction found</td>
+<td>Found 8 of 10 sick patients</td>
+<td>Report when missing a case is costly</td>
+</tr>
+<tr>
+<td>F1 score</td>
+<td>Harmonic mean of precision and recall</td>
+<td>P=0.8, R=0.6 → F1=0.69</td>
+<td>Single summary metric under imbalance</td>
+</tr>
+<tr>
+<td>True positive (TP)</td>
+<td>Correctly predicted positive case</td>
+<td>Sick patient flagged sick</td>
+<td>Count in confusion matrix</td>
+</tr>
+<tr>
+<td>False positive (FP)</td>
+<td>Negative case wrongly flagged positive</td>
+<td>Healthy patient flagged sick</td>
+<td>Cost of false alarms</td>
+</tr>
+<tr>
+<td>True negative (TN)</td>
+<td>Correctly predicted negative case</td>
+<td>Healthy patient cleared</td>
+<td>Count in confusion matrix</td>
+</tr>
+<tr>
+<td>False negative (FN)</td>
+<td>Positive case wrongly missed</td>
+<td>Sick patient cleared</td>
+<td>Cost of misses</td>
+</tr>
+<tr>
+<td>Confusion matrix</td>
+<td>Table of TP, FP, TN, FN</td>
+<td>2×2 table for a classifier</td>
+<td>Diagnose exactly where errors happen</td>
+</tr>
+<tr>
+<td>Specificity</td>
+<td>Fraction of actual negatives correctly cleared</td>
+<td>95 of 100 healthy cleared</td>
+<td>Complement to recall in medical papers</td>
+</tr>
+<tr>
+<td>ROC curve</td>
+<td>Plots recall vs false-positive rate across thresholds</td>
+<td>Curve hugging top-left = good</td>
+<td>Threshold-independent classifier comparison</td>
+</tr>
+<tr>
+<td>AUC</td>
+<td>Area under the ROC curve (0–1)</td>
+<td>0.9 = strong separator</td>
+<td>Common single-number ranking metric</td>
+</tr>
+<tr>
+<td>Decision threshold</td>
+<td>Score cutoff that turns scores into yes/no</td>
+<td>Flag if score &gt; 0.5</td>
+<td>Tune it; never accept the default blindly</td>
+</tr>
+<tr>
+<td>Precision-recall curve</td>
+<td>Precision vs recall across thresholds</td>
+<td>Better than ROC under heavy imbalance</td>
+<td>Fraud/rare-disease evaluation</td>
+</tr>
+<tr>
+<td>MAE</td>
+<td>Mean absolute prediction error</td>
+<td>Off by 2 units on average</td>
+<td>Robust regression error in original units</td>
+</tr>
+<tr>
+<td>RMSE</td>
+<td>Root of mean squared error</td>
+<td>Heavily penalizes big misses</td>
+<td>Regression where large errors hurt most</td>
+</tr>
+<tr>
+<td>R-squared</td>
+<td>Fraction of target variance explained</td>
+<td>0.85 = 85% explained</td>
+<td>Report alongside error for context</td>
+</tr>
+<tr>
+<td>Train/validation/test split</td>
+<td>Data divided for fitting, tuning, final check</td>
+<td>60/20/20</td>
+<td>Prevents self-deception about performance</td>
+</tr>
+<tr>
+<td>Cross-validation</td>
+<td>Rotate which part of data tests the model</td>
+<td>5-fold: test each fifth once</td>
+<td>Stable estimate on small datasets</td>
+</tr>
+<tr>
+<td>Stratified sampling</td>
+<td>Keep class ratios in every fold/split</td>
+<td>Each fold has same sick rate</td>
+<td>Required for imbalanced classes</td>
+</tr>
+<tr>
+<td>Overfitting</td>
+<td>Great on training data, poor on new data</td>
+<td>99% train, 70% test</td>
+<td>The failure evaluation must catch</td>
+</tr>
+<tr>
+<td>Data leakage</td>
+<td>Test information sneaks into training</td>
+<td>Scaling before splitting</td>
+<td>Invalidates results; reviewers check for it</td>
+</tr>
+<tr>
+<td>Generalization</td>
+<td>Performance on unseen data</td>
+<td>Test-set score</td>
+<td>The only number that counts as a claim</td>
+</tr>
+<tr>
+<td>Baseline</td>
+<td>Simple reference model to beat</td>
+<td>"Predict the majority class"</td>
+<td>Proves your model adds value</td>
+</tr>
+<tr>
+<td>Statistical significance</td>
+<td>Difference unlikely due to chance</td>
+<td>p &lt; 0.05 on paired test</td>
+<td>Decides if Model A truly beats Model B</td>
+</tr>
+<tr>
+<td>Balanced accuracy</td>
+<td>Mean of recall on each class</td>
+<td>0.5 + 0.9 → 0.7</td>
+<td>Fair accuracy under imbalance</td>
+</tr>
+<tr>
+<td>Matthews correlation</td>
+<td>Correlation between truth and prediction</td>
+<td>1 = perfect, 0 = random</td>
+<td>Strong single metric for 2-class imbalance</td>
+</tr>
+<tr>
+<td>Error analysis</td>
+<td>Manual study of the model's mistakes</td>
+<td>40% of errors are blurry images</td>
+<td>Turns a metric into insight and next steps</td>
+</tr>
+<tr>
+<td>Ablation study</td>
+<td>Remove parts of the model, re-measure</td>
+<td>Dropping feature X costs 3% F1</td>
+<td>Shows which ideas actually matter</td>
+</tr>
+<tr>
+<td>Pre-registration</td>
+<td>Fix metrics and plan before running</td>
+<td>"We will report F1 on the test set"</td>
+<td>Protects you from cherry-picking</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Roadmap of the chapters.</strong> Chapters 1–2 set the stakes: evaluation is the evidence behind every claim, and accuracy alone can lie. Chapters 3–5 build the classification toolkit: precision, recall, and F1 (Chapter 3), the confusion matrix (Chapter 4), and ROC/AUC (Chapter 5). Chapter 6 covers regression metrics (MAE, RMSE, R-squared). Chapter 7 explains how to estimate performance reliably with cross-validation, and Chapter 8 adds the statistics needed to compare models fairly. Chapter 9 specializes in imbalanced data and rare events. Chapter 10 goes beyond numbers into error analysis. Chapter 11 teaches you to read other papers' results critically, and Chapter 12 brings everything together into an evaluation plan you can pre-register for your own thesis or paper.</p>
+<hr />
+<h2 id="chapter-1-why-evaluation-matters-more-than-modeling">Chapter 1: Why Evaluation Matters More Than Modeling</h2>
+<h3 id="the-model-is-a-claim-evaluation-is-the-evidence">The model is a claim; evaluation is the evidence</h3>
+<p>Every machine learning project produces two things: a model and a claim about the model. The claim sounds like "my model detects crop disease with 94% accuracy" or "this predictor cuts forecasting error by 20%". The model itself — the code, the weights, the architecture — is only half the work. The other half is the evidence that the claim is true. That evidence comes from evaluation.</p>
+<p>Here is a hard truth about research: reviewers, supervisors, and readers almost never judge your paper by how clever your model is. They judge it by whether they believe your measurements. A simple logistic regression with careful, honest evaluation is a stronger paper than a complex neural network with sloppy evaluation. The model is the idea; evaluation is what makes the idea science.</p>
+<p>Think of it like medicine. A pharmaceutical company can invent a promising drug, but nobody prescribes it until clinical trials measure whether it works. The trial design — who is tested, what is compared, how results are reported — is what makes the drug trustworthy. In machine learning, your evaluation plan is your clinical trial. A weak plan means your results cannot be trusted, no matter how interesting the model is.</p>
+<h3 id="training-performance-is-not-performance">Training performance is not performance</h3>
+<p>The most common beginner mistake is reporting how well the model did on the data it learned from. This is called <strong>training accuracy</strong> or <strong>training error</strong>, and it tells you almost nothing about whether the model works.</p>
+<p>Why? Because a model can simply memorize. Imagine a student who is given the exam questions in advance and memorizes the answers. A perfect score tells you nothing about what the student actually learned. A machine learning model with enough capacity can memorize every training example perfectly — 100% training accuracy — and still fail completely on new data. This is <strong>overfitting</strong>, and it is the reason evaluation must always happen on data the model has never seen: the <strong>test set</strong>.</p>
+<p><strong>Worked example.</strong> You train a classifier on 500 labeled images and test it two ways:</p>
+<ul>
+<li>On the training images: 490 correct out of 500 → 98% training accuracy.</li>
+<li>On 200 brand-new images: 142 correct out of 200 → 71% test accuracy.</li>
+</ul>
+<p>The 98% is the model remembering. The 71% is the model thinking. Only the 71% is a research result. If you reported 98%, you would be publishing a memorization score, not a capability. Every time you see a suspiciously high accuracy in a paper, ask: was this measured on held-out data?</p>
+<h3 id="evaluation-answers-the-research-question">Evaluation answers the research question</h3>
+<p>Most MS and PhD projects in applied ML are, at their core, comparison questions: "Is method A better than method B for problem X?" or "Does adding feature Y improve the model?" You cannot answer these questions without a measurement procedure that is fair, repeatable, and appropriate to the problem.</p>
+<p>Consider two researchers. Researcher A trains a model, tries ten different settings, picks the best result on the test set, and reports it. Researcher B fixes the plan in advance — the metric, the data split, the baselines — runs it once, and reports whatever comes out. Researcher B's number will usually be lower. Researcher B's paper is the honest one. Researcher A peeked at the test set ten times and effectively tuned the model <em>on</em> the test data. This is a form of <strong>data leakage</strong>, and it is one of the most common reasons papers fail review.</p>
+<h3 id="what-good-evaluation-looks-like">What good evaluation looks like</h3>
+<p>A trustworthy evaluation has five properties:</p>
+<ol>
+<li><strong>Separation.</strong> Training, validation, and test data are strictly separate. The test set is touched once, at the end.</li>
+<li><strong>Appropriate metrics.</strong> The metric matches the real goal (more on this in Chapters 2–6). Accuracy is not always the right choice.</li>
+<li><strong>Baselines.</strong> You compare against simple, known methods — not against nothing. Beating "predict the most common class" is the minimum bar.</li>
+<li><strong>Honest reporting.</strong> You report the metric you planned, on the split you planned, including the runs that looked bad.</li>
+<li><strong>Uncertainty.</strong> A single number is not enough. Report variation across folds or runs so readers know how stable the result is (Chapters 7–8).</li>
+</ol>
+<h3 id="the-cost-of-getting-it-wrong">The cost of getting it wrong</h3>
+<p>Bad evaluation does not just weaken a paper — it misleads everyone who builds on it. If your reported 95% accuracy was actually measured with leakage, the next researcher who tries your method on clean data will get 75% and conclude the method is broken. Worse, in applied fields like medicine or agriculture, a wrongly evaluated model can lead to real-world decisions — missed diagnoses, wasted treatments — based on false confidence. Evaluation is where research meets responsibility.</p>
+<h3 id="the-three-questions-every-evaluation-answers">The three questions every evaluation answers</h3>
+<p>A complete evaluation answers three questions, in order:</p>
+<ol>
+<li><strong>Does it work at all?</strong> Compare against the trivial baseline (Chapter 2). If your model cannot beat "always predict the majority class," nothing else matters.</li>
+<li><strong>Is it better than the alternatives?</strong> Compare against the strongest known methods with significance testing (Chapter 8). This is the core of most papers.</li>
+<li><strong>Where does it fail?</strong> Error analysis and slicing (Chapter 10). This is where future work — yours or others' — begins.</li>
+</ol>
+<p>Notice the order: absolute performance first, comparative performance second, failure modes third. Many student projects jump to question 2, comparing two fancy models, without establishing question 1. If both models are worse than a simple baseline, the comparison is theater. Always climb the ladder from the bottom.</p>
+<h3 id="leakage-the-silent-killer">Leakage: the silent killer</h3>
+<p><strong>Data leakage</strong> means information from the test set influences training. It is called "silent" because nothing errors out — your code runs fine, your numbers look great, and your result is meaningless. Common forms:</p>
+<ul>
+<li><strong>Preprocessing before splitting.</strong> Scaling features or selecting features using the <em>entire</em> dataset, then splitting. The scaler "saw" the test data's range. Fix: fit preprocessing on training data only, then apply to test.</li>
+<li><strong>Duplicate or near-duplicate examples across splits.</strong> In medical imaging, two scans from the same patient can land in train and test. The model recognizes the patient, not the disease. Fix: split by <em>patient</em> (or by group), not by image. This is called <strong>grouped splitting</strong>.</li>
+<li><strong>Time travel.</strong> Training on data from 2024 to "predict" 2023. In any time-ordered problem (stocks, demand, disease spread), the test set must come <em>after</em> the training period. Fix: time-based splits (more in Chapter 7).</li>
+<li><strong>Test-set peeking during development.</strong> Tuning ten architectures and keeping the one with the best test score. The test set became a validation set. Fix: a validation set for decisions, test touched once.</li>
+</ul>
+<p><strong>Worked example.</strong> A student builds a churn predictor. She scales all features with the full dataset's mean and variance, then splits 80/20 and reports 89% accuracy. Her supervisor asks her to redo it: fit the scaler on the 80% only. Accuracy drops to 84%. The 5-point gap was leakage — the scaler had smuggled test-set statistics into training. The honest number is 84%, and the paper reports 84%. Painful for a week; protective for a career.</p>
+<h3 id="evaluation-debt-the-cost-of-skipping-ahead">Evaluation debt: the cost of skipping ahead</h3>
+<p>Teams that postpone evaluation design accumulate <strong>evaluation debt</strong> — and it compounds. The typical story: a student trains models for two months, gets exciting numbers, starts writing, and only then discovers the test set was used for tuning, the baseline was mistuned, and the metric doesn't match the problem. Fixing it means re-running everything: new splits, re-tuned baselines, re-computed statistics. Weeks of work evaporate.</p>
+<p>The alternative is the <strong>evaluation-first workflow</strong>:</p>
+<ol>
+<li>Write the one-page plan (Chapter 12) before touching a model.</li>
+<li>Build the evaluation pipeline <em>first</em> — data splits, metric functions, baseline scripts — and test it on a dummy model (even random predictions). If the pipeline runs end-to-end and produces sane numbers for a random model, it's ready.</li>
+<li>Only then train real models, slotting them into the finished pipeline.</li>
+</ol>
+<p>This feels slower for the first week and is dramatically faster overall, because the pipeline never needs rebuilding mid-project. More importantly, numbers produced by a pre-built pipeline are trustworthy by construction — you literally cannot peek at the test set because the pipeline doesn't let you.</p>
+<h3 id="a-final-framing">A final framing</h3>
+<p>Modeling asks "what can I build?" Evaluation asks "what do I know?" Research is the second question. Every technique in this book — from a humble accuracy check to nested cross-validation — is machinery for turning "my model got a good score" into "here is reliable evidence that this works, this much better, under these conditions." Readers may forget your architecture. They will remember whether they believed your numbers.</p>
+<blockquote>
+<p><strong>For your research:</strong> Before you train your first model, write down your evaluation plan in one page: what metric, what data split, what baselines, and what result would count as success. Show it to your supervisor. This single page will save you months of rework, because most evaluation mistakes are made before training starts, not after.</p>
+</blockquote>
+<p><strong>Key takeaways</strong>
+- Evaluation is the evidence behind every ML claim; reviewers judge it more than the model.
+- Training accuracy measures memorization; only held-out test performance is a result.
+- Peeking at the test set repeatedly is data leakage and invalidates the evaluation.
+- Good evaluation needs separation, appropriate metrics, baselines, honest reporting, and uncertainty.
+- Write your evaluation plan before you train, not after.</p>
+<hr />
+<h2 id="chapter-2-accuracy-and-its-pitfalls">Chapter 2: Accuracy and Its Pitfalls</h2>
+<h3 id="what-accuracy-actually-measures">What accuracy actually measures</h3>
+<p>Accuracy is the simplest metric in machine learning: the fraction of predictions the model gets right.</p>
+<p><strong>Accuracy = (correct predictions) / (total predictions)</strong></p>
+<p>If a model classifies 100 emails and gets 93 right, accuracy is 93%. Simple, intuitive, and easy to explain. That is why it is the first metric everyone learns — and the first metric that gets misused.</p>
+<p>Accuracy treats every mistake as equal. A wrong prediction on an easy case counts the same as a wrong prediction on a hard case, and a mistake on a common class counts the same as a mistake on a rare class. That equal treatment is fine when classes are balanced and all errors cost the same. It is dangerous when they are not.</p>
+<h3 id="the-99-accuracy-trap">The 99% accuracy trap</h3>
+<p>Now the famous trap. Read this example slowly, because understanding it will change how you read every paper that reports accuracy.</p>
+<p><strong>Worked example.</strong> A hospital screens 1,000 patients for a rare disease. Only 10 patients actually have the disease; 990 are healthy. A lazy programmer builds a "model" with one line of code: predict "healthy" for everyone, always.</p>
+<p>Let's score it:</p>
+<ul>
+<li>Correct predictions: all 990 healthy patients = 990 correct.</li>
+<li>Total predictions: 1,000.</li>
+<li><strong>Accuracy = 990 / 1,000 = 99%.</strong></li>
+</ul>
+<p>Ninety-nine percent accuracy! Sounds excellent. But the model found zero sick patients. Every single person with the disease was sent home. As a medical tool, this model is worthless — worse than worthless, because the 99% number makes it look good.</p>
+<p>This is the <strong>accuracy paradox</strong>: on imbalanced data, a useless model can score very high accuracy by always predicting the majority class. The accuracy number hides the failure because the rare class — the one you actually care about — barely affects the total.</p>
+<p>How common is this situation? Extremely common. Fraud detection (99.9% of transactions are legitimate), defect detection in manufacturing, rare disease screening, intrusion detection in networks — in all of these, the interesting class is rare, and accuracy is the wrong metric. Chapter 9 is entirely about what to use instead.</p>
+<h3 id="when-accuracy-is-fine">When accuracy is fine</h3>
+<p>Accuracy is not always wrong. It is a perfectly good metric when two conditions hold:</p>
+<ol>
+<li><strong>Classes are roughly balanced.</strong> If 50% of emails are spam and 50% are not, accuracy reflects real performance.</li>
+<li><strong>All errors cost about the same.</strong> If a false alarm and a missed case are equally bad, accuracy's equal treatment is fair.</li>
+</ol>
+<p>Under these conditions, accuracy is clear, comparable across papers, and easy to interpret. Many benchmark datasets (like balanced image classification sets) satisfy these conditions, which is why accuracy dominates leaderboards. The problem is that real-world problems often do not satisfy them — and researchers carry the leaderboard habit into domains where it misleads.</p>
+<h3 id="accuracy-hides-the-error-distribution">Accuracy hides the error distribution</h3>
+<p>Even on balanced data, accuracy hides <em>which</em> mistakes the model makes. Consider a three-class problem — classifying fruit as apple, orange, or banana — with 90% accuracy. That number does not tell you whether the errors are spread evenly or concentrated: maybe the model confuses oranges and apples constantly but never mistakes a banana. If your application cares specifically about oranges, the 90% is misleading. Accuracy compresses all information about error patterns into one number. The confusion matrix (Chapter 4) and error analysis (Chapter 10) recover what accuracy throws away.</p>
+<h3 id="a-quick-test-you-should-always-run">A quick test you should always run</h3>
+<p>Before trusting any accuracy number — yours or someone else's — compute the <strong>majority-class baseline</strong>: what accuracy would you get by always predicting the most common class? If the dataset is 90% class A, the baseline is 90%. A model reporting 91% accuracy has barely beaten doing nothing. A meaningful result must clear the baseline by a margin that matters, and that margin must be statistically real (Chapter 8).</p>
+<p><strong>Worked example.</strong> A paper reports 87% accuracy on a customer-churn dataset. You check the dataset description: 85% of customers did not churn. The majority baseline is 85%. The model's real achievement is 2 percentage points above doing nothing — much less impressive than "87% accuracy" sounds. Always ask: accuracy <em>compared to what?</em></p>
+<h3 id="worked-example-accuracy-done-right">Worked example: accuracy done right</h3>
+<p>Accuracy shines when its conditions hold. A sentiment classifier for product reviews: 1,000 test reviews, 520 positive, 480 negative (balanced), and a false alarm costs about the same as a miss (a mislabeled review just slightly skews an aggregate dashboard).</p>
+<p>Confusion matrix: TP=440, FP=60, FN=80, TN=420.</p>
+<ul>
+<li><strong>Accuracy</strong> = (440+420)/1000 = <strong>0.86</strong></li>
+<li><strong>Precision</strong> = 440/500 = 0.88; <strong>Recall</strong> = 440/520 ≈ 0.846; <strong>F1</strong> ≈ 0.863.</li>
+</ul>
+<p>Here accuracy (0.86) agrees with F1 (0.863) — when classes are balanced and costs symmetric, the metrics tell the same story, and accuracy's simplicity is a virtue. Report it confidently, alongside the class balance so readers can verify the conditions hold.</p>
+<h3 id="multi-class-accuracy-micro-vs-macro">Multi-class accuracy: micro vs macro</h3>
+<p>With more than two classes, "accuracy" still means correct/total — this is <strong>micro-averaged</strong> accuracy: every <em>example</em> counts equally. But there's a second way: compute accuracy (or recall) per class, then average the per-class scores — <strong>macro-averaging</strong>, where every <em>class</em> counts equally.</p>
+<p><strong>Worked example.</strong> Animal classifier, test set: 90 cats, 90 dogs, 20 rabbits (imbalanced). Correct: 85 cats, 80 dogs, 8 rabbits.</p>
+<ul>
+<li><strong>Micro accuracy</strong> = (85+80+8)/200 = 173/200 = <strong>0.865</strong>.</li>
+<li><strong>Per-class recall:</strong> cat 85/90 ≈ 0.944, dog 80/90 ≈ 0.889, rabbit 8/20 = 0.40.</li>
+<li><strong>Macro recall</strong> = (0.944 + 0.889 + 0.40)/3 ≈ <strong>0.744</strong>.</li>
+</ul>
+<p>Micro says 86.5% — fine. Macro says 74.4% — the model is failing rabbits. Which is honest? Both are arithmetic; macro is honest about the <em>weak class</em>. When classes are imbalanced, always report macro-averaged scores next to micro — reviewers in applied fields specifically look for the macro number.</p>
+<h3 id="the-accuracy-reporting-checklist">The accuracy reporting checklist</h3>
+<p>Before any accuracy number leaves your computer, run this:</p>
+<ul>
+<li>[ ] Class distribution stated (so readers can compute the majority baseline themselves)</li>
+<li>[ ] Majority-class baseline computed and beaten by a meaningful, significant margin</li>
+<li>[ ] Metric defined (accuracy on which set? which classes? micro or macro?)</li>
+<li>[ ] Test set held out and untouched during tuning</li>
+<li>[ ] If imbalanced: precision, recall, F1 reported alongside</li>
+</ul>
+<p>Five checks, two minutes, and your accuracy claims become bulletproof.</p>
+<h3 id="a-second-trap-the-almost-perfect-classifier">A second trap: the "almost perfect" classifier</h3>
+<p>The hospital example was dramatic (99% from doing nothing). Here's a subtler, more common version.</p>
+<p><strong>Worked example.</strong> Online ad clicks: 10,000 ad impressions, 120 clicks (1.2% positive). Model A is a real trained classifier; Model B always predicts "no click."</p>
+<ul>
+<li>Model B accuracy = 9,880/10,000 = <strong>98.8%</strong>.</li>
+<li>Model A: catches 80 clicks (TP=80), misses 40 (FN=40), with 300 false alarms (FP=300), TN=9,580. Accuracy = (80+9,580)/10,000 = <strong>96.6%</strong>.</li>
+</ul>
+<p>Model B "wins" on accuracy (98.8% vs 96.6%) while learning nothing. Model A's recall = 80/120 ≈ 0.67, precision = 80/380 ≈ 0.21, F1 ≈ 0.32. Is Model A useful? For the ad business, maybe — catching two-thirds of clicks with a 21% hit rate on flagged impressions might beat showing ads randomly. The point: accuracy ranks the models <em>backwards</em> here. Whenever someone proposes "just use accuracy," run this mental test: would the always-negative model win? If yes, accuracy is disqualified.</p>
+<h3 id="when-reviewers-push-back-on-accuracy">When reviewers push back on accuracy</h3>
+<p>Expect this reviewer comment: <em>"Accuracy is inappropriate given the class imbalance; please report precision, recall, and F1."</em> The professional response isn't to argue — it's to add the metrics and, if accuracy truly fits your problem, a one-sentence justification: "Classes are balanced (48/52) and error costs symmetric, so accuracy is reported as the primary metric; precision/recall/F1 are in Table 3 for completeness." Reviewers accept accuracy when you've shown you considered the alternatives. What they reject is accuracy reported <em>by default</em>, with no evidence you thought about it.</p>
+<h3 id="one-more-habit-sanity-check-with-a-dummy-model">One more habit: sanity-check with a dummy model</h3>
+<p>Before trusting any accuracy figure, run a <strong>dummy classifier</strong> — scikit-learn [6] even ships one (<code>DummyClassifier</code>): it predicts the majority class, or randomly, or proportionally to class frequencies. Your real model must beat the dummy by a clear, significant margin on your chosen metric. If it barely does, you don't have a modeling problem — you have a data or problem-framing problem, and no amount of tuning will fix it. The dummy takes thirty seconds to run and has saved countless researchers from months of polishing a model that learned nothing.</p>
+<blockquote>
+<p><strong>For your research:</strong> In your thesis or paper, never report accuracy on imbalanced data without also reporting precision, recall, and F1 (Chapter 3). State the class distribution of your dataset explicitly ("the positive class is 4.2% of samples") so reviewers can judge whether your metrics are appropriate. If a reviewer asks "what is the majority-class baseline?", you should already have the answer in your results section.</p>
+</blockquote>
+<p><strong>Key takeaways</strong>
+- Accuracy = correct predictions / total predictions; it treats all errors equally.
+- On imbalanced data, accuracy can be 99% for a model that finds nothing — the accuracy paradox.
+- Accuracy is valid when classes are balanced and error costs are symmetric.
+- Accuracy hides which errors the model makes; it compresses too much into one number.
+- Always compare accuracy against the majority-class baseline before celebrating it.</p>
+<hr />
+<h2 id="chapter-3-precision-recall-and-f1">Chapter 3: Precision, Recall, and F1</h2>
+<h3 id="why-we-need-more-than-accuracy">Why we need more than accuracy</h3>
+<p>Chapter 2 showed that accuracy can lie when classes are imbalanced. The fix is to stop counting "correct" as one lump and instead ask two sharper questions:</p>
+<ol>
+<li><strong>Precision:</strong> Of all the cases the model flagged as positive, how many were actually positive?</li>
+<li><strong>Recall:</strong> Of all the cases that were actually positive, how many did the model find?</li>
+</ol>
+<p>Precision punishes <strong>false alarms</strong>. Recall punishes <strong>misses</strong>. Together, they describe what accuracy hides: the two different ways a classifier can fail.</p>
+<p><img alt="Figure 1: Precision vs recall visual metaphor" src="/learn/images/media-generation-book-05-fig1-0-6c74667f-691d-41ad-a956-4fe659eb8578.webp" /></p>
+<p><em>Figure 1. Precision vs recall as a fishing net: precision asks "of everything in the net, how much is fish?", recall asks "of all the fish in the water, how many did the net catch?"</em></p>
+<h3 id="the-four-outcomes">The four outcomes</h3>
+<p>Every binary prediction falls into one of four boxes. Learn these four terms — they are the vocabulary of the entire book:</p>
+<ul>
+<li><strong>True Positive (TP):</strong> model says positive, truth is positive. A sick patient correctly flagged.</li>
+<li><strong>False Positive (FP):</strong> model says positive, truth is negative. A healthy patient wrongly flagged — a false alarm.</li>
+<li><strong>True Negative (TN):</strong> model says negative, truth is negative. A healthy patient correctly cleared.</li>
+<li><strong>False Negative (FN):</strong> model says negative, truth is positive. A sick patient missed — the dangerous error.</li>
+</ul>
+<h3 id="definitions-and-formulas">Definitions and formulas</h3>
+<p><strong>Precision = TP / (TP + FP)</strong></p>
+<p>The denominator is everything the model <em>called</em> positive. Precision answers: "When the model raises the alarm, how often is it right?"</p>
+<p><strong>Recall = TP / (TP + FN)</strong></p>
+<p>The denominator is everything <em>actually</em> positive. Recall answers: "Of all the real cases, how many did the model catch?" (Recall is also called <strong>sensitivity</strong> or <strong>true positive rate</strong>.)</p>
+<p><strong>F1 score = 2 × (Precision × Recall) / (Precision + Recall)</strong></p>
+<p>The F1 score combines both into one number using the <strong>harmonic mean</strong>. Why the harmonic mean instead of a simple average? Because the harmonic mean punishes extreme imbalance: if precision is 1.0 but recall is 0.0, the simple average is 0.5 (looks okay), but the F1 is 0 (correctly terrible). A model must do reasonably well on <em>both</em> to get a good F1.</p>
+<h3 id="worked-example-a-spam-filter">Worked example: a spam filter</h3>
+<p>A spam filter processes 40 emails. The truth: 15 are spam, 25 are not spam. The filter flags 12 emails as spam. Of those 12 flagged, 9 really are spam and 3 are legitimate emails wrongly flagged.</p>
+<p>Step by step:</p>
+<ul>
+<li>TP = 9 (spam correctly flagged)</li>
+<li>FP = 3 (legitimate emails wrongly flagged)</li>
+<li>FN = 15 − 9 = 6 (spam emails the filter missed)</li>
+<li>TN = 25 − 3 = 22 (legitimate emails correctly left alone)</li>
+</ul>
+<p>Check: 9 + 3 + 6 + 22 = 40. ✓</p>
+<ul>
+<li><strong>Precision</strong> = 9 / (9 + 3) = 9/12 = <strong>0.75</strong>. When the filter says "spam", it is right 75% of the time.</li>
+<li><strong>Recall</strong> = 9 / (9 + 6) = 9/15 = <strong>0.60</strong>. The filter catches 60% of all spam.</li>
+<li><strong>F1</strong> = 2 × (0.75 × 0.60) / (0.75 + 0.60) = 2 × 0.45 / 1.35 = 0.90 / 1.35 = <strong>0.667</strong>.</li>
+<li><strong>Accuracy</strong> = (9 + 22) / 40 = 31/40 = <strong>0.775</strong>.</li>
+</ul>
+<p>Notice the story the numbers tell: accuracy (77.5%) looks decent, but recall (60%) reveals the filter misses 4 out of 10 spam emails. If missing spam is costly, this filter is weaker than accuracy suggests.</p>
+<h3 id="the-precisionrecall-trade-off">The precision–recall trade-off</h3>
+<p>You cannot maximize both at once. A model that flags <em>everything</em> as positive has perfect recall (it misses nothing) but terrible precision (mostly false alarms). A model that flags <em>only</em> its most confident case has perfect precision but terrible recall. Moving the <strong>decision threshold</strong> — the score above which the model says "yes" — slides you along this trade-off:</p>
+<ul>
+<li>Lower threshold → more positives flagged → higher recall, lower precision.</li>
+<li>Higher threshold → fewer positives flagged → higher precision, lower recall.</li>
+</ul>
+<p><strong>Which one matters more?</strong> It depends on the cost of each error:</p>
+<ul>
+<li><strong>Recall matters more</strong> when missing a positive is expensive: disease screening, fraud detection, safety defects. A missed cancer is far worse than an extra test.</li>
+<li><strong>Precision matters more</strong> when false alarms are expensive: spam filters that delete real email, recommendation systems, expensive follow-up inspections. Crying wolf too often makes users ignore the system.</li>
+</ul>
+<p>A good research paper states this choice explicitly: "we optimize for recall because a missed defect costs far more than a false alarm."</p>
+<h3 id="worked-mini-example-of-the-trade-off">Worked mini-example of the trade-off</h3>
+<p>A disease model outputs risk scores for 5 patients whose true status is known: scores 0.9 (sick), 0.7 (sick), 0.5 (healthy), 0.4 (sick), 0.2 (healthy).</p>
+<ul>
+<li>Threshold 0.5: flags the 0.9, 0.7, and 0.5 patients → TP=2, FP=1, FN=1 → Precision = 2/3 ≈ 0.67, Recall = 2/3 ≈ 0.67.</li>
+<li>Threshold 0.35: flags 0.9, 0.7, 0.5, 0.4 → TP=3, FP=1, FN=0 → Precision = 3/4 = 0.75, Recall = 3/3 = 1.0.</li>
+</ul>
+<p>Lowering the threshold caught the missed sick patient (recall 0.67 → 1.0) at the cost of one extra false alarm. In a screening context, that trade is worth it. Notice something interesting: precision went <em>up</em> here too, because the extra caught case was a true positive. The trade-off is a tendency, not a law — which is exactly why you must measure rather than assume.</p>
+<h3 id="reporting-the-trio">Reporting the trio</h3>
+<p>In papers, you will usually see precision, recall, and F1 reported together (often written P/R/F1). Report them <strong>per class</strong> when classes matter differently, and state which class is the "positive" one. A common beginner error is reporting these numbers without saying which class they refer to — precision of <em>what</em>? Always label: "precision for the disease class = 0.82".</p>
+<h3 id="f-beta-weighting-what-matters">F-beta: weighting what matters</h3>
+<p>F1 treats precision and recall equally. Sometimes they aren't equal. The <strong>F-beta score</strong> generalizes F1:</p>
+<p><strong>F-beta = (1 + beta²) × (P × R) / (beta² × P + R)</strong></p>
+<ul>
+<li><strong>beta = 1</strong> → F1, balanced.</li>
+<li><strong>beta = 2 (F2)</strong> → recall counts twice as much as precision. Use for screening: missing a case is worse than a false alarm.</li>
+<li><strong>beta = 0.5</strong> → precision counts twice as much as recall. Use when false alarms are expensive.</li>
+</ul>
+<p><strong>Worked example.</strong> Spam-filter numbers from earlier: P=0.75, R=0.60.</p>
+<ul>
+<li>F2 = 5 × (0.75×0.60) / (4×0.75 + 0.60) = 5×0.45 / 3.60 = 2.25/3.60 = <strong>0.625</strong></li>
+<li>F0.5 = 1.25 × 0.45 / (0.25×0.75 + 0.60) = 0.5625 / 0.7875 ≈ <strong>0.714</strong></li>
+</ul>
+<p>Same model, different verdicts depending on what you value. State your beta and why — "we report F2 because missed spam (phishing) costs more than a false alarm" is a complete justification.</p>
+<h3 id="precision-and-recall-for-many-classes">Precision and recall for many classes</h3>
+<p>For multi-class problems, compute precision/recall/F1 <strong>per class</strong> (each class vs. all others), then average:</p>
+<ul>
+<li><strong>Macro average:</strong> simple mean of per-class scores. Every class equal — exposes weak rare classes (Chapter 2's rabbit example).</li>
+<li><strong>Micro average:</strong> pool all TP/FP/FN across classes first, then compute. Every example equal — dominated by big classes. (For micro-F1 in multi-class, this equals overall accuracy.)</li>
+<li><strong>Weighted average:</strong> per-class scores weighted by class size. A compromise.</li>
+</ul>
+<p><strong>Rule:</strong> report macro alongside micro when classes are imbalanced; report per-class scores in an appendix or table when any single class matters (it usually does).</p>
+<h3 id="precisionk-and-recallk-ranked-retrieval">Precision@k and recall@k: ranked retrieval</h3>
+<p>Search engines and recommender systems don't output yes/no — they output ranked lists. Here the metrics adapt: of the top <strong>k</strong> results, how many are relevant (<strong>precision@k</strong>)? Of all relevant items, how many appear in the top k (<strong>recall@k</strong>)?</p>
+<p><strong>Worked example.</strong> A search returns 10 documents for a query with 6 relevant documents total in the collection. The top-5 results contain 3 relevant ones: <strong>precision@5</strong> = 3/5 = 0.6, <strong>recall@5</strong> = 3/6 = 0.5. If your paper evaluates ranking or retrieval, these are your metrics — plain precision/recall don't apply to ranked output.</p>
+<h3 id="reporting-checklist-for-precision-recall-and-f1">Reporting checklist for precision, recall, and F1</h3>
+<p>When these three appear in your paper, make them unambiguous:</p>
+<ul>
+<li>[ ] The <strong>positive class</strong> is named ("precision for the spam class").</li>
+<li>[ ] The <strong>data split</strong> is stated (test set? which CV fold average?).</li>
+<li>[ ] The <strong>decision threshold</strong> is given if one was tuned (default 0.5 otherwise).</li>
+<li>[ ] <strong>Averaging method</strong> specified for multi-class (macro/micro/weighted).</li>
+<li>[ ] The <strong>beta</strong> stated if using F-beta instead of F1.</li>
+<li>[ ] Raw confusion counts available (table or appendix) so readers can recompute.</li>
+</ul>
+<p>Six checkboxes. A reader should be able to reproduce your P/R/F1 from your paper alone — if they can't, the reporting is incomplete.</p>
+<blockquote>
+<p><strong>For your research:</strong> Choose your primary metric before running experiments, and justify it in one sentence tied to error costs ("recall is primary because a missed case costs a life; precision is reported for completeness"). Reviewers respect a metric choice that is argued from the problem, not picked because the number looked biggest. If you report F1, also report its components — a paper that shows only F1 hides whether the model is precise, thorough, or neither.</p>
+</blockquote>
+<p><strong>Key takeaways</strong>
+- Precision = TP/(TP+FP): when the model says yes, how often is it right?
+- Recall = TP/(TP+FN): of all real positives, how many were found?
+- F1 is the harmonic mean of the two; it punishes a model that is good at only one.
+- Lowering the decision threshold raises recall and usually lowers precision — choose based on error costs.
+- Always label which class your precision/recall/F1 refer to, and justify your primary metric from the problem.</p>
+<hr />
+<h2 id="chapter-4-the-confusion-matrix-deep-dive">Chapter 4: The Confusion Matrix, Deep Dive</h2>
+<h3 id="what-the-matrix-is">What the matrix is</h3>
+<p>The confusion matrix is a table that shows, for every predicted class, how the truth was distributed. For a binary classifier it is a 2×2 grid of the four outcomes from Chapter 3:</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Predicted Positive</th>
+<th>Predicted Negative</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Actually Positive</strong></td>
+<td>True Positives (TP)</td>
+<td>False Negatives (FN)</td>
+</tr>
+<tr>
+<td><strong>Actually Negative</strong></td>
+<td>False Positives (FP)</td>
+<td>True Negatives (TN)</td>
+</tr>
+</tbody>
+</table>
+<p>Rows are the truth; columns are the model's predictions. The diagonal (TP and TN) is where the model was right. Everything off the diagonal is an error, and the matrix shows you <em>which kind</em> of error, in <em>which direction</em>.</p>
+<p>Every metric you have learned so far — accuracy, precision, recall, F1 — is just arithmetic on these four numbers. But the matrix itself contains more information than any single metric derived from it, because it preserves the structure of the mistakes.</p>
+<h3 id="reading-a-matrix-like-a-doctor-reads-a-scan">Reading a matrix like a doctor reads a scan</h3>
+<p><strong>Worked example.</strong> A clinic tests a disease-screening model on 200 patients. The true status: 50 sick, 150 healthy. The model's confusion matrix:</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Predicted Sick</th>
+<th>Predicted Healthy</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Actually Sick</strong></td>
+<td>TP = 42</td>
+<td>FN = 8</td>
+</tr>
+<tr>
+<td><strong>Actually Healthy</strong></td>
+<td>FP = 15</td>
+<td>TN = 135</td>
+</tr>
+</tbody>
+</table>
+<p>From this one table, compute the full diagnostic:</p>
+<ul>
+<li><strong>Accuracy</strong> = (42 + 135) / 200 = 177/200 = <strong>0.885</strong></li>
+<li><strong>Precision</strong> = 42 / (42 + 15) = 42/57 ≈ <strong>0.737</strong> — when the model says "sick", it is right about 74% of the time.</li>
+<li><strong>Recall</strong> = 42 / (42 + 8) = 42/50 = <strong>0.84</strong> — the model catches 84% of sick patients.</li>
+<li><strong>F1</strong> = 2 × (0.737 × 0.84) / (0.737 + 0.84) = 1.238/1.577 ≈ <strong>0.785</strong></li>
+<li><strong>Specificity</strong> = TN / (TN + FP) = 135 / (135 + 15) = 135/150 = <strong>0.90</strong> — the model correctly clears 90% of healthy patients.</li>
+<li><strong>False positive rate</strong> = FP / (FP + TN) = 15/150 = <strong>0.10</strong> — 10% of healthy patients get a false alarm.</li>
+<li><strong>False negative rate</strong> = FN / (FN + TP) = 8/50 = <strong>0.16</strong> — 16% of sick patients are missed.</li>
+</ul>
+<p>Now read it as a story: the model is good at clearing healthy people (specificity 90%) but misses 16% of sick patients and raises false alarms on 10% of healthy ones. For a <em>screening</em> tool, the 8 missed sick patients are the critical problem — recall of 84% may not be good enough, and the next experiment should try lowering the threshold (Chapter 3) or collecting more training examples of the disease class.</p>
+<p>That paragraph of insight came from staring at four numbers. No single metric gave it to you. This is why experienced researchers look at the matrix before they look at the metrics.</p>
+<h3 id="two-more-derived-metrics-worth-knowing">Two more derived metrics worth knowing</h3>
+<p><strong>Specificity</strong> (true negative rate) is the mirror image of recall: of all actual negatives, how many were correctly cleared? In medical papers you will see "sensitivity and specificity" reported as a pair — sensitivity is just another name for recall. High sensitivity means few missed cases; high specificity means few false alarms.</p>
+<p><strong>Negative predictive value (NPV)</strong> = TN / (TN + FN): when the model says "healthy", how often is it right? Precision tells you about positive predictions; NPV tells you about negative ones. In screening, a high NPV is what lets a doctor confidently send a patient home.</p>
+<h3 id="multi-class-matrices">Multi-class matrices</h3>
+<p>With three or more classes, the matrix becomes N×N. Rows are true classes, columns are predicted classes. The diagonal holds correct predictions; off-diagonal cells show exactly which classes get confused with which.</p>
+<p><strong>Worked example.</strong> A fruit classifier (apple / orange / banana) tested on 90 fruits, 30 of each:</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Pred. Apple</th>
+<th>Pred. Orange</th>
+<th>Pred. Banana</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>True Apple</strong></td>
+<td>25</td>
+<td>4</td>
+<td>1</td>
+</tr>
+<tr>
+<td><strong>True Orange</strong></td>
+<td>6</td>
+<td>22</td>
+<td>2</td>
+</tr>
+<tr>
+<td><strong>True Banana</strong></td>
+<td>0</td>
+<td>1</td>
+<td>29</td>
+</tr>
+</tbody>
+</table>
+<p>Accuracy = (25 + 22 + 29) / 90 = 76/90 ≈ 0.844. But the matrix reveals the real story: apples and oranges are confused with each other (4 + 6 = 10 cross-errors), while bananas are almost never mistaken (29/30 correct, only 1 error). The research insight writes itself: the model struggles to separate apples from oranges — perhaps they need color or texture features that distinguish them, or more training examples of those two classes. Per-class recall: apple 25/30 ≈ 0.83, orange 22/30 ≈ 0.73, banana 29/30 ≈ 0.97. Orange is the weak class. Your next experiment now has a target.</p>
+<h3 id="normalizing-the-matrix">Normalizing the matrix</h3>
+<p>Raw counts are good for computing metrics, but for <em>seeing</em> patterns, normalize: divide each row by its row total so every row sums to 1. Each cell then reads as "of the true apples, what fraction were predicted as X?" This makes classes of different sizes visually comparable. Most papers show the normalized matrix as a heatmap figure. When you make yours, label rows "true" and columns "predicted" clearly — a matrix with unlabeled axes is a common figure mistake that confuses reviewers.</p>
+<h3 id="common-matrix-mistakes">Common matrix mistakes</h3>
+<ol>
+<li><strong>Transposing rows and columns.</strong> Conventions differ (some put predictions on rows). Always state your convention in the caption: "rows = true labels, columns = predictions."</li>
+<li><strong>Reporting only the diagonal.</strong> "Our model got 25, 22, 29 right" without the off-diagonal errors throws away the diagnostic value.</li>
+<li><strong>Averaging without weighting.</strong> With imbalanced classes, a simple average of per-class scores can mislead; report both macro-average (equal weight per class) and the class distribution.</li>
+</ol>
+<h3 id="from-counts-to-rates-seeing-the-matrix-clearly">From counts to rates: seeing the matrix clearly</h3>
+<p>Raw counts answer "how many"; <strong>rates</strong> answer "how often," which is what you need when comparing classes of different sizes. Every row of the matrix converts to rates by dividing by the row total:</p>
+<p>From the clinic example (Chapter 4's table: TP=42, FN=8, FP=15, TN=135):</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Predicted Sick</th>
+<th>Predicted Healthy</th>
+<th>Row total</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Actually Sick (50)</strong></td>
+<td>42/50 = 0.84</td>
+<td>8/50 = 0.16</td>
+<td>1.00</td>
+</tr>
+<tr>
+<td><strong>Actually Healthy (150)</strong></td>
+<td>15/150 = 0.10</td>
+<td>135/150 = 0.90</td>
+<td>1.00</td>
+</tr>
+</tbody>
+</table>
+<p>Read across: "84% of sick patients caught, 16% missed; 10% of healthy patients falsely alarmed, 90% cleared." This row-normalized view is what you plot as a heatmap figure — the diagonal shows per-class recall at a glance, and pale off-diagonal cells scream for attention. Column-normalizing instead (dividing by column totals) gives precision-like rates: "of all patients <em>flagged</em> sick, 42/57 ≈ 74% truly were." Rows = recall view; columns = precision view. Know which one your figure shows and say so in the caption.</p>
+<h3 id="cost-matrices-when-errors-have-price-tags">Cost matrices: when errors have price tags</h3>
+<p>Sometimes errors aren't just counts — they have costs. A <strong>cost matrix</strong> assigns a price to each cell, and the model's expected cost becomes the metric to minimize.</p>
+<p><strong>Worked example.</strong> Disease screening, costs estimated with the clinic:</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Predicted Sick</th>
+<th>Predicted Healthy</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Actually Sick</strong></td>
+<td>0 (correct)</td>
+<td>$5,000 (missed treatment, worsened illness)</td>
+</tr>
+<tr>
+<td><strong>Actually Healthy</strong></td>
+<td>$200 (unnecessary follow-up test)</td>
+<td>0 (correct)</td>
+</tr>
+</tbody>
+</table>
+<p>Using the clinic's matrix (FN=8, FP=15): expected cost = 8 × $5,000 + 15 × $200 = $40,000 + $3,000 = <strong>$43,000</strong> per 200 patients.</p>
+<p>Now try a lower threshold that catches more: suppose it gives FN=3, FP=40. Cost = 3 × $5,000 + 40 × $200 = $15,000 + $8,000 = <strong>$23,000</strong>. The lower threshold nearly halves the expected cost — even though accuracy might barely change. When you can estimate costs, expected cost is the most honest metric of all, because it optimizes what the stakeholder actually pays. State your cost assumptions openly; they're debatable, and debatable beats hidden.</p>
+<h3 id="the-matrix-as-a-paper-figure-a-checklist">The matrix as a paper figure: a checklist</h3>
+<p>Your confusion-matrix figure will be scrutinized, so get the details right:</p>
+<ul>
+<li>[ ] Rows labeled "true label," columns labeled "predicted label" (state the convention in the caption).</li>
+<li>[ ] Normalized (row rates) for pattern-spotting; raw counts in the caption or appendix for recomputation. Many papers show both side by side.</li>
+<li>[ ] Color scale with a legend — a heatmap without a scale is decoration.</li>
+<li>[ ] Classes in a sensible order (group similar classes adjacently so confusion blocks are visible).</li>
+<li>[ ] Readable in grayscale (reviewers print papers; test it).</li>
+</ul>
+<p>One well-made matrix figure often communicates more than a page of metric tables. It's also the figure examiners point at during defenses — "tell me about this off-diagonal block" — so know every cell's story before you walk in.</p>
+<blockquote>
+<p><strong>For your research:</strong> Put the confusion matrix in your paper or thesis as a figure, not just the metrics in a table. Reviewers read matrices. In your results text, write one sentence per interesting off-diagonal pattern ("the model confuses class A with class B in 12% of cases, suggesting..."). This is the cheapest way to make your results section look like it was written by someone who understands their model — because it proves you looked.</p>
+</blockquote>
+<p><strong>Key takeaways</strong>
+- The confusion matrix (TP, FP, TN, FN) preserves the structure of errors that single metrics destroy.
+- Specificity = TN/(TN+FP); sensitivity is another name for recall; NPV evaluates negative predictions.
+- Multi-class matrices reveal <em>which</em> classes are confused — that is your next experiment's target.
+- Normalize rows to compare classes of different sizes; always label rows as truth and columns as predictions.
+- Include the matrix as a figure and narrate its off-diagonal patterns in your results.</p>
+<hr />
+<h2 id="chapter-5-roc-curves-and-auc-explained">Chapter 5: ROC Curves and AUC Explained</h2>
+<h3 id="the-threshold-problem">The threshold problem</h3>
+<p>Chapter 3 showed that moving the decision threshold trades precision against recall. But a classifier usually outputs <em>scores</em> (probabilities), not hard yes/no answers — and every choice of threshold gives a different (precision, recall) pair. How do you compare two models without arbitrarily picking one threshold? The ROC curve is the answer: it shows performance at <em>every</em> threshold at once.</p>
+<h3 id="building-the-roc-curve">Building the ROC curve</h3>
+<p>ROC stands for Receiver Operating Characteristic (a name inherited from radar engineering; the concept is pure statistics). The curve plots:</p>
+<ul>
+<li><strong>x-axis:</strong> False Positive Rate = FP / (FP + TN) — the fraction of actual negatives wrongly flagged.</li>
+<li><strong>y-axis:</strong> True Positive Rate = TP / (TP + FN) — which is just recall: the fraction of actual positives found.</li>
+</ul>
+<p>Each point on the curve is one threshold. At a very high threshold, the model flags almost nothing: both rates are near 0 (bottom-left). At a very low threshold, it flags almost everything: both rates are near 1 (top-right). A good model's curve bows toward the top-left corner — high recall with few false alarms, across many thresholds.</p>
+<h3 id="worked-example-plotting-five-points-by-hand">Worked example: plotting five points by hand</h3>
+<p>Six patients, true status and model risk scores:</p>
+<table>
+<thead>
+<tr>
+<th>Patient</th>
+<th>Truth</th>
+<th>Score</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A</td>
+<td>Sick</td>
+<td>0.95</td>
+</tr>
+<tr>
+<td>B</td>
+<td>Healthy</td>
+<td>0.80</td>
+</tr>
+<tr>
+<td>C</td>
+<td>Sick</td>
+<td>0.70</td>
+</tr>
+<tr>
+<td>D</td>
+<td>Healthy</td>
+<td>0.45</td>
+</tr>
+<tr>
+<td>E</td>
+<td>Sick</td>
+<td>0.40</td>
+</tr>
+<tr>
+<td>F</td>
+<td>Healthy</td>
+<td>0.10</td>
+</tr>
+</tbody>
+</table>
+<p>There are 3 sick and 3 healthy patients. Evaluate thresholds just below each distinct score:</p>
+<ul>
+<li><strong>Threshold 1.0</strong> (flag nothing): TP=0, FP=0 → TPR = 0/3 = 0, FPR = 0/3 = 0 → point (0, 0).</li>
+<li><strong>Threshold 0.9</strong> (flag A): TP=1, FP=0 → TPR = 1/3 ≈ 0.33, FPR = 0 → point (0, 0.33).</li>
+<li><strong>Threshold 0.75</strong> (flag A, B): TP=1, FP=1 → TPR ≈ 0.33, FPR = 1/3 ≈ 0.33 → point (0.33, 0.33).</li>
+<li><strong>Threshold 0.6</strong> (flag A, B, C): TP=2, FP=1 → TPR ≈ 0.67, FPR ≈ 0.33 → point (0.33, 0.67).</li>
+<li><strong>Threshold 0.42</strong> (flag A, B, C, D): TP=2, FP=2 → TPR ≈ 0.67, FPR ≈ 0.67 → point (0.67, 0.67).</li>
+<li><strong>Threshold 0.3</strong> (flag A–E): TP=3, FP=2 → TPR = 1.0, FPR ≈ 0.67 → point (0.67, 1.0).</li>
+<li><strong>Threshold 0.0</strong> (flag all): TP=3, FP=3 → TPR = 1.0, FPR = 1.0 → point (1, 1).</li>
+</ul>
+<p>Plot these points and connect them: the curve climbs steeply at first (good — real cases caught before false alarms pile up), then flattens. You have just drawn a ROC curve by hand, and every point is a threshold you could actually choose.</p>
+<h3 id="auc-one-number-from-the-curve">AUC: one number from the curve</h3>
+<p><strong>AUC</strong> (Area Under the Curve) is the area beneath the ROC curve, between 0 and 1. It has a beautifully intuitive meaning: <strong>AUC is the probability that the model ranks a randomly chosen positive case higher than a randomly chosen negative case.</strong> An AUC of 0.9 means: pick one random sick patient and one random healthy patient — 90% of the time, the sick one gets the higher risk score.</p>
+<p>Reference points:</p>
+<ul>
+<li><strong>AUC = 1.0:</strong> perfect separation. Every positive outscores every negative.</li>
+<li><strong>AUC = 0.5:</strong> random guessing. The curve is the diagonal line.</li>
+<li><strong>AUC &lt; 0.5:</strong> worse than random (usually means labels are flipped somewhere).</li>
+<li>Rough guide: 0.9+ excellent, 0.8–0.9 good, 0.7–0.8 fair, below 0.7 weak. (Domain-dependent — in hard problems, 0.75 can be a real achievement.)</li>
+</ul>
+<p>For our six-patient example, the area under the plotted points (via the trapezoid rule) is approximately 0.78 — a fair classifier on a tiny dataset.</p>
+<h3 id="why-auc-is-popular-and-when-it-misleads">Why AUC is popular — and when it misleads</h3>
+<p>AUC is popular because it is <strong>threshold-independent</strong>: it summarizes ranking quality without committing to one operating point. Two models can be compared with a single number even if they would be deployed at different thresholds.</p>
+<p>But AUC has a blind spot that matters enormously: <strong>it can look great on imbalanced data while the model is practically useless.</strong> Why? The false positive rate divides by the number of <em>negatives</em> — and when negatives are abundant, even a large absolute number of false alarms produces a small FPR. Example: 10 frauds among 10,000 transactions. A model with 500 false alarms has FPR = 500/9,990 ≈ 0.05 — the ROC curve looks fine. But precision is 10/(10+500) ≈ 0.02: only 2% of flagged transactions are real fraud. The investigators drown in false alarms while the ROC curve smiles.</p>
+<p><strong>Rule of thumb:</strong> on balanced or moderately imbalanced data, ROC-AUC is fine. On heavily imbalanced data (rare events), use the <strong>precision-recall curve</strong> and its area (PR-AUC) instead — precision exposes the false-alarm flood that FPR hides. Chapter 9 develops this fully.</p>
+<h3 id="choosing-an-operating-point">Choosing an operating point</h3>
+<p>The ROC curve does not pick your threshold — you do, using costs. The "best" point is the one where the trade-off matches your problem: in screening, accept a higher FPR to push TPR near 1; in spam filtering, keep FPR tiny even if TPR suffers. A common formal choice is <strong>Youden's index</strong> (TPR − FPR, the point farthest above the diagonal), but a cost-based choice argued from the domain always beats a formula. State your chosen threshold and why — "we operate at FPR = 0.05 because the clinic can handle that many follow-ups" is a sentence reviewers love.</p>
+<h3 id="comparing-two-curves-dominance-and-crossing">Comparing two curves: dominance and crossing</h3>
+<p>Plot two models' ROC curves together and three situations arise:</p>
+<ol>
+<li><strong>Dominance:</strong> Model A's curve is entirely above B's. A is better at <em>every</em> threshold — the comparison is settled, no debate.</li>
+<li><strong>Crossing:</strong> A is better at low FPR, B better at high FPR. Neither dominates. The winner depends on your operating region — which is exactly why you must state your operating point. A screening clinic operating at high recall should pick B; a spam filter needing tiny FPR should pick A.</li>
+<li><strong>Near-identical:</strong> the curves overlap. The models are equivalent for practical purposes; pick the simpler/cheaper one.</li>
+</ol>
+<p><strong>Worked example.</strong> Two models on the same data: AUC(A) = 0.86, AUC(B) = 0.84. Tempting to declare A the winner — but the curves cross: at FPR = 0.05, A reaches TPR 0.70 while B reaches 0.78. If your application tolerates only 5% false alarms, <strong>B is the better model</strong> despite the lower AUC. AUC averages over <em>all</em> thresholds, including ones you'd never use. Never let a 0.02 AUC gap overrule the operating region.</p>
+<h3 id="partial-auc-zooming-into-what-matters">Partial AUC: zooming into what matters</h3>
+<p>When only one region of the curve is relevant (e.g., FPR below 0.1 for a fraud system that can't afford many false alarms), compute the <strong>partial AUC</strong> — the area under the curve restricted to that FPR range, rescaled to 0–1. It answers "which model ranks best <em>where I'll actually operate</em>?" rather than "which is best on average over thresholds I'll never choose." Report it as "pAUC (FPR ≤ 0.1)" so readers know the window. Few student papers use it; those that do signal unusual maturity.</p>
+<h3 id="building-a-pr-curve-by-hand-mini-example">Building a PR curve by hand (mini-example)</h3>
+<p>Revisit Chapter 5's six patients (3 sick: A 0.95, C 0.70, E 0.40; 3 healthy: B 0.80, D 0.45, F 0.10). Compute (recall, precision) at each threshold:</p>
+<ul>
+<li>Thr 0.9 (flag A): R = 1/3 ≈ 0.33, P = 1/1 = 1.0 → (0.33, 1.0)</li>
+<li>Thr 0.75 (flag A,B): R ≈ 0.33, P = 1/2 = 0.5 → (0.33, 0.5)</li>
+<li>Thr 0.6 (flag A,B,C): R = 2/3 ≈ 0.67, P = 2/3 ≈ 0.67 → (0.67, 0.67)</li>
+<li>Thr 0.42 (flag A–D): R ≈ 0.67, P = 2/4 = 0.5 → (0.67, 0.5)</li>
+<li>Thr 0.3 (flag A–E): R = 1.0, P = 3/5 = 0.6 → (1.0, 0.6)</li>
+<li>Thr 0.0 (flag all): R = 1.0, P = 3/6 = 0.5 → (1.0, 0.5)</li>
+</ul>
+<p>Plot recall (x) vs precision (y): the curve starts at (0.33, 1.0) and sags as recall rises — the visual signature of 

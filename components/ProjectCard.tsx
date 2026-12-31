@@ -10,6 +10,12 @@ export default function ProjectCard({ project }: { project: Project }) {
     >
       {/* Visual header strip */}
       <div className="bg-grid relative h-28 overflow-hidden border-b border-white/5">
+        {project.image && (
+          <>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={project.image} alt={project.title} className="absolute inset-0 h-full w-full object-cover" loading="lazy" />
+          </>
+        )}
         <div className="absolute inset-0 bg-gradient-to-br from-accent/10 via-transparent to-viol/15" />
         <div className="absolute left-5 top-5">
           <span className="rounded-full border border-accent/30 bg-ink/70 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-accent backdrop-blur">

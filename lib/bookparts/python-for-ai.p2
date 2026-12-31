@@ -1,0 +1,570 @@
+e> constant at the top of every experiment script and thread it through everything: <code>train_test_split(..., random_state=SEED)</code>, <code>RandomForestClassifier(random_state=SEED)</code>, <code>KFold(shuffle=True, random_state=SEED)</code>. One constant, changed in one place, controls the whole experiment.</p>
+<p><strong>Honest caveat:</strong> seeds make runs repeatable, not truths universal. A result that only holds for one seed is fragile — strong papers check key results across 3–5 seeds and report mean ± std. Seed 42 for development; multiple seeds for the final numbers.</p>
+<h3 id="habit-2-isolate-with-virtual-environments">Habit 2: isolate with virtual environments</h3>
+<p>Chapter 2's virtual environments are a reproducibility tool, not just convenience: they guarantee the experiment runs against a known set of packages, not whatever happens to be installed globally. One environment per project, recorded in the project README.</p>
+<h3 id="habit-3-pin-dependencies">Habit 3: pin dependencies</h3>
+<p>Libraries change. Code written against scikit-learn 1.1 can behave differently — or break — under 1.5. <strong>Pinning</strong> records exact versions so the environment can be rebuilt identically:</p>
+<pre><code class="language-bash">pip freeze &gt; requirements.txt
+</code></pre>
+<p>produces lines like:</p>
+<pre><code>numpy==1.26.4
+pandas==2.2.1
+scikit-learn==1.4.2
+</code></pre>
+<p>Anyone rebuilds your environment with <code>pip install -r requirements.txt</code>. Commit <code>requirements.txt</code> to version control (Chapter 11) and regenerate it when you add packages. For publication, this file is part of the artifact — some venues ask for it explicitly.</p>
+<p><strong>Lighter alternative:</strong> hand-write only direct dependencies (<code>scikit-learn==1.4.2</code>) and let pip resolve the rest. Full <code>pip freeze</code> output is more exact but noisier; either is infinitely better than nothing.</p>
+<h3 id="habit-4-document-the-environment-and-the-run">Habit 4: document the environment and the run</h3>
+<p>A <code>README.md</code> (or experiment log) per project should answer: what Python version, what OS, how to recreate the environment, what command runs the experiment, and what the expected output is:</p>
+<pre><code class="language-markdown">## Environment
+- Python 3.11.9, Ubuntu 22.04
+- Create env: python -m venv .venv &amp;&amp; source .venv/bin/activate
+- Install: pip install -r requirements.txt
+
+## Reproduce results
+python experiment.py --seed 42
+# Expected: test accuracy 0.930 ± 0.008 (see results/summary.csv)
+</code></pre>
+<p>Add <code>python --version</code> and the <code>pip freeze</code> output to an <code>environment.txt</code> at project start (Chapter 2's advice) and you have covered nearly everything a reproducibility checklist asks for.</p>
+<h3 id="what-reproducible-does-and-does-not-promise">What "reproducible" does and does not promise</h3>
+<table>
+<thead>
+<tr>
+<th>It guarantees</th>
+<th>It does not guarantee</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Same code + same data + same environment → same numbers</td>
+<td>Same numbers on a different OS or library version</td>
+</tr>
+<tr>
+<td>You can rerun your own work months later</td>
+<td>Your result generalizes to new data (that is validity, a separate question)</td>
+</tr>
+<tr>
+<td>Reviewers can verify your claims</td>
+<td>Bit-identical results on GPUs (floating-point nondeterminism)</td>
+</tr>
+</tbody>
+</table>
+<p>For GPU deep learning (Books 5–6), add <code>torch.manual_seed(SEED)</code> and accept that exact bit-reproducibility needs extra flags [3], [4]. For this book's CPU-based classical ML, seeds plus pinned environments give you full rerun reproducibility.</p>
+<h3 id="worked-example-a-reproducibility-checklist-script">Worked example: a reproducibility checklist script</h3>
+<p>Run this at the end of every experiment — it captures the environment facts your paper's reproducibility statement needs:</p>
+<pre><code class="language-python">import sys, platform, random
+import numpy as np
+import sklearn, pandas
+
+SEED = 42
+random.seed(SEED); np.random.seed(SEED)
+
+report = {
+    &quot;python&quot;: sys.version.split()[0],
+    &quot;os&quot;: f&quot;{platform.system()} {platform.release()}&quot;,
+    &quot;numpy&quot;: np.__version__,
+    &quot;pandas&quot;: pd.__version__ if False else pandas.__version__,
+    &quot;sklearn&quot;: sklearn.__version__,
+    &quot;seed&quot;: SEED,
+}
+for k, v in report.items():
+    print(f&quot;{k:10s}: {v}&quot;)
+
+with open(&quot;reproducibility.txt&quot;, &quot;w&quot;) as f:
+    for k, v in report.items():
+        f.write(f&quot;{k}={v}\n&quot;)
+print(&quot;\nSaved to reproducibility.txt — attach it to your results.&quot;)
+</code></pre>
+<p>Pair this with <code>pip freeze &gt; requirements.txt</code> and your <code>random_state=SEED</code> discipline, and any experiment in this book becomes rerunnable by anyone, including future-you.</p>
+<h3 id="when-results-dont-reproduce-the-investigation-checklist">When results don't reproduce: the investigation checklist</h3>
+<p>It will happen: you rerun code and get different numbers. Work through this list in order — the culprit is almost always one of these:</p>
+<ol>
+<li><strong>Seeds:</strong> is <code>random_state</code>/<code>seed</code> set in <em>every</em> random operation, including any new code you added? One unseeded shuffle is enough.</li>
+<li><strong>Data:</strong> is it the same file? Compare checksums (below) — a "small correction" from a collaborator changes everything downstream.</li>
+<li><strong>Code:</strong> <code>git diff</code> / <code>git status</code> — did you change something and forget? Uncommitted edits are the classic cause.</li>
+<li><strong>Environment:</strong> same library versions? <code>pip freeze</code> diffed against the recorded <code>requirements.txt</code>.</li>
+<li><strong>Order effects:</strong> in notebooks, did cells run in a different order? Restart &amp; Run All settles it.</li>
+</ol>
+<p>Fix the cause, re-record the environment, and note the incident in your experiment log. Each investigation makes the next one faster.</p>
+<h3 id="checksums-proving-your-data-didnt-change">Checksums: proving your data didn't change</h3>
+<p>A <strong>checksum</strong> is a fingerprint of a file — if one byte changes, the fingerprint changes:</p>
+<pre><code class="language-bash">sha256sum data/raw/sensors.csv
+# 9f2c...a41b  data/raw/sensors.csv
+</code></pre>
+<p>Record checksums in your <code>DATA_README.md</code>. When results shift mysteriously, recompute: same checksum means the data is innocent, and you look at code and environment instead. In Python: <code>hashlib.sha256(open("file.csv","rb").read()).hexdigest()</code>.</p>
+<h3 id="a-note-on-deep-learning-and-gpu-randomness">A note on deep learning and GPU randomness</h3>
+<p>This book's CPU-based classical ML is fully reproducible with seeds plus pinned environments. Deep learning on GPUs (Books 5–6) is harder: GPU operations can be nondeterministic, and libraries need extra flags (<code>torch.use_deterministic_algorithms(True)</code>) plus seeded data-loader workers [3], [4]. Know this now so you are not surprised later: for classical ML, demand exact reruns; for GPU deep learning, expect tiny floating-point wobbles and report means across seeds.</p>
+<h3 id="requirementstxt-vs-environmentyml">requirements.txt vs. environment.yml</h3>
+<p><code>pip freeze &gt; requirements.txt</code> (pip/venv workflow) and <code>conda env export &gt; environment.yml</code> (conda workflow) solve the same problem — pick the one matching your setup. A hand-maintained <code>requirements.txt</code> listing only direct dependencies is more readable:</p>
+<pre><code>numpy==1.26.4
+pandas==2.2.1
+scikit-learn==1.4.2
+matplotlib==3.8.2
+seaborn==0.13.2
+</code></pre>
+<p>Five lines a human can audit beats fifty lines of transitive dependencies. Either way, the file is committed to version control and regenerated whenever dependencies change — it is as much a part of the experiment as the code.</p>
+<h3 id="getting-a-doi-for-your-code-and-data">Getting a DOI for your code and data</h3>
+<p>When a paper says "code available at github.com/...", links rot — repositories get renamed, accounts lapse. <strong>Zenodo</strong> (zenodo.org) archives a snapshot of your GitHub release and issues a permanent <strong>DOI</strong>, the same identifier system journals use. Many venues now encourage or require it. The workflow: tag a release on GitHub (<code>v1.0-paper</code>), connect the repo to Zenodo once, and cite the DOI in your paper. Your future self, trying to find "the code from that 2026 paper," will be grateful.</p>
+<h3 id="record-the-hardware-too">Record the hardware too</h3>
+<p>Software versions are half the environment; hardware is the other half. Runtime, memory limits, and CPU/GPU models explain why your experiment took 20 minutes and whether someone else can rerun it at all:</p>
+<pre><code class="language-python">import platform, multiprocessing
+print(&quot;CPU:&quot;, platform.processor() or platform.machine())
+print(&quot;Cores:&quot;, multiprocessing.cpu_count())
+# GPU (if torch installed): torch.cuda.get_device_name(0)
+</code></pre>
+<p>Add these to <code>reproducibility.txt</code> alongside the software versions, plus the wall-clock runtime of the experiment ("training took ~14 min on 8 CPU cores"). A result that needs 64 GB of RAM is not reproducible on a laptop — saying so upfront is part of honest reporting, and it is exactly the detail reviewers ask about when they cannot rerun your code.</p>
+<blockquote>
+<p><strong>For your research:</strong> Write the reproducibility paragraph of your paper <em>while</em> you run the experiments, not after. One honest paragraph — "Experiments used Python 3.11 with scikit-learn 1.4 [1]; random seeds were fixed (seed 42) for all splits and models; the environment is specified in requirements.txt; code and the train/test split indices are available at [repository link]" — preempts the most common reviewer objection to student papers. If your institution requires thesis submission of code, this chapter's four habits are exactly what the examiners will look for.</p>
+</blockquote>
+<p><strong>Key takeaways</strong>
+- Four habits: seed all randomness, isolate environments, pin dependencies, document the run.
+- One <code>SEED</code> constant threaded through every splitter and model; verify final results across multiple seeds.
+- <code>pip freeze &gt; requirements.txt</code> + a README with the exact rerun command is the publication standard.
+- Reproducibility means rerunnable and verifiable — it is necessary for science, distinct from generalization.</p>
+<hr />
+<h2 id="chapter-11-from-notebook-to-script-to-reusable-project-layout">Chapter 11: From Notebook to Script to Reusable Project Layout</h2>
+<p>Notebooks are where experiments are born; they are not where finished research code lives. At some point — when an experiment works and you need to rerun it reliably, share it, or build on it — working code must graduate into scripts and a project layout. This chapter shows the graduation path without the enterprise-software ceremony.</p>
+<h3 id="when-to-leave-the-notebook">When to leave the notebook</h3>
+<p>Stay in the notebook while you are <em>exploring</em>: trying plots, testing ideas, understanding data. Move to scripts when code is <em>working and will be rerun</em>: the final data-cleaning pipeline, the training script, the evaluation that produces the paper's tables. The rule: <strong>notebooks explore, scripts reproduce.</strong></p>
+<p>The move itself is mechanical: copy working cells into a <code>.py</code> file, in top-to-bottom order, replacing the last cell's informal prints with saved outputs:</p>
+<pre><code class="language-python"># train.py
+import pandas as pd
+from sklearn.model_selection import train_test_split
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.metrics import accuracy_score
+
+SEED = 42
+
+def main():
+    df = pd.read_csv(&quot;data/crop_sensors_clean.csv&quot;)
+    X = df[[&quot;temperature&quot;, &quot;humidity&quot;, &quot;soil_moisture&quot;]].to_numpy()
+    y = df[&quot;label&quot;].to_numpy()
+    X_train, X_test, y_train, y_test = train_test_split(
+        X, y, test_size=0.2, random_state=SEED, stratify=y)
+    model = RandomForestClassifier(random_state=SEED)
+    model.fit(X_train, y_train)
+    acc = accuracy_score(y_test, model.predict(X_test))
+    print(f&quot;Test accuracy: {acc:.3f}&quot;)
+    pd.DataFrame({&quot;metric&quot;: [&quot;accuracy&quot;], &quot;value&quot;: [acc]}).to_csv(
+        &quot;results/summary.csv&quot;, index=False)
+
+if __name__ == &quot;__main__&quot;:
+    main()
+</code></pre>
+<p>Run with <code>python train.py</code> — no kernel state, no out-of-order cells, same result every time. The <code>if __name__ == "__main__":</code> guard lets you also <code>import train</code> elsewhere without rerunning.</p>
+<h3 id="a-project-layout-that-scales-to-a-thesis">A project layout that scales to a thesis</h3>
+<p>You do not need a complex structure. This one handles everything from a course project to a thesis:</p>
+<pre><code>my-research/
+├── README.md               # what this is, how to reproduce it
+├── requirements.txt        # pinned dependencies
+├── data/
+│   ├── raw/                # originals — never modified
+│   └── processed/          # cleaned outputs of clean_data.py
+├── notebooks/
+│   └── 01-exploration.ipynb
+├── src/
+│   ├── clean_data.py       # raw -&gt; processed
+│   ├── train.py            # processed -&gt; model + metrics
+│   └── evaluate.py         # model -&gt; figures and tables
+├── results/
+│   ├── summary.csv
+│   └── figures/
+└── reproducibility.txt     # environment facts (Chapter 10)
+</code></pre>
+<p>Principles behind it: <strong>raw data is read-only</strong>; every transformation is a script that can be rerun; notebooks stay in <code>notebooks/</code> for exploration only; results are files, not screenshots. When your supervisor asks "how did you get this number?", the answer is a script path and a command, not a notebook you hope was run in order.</p>
+<h3 id="functions-and-modules-stop-copying-start-importing">Functions and modules: stop copying, start importing</h3>
+<p>When two scripts need the same logic (say, <code>load_and_clean()</code>), put it in one module and import it:</p>
+<pre><code class="language-python"># src/data_utils.py
+import pandas as pd
+
+def load_and_clean(path):
+    &quot;&quot;&quot;Load sensor CSV, clean it, return (X, y).&quot;&quot;&quot;
+    df = pd.read_csv(path)
+    ...
+    return X, y
+</code></pre>
+<pre><code class="language-python"># src/train.py
+from data_utils import load_and_clean   # run from src/ directory
+X, y = load_and_clean(&quot;../data/processed/sensors.csv&quot;)
+</code></pre>
+<p>One definition, used everywhere — fix a bug once, fixed everywhere. This is the moment copy-paste coding ends and maintainable research code begins.</p>
+<h3 id="version-control-with-git-your-lab-notebooks-memory">Version control with Git: your lab notebook's memory</h3>
+<p>Git records every change to your code with a message, so you can always answer "what did I change last Tuesday?" and undo mistakes:</p>
+<pre><code class="language-bash">git init
+git add src/ README.md requirements.txt
+git commit -m &quot;Add training script with random forest baseline&quot;
+</code></pre>
+<p><strong>Commit code, not data or environments:</strong> add <code>data/</code>, <code>.venv/</code>, and <code>*.ipynb</code> outputs to <code>.gitignore</code> (notebooks' outputs bloat repositories; commit the code cells, or clear outputs before committing). Commit message habit: what changed and why, in one line. Push to GitHub/GitLab for backup and sharing — a repository link is what goes in your paper.</p>
+<p>You do not need advanced Git. <code>add</code>, <code>commit</code>, <code>log</code>, and one remote are enough for 95% of research work. The goal is not Git mastery; it is never losing working code again.</p>
+<h3 id="worked-example-converting-chapter-7s-notebook-into-a-script">Worked example: converting Chapter 7's notebook into a script</h3>
+<p>Take the classifier experiment from Chapter 7 and graduate it:</p>
+<pre><code class="language-python"># src/train_classifier.py — the reproducible version of Chapter 7
+import pandas as pd
+from sklearn.datasets import load_breast_cancer
+from sklearn.model_selection import train_test_split, cross_val_score
+from sklearn.preprocessing import StandardScaler
+from sklearn.pipeline import Pipeline
+from sklearn.ensemble import RandomForestClassifier
+
+SEED = 42
+
+def main():
+    X, y = load_breast_cancer(return_X_y=True)
+    X_train, X_test, y_train, y_test = train_test_split(
+        X, y, test_size=0.2, random_state=SEED, stratify=y)
+
+    pipe = Pipeline([
+        (&quot;scale&quot;, StandardScaler()),
+        (&quot;model&quot;, RandomForestClassifier(n_estimators=100, random_state=SEED)),
+    ])
+    cv = cross_val_score(pipe, X_train, y_train, cv=5)
+    pipe.fit(X_train, y_train)
+    test_acc = pipe.score(X_test, y_test)
+
+    summary = pd.DataFrame({
+        &quot;metric&quot;: [&quot;cv_mean&quot;, &quot;cv_std&quot;, &quot;test_accuracy&quot;],
+        &quot;value&quot;: [round(cv.mean(), 4), round(cv.std(), 4), round(test_acc, 4)],
+    })
+    summary.to_csv(&quot;results/summary.csv&quot;, index=False)
+    print(summary.to_string(index=False))
+    print(&quot;\nRerun with: python src/train_classifier.py&quot;)
+
+if __name__ == &quot;__main__&quot;:
+    main()
+</code></pre>
+<p>Compare with the notebook version: same logic, but now it is a single command, writes its results to a file, uses a Pipeline (no leakage), and carries its seed. This is the artifact a paper's "code available at..." link points to.</p>
+<h3 id="code-style-the-30-second-version">Code style: the 30-second version</h3>
+<p>You do not need to memorize PEP 8 (Python's style guide). Follow these five habits and your code will look professional:</p>
+<ol>
+<li>Descriptive names: <code>test_accuracy</code>, not <code>ta</code>; <code>load_sensor_data()</code>, not <code>f()</code>.</li>
+<li>One statement per line; blank lines between functions.</li>
+<li>Spaces around operators: <code>acc = 0.93</code>, not <code>acc=0.93</code>.</li>
+<li>Keep lines under ~88 characters — long lines hide bugs.</li>
+<li>Run the <strong>black</strong> formatter (<code>pip install black</code>, then <code>black src/</code>) — it fixes style automatically, ending all debates.</li>
+</ol>
+<p>Style is not vanity: consistent code is faster to debug and signals to collaborators (and examiners) that you are careful.</p>
+<h3 id="writing-a-readme-people-actually-read">Writing a README people actually read</h3>
+<p>A good README fits on one screen and answers four questions:</p>
+<pre><code class="language-markdown"># Project title — one line on what it does and why
+
+## Quickstart
+&lt;the exact commands to reproduce results&gt;
+
+## Results
+&lt;the headline numbers, in a small table&gt;
+
+## Environment
+Python X.Y, key packages (full list in requirements.txt)
+
+## Contact / notes
+&lt;anything unusual: data access, expected runtime&gt;
+</code></pre>
+<p>Write it for a tired reviewer at midnight: commands they can copy-paste, numbers they can verify, no prose they must wade through.</p>
+<h3 id="sharing-code-github-and-licensing">Sharing code: GitHub and licensing</h3>
+<p>Push your repository to GitHub or GitLab — it backs up your work and gives you the link your paper needs. Two final rules:</p>
+<ul>
+<li><strong>Add a license.</strong> Without one, nobody (legally) knows if they may reuse your code. The MIT License is the standard permissive choice for research code; add a <code>LICENSE</code> file with its text.</li>
+<li><strong>Never commit secrets or private data.</strong> API keys, passwords, patient data — once pushed, they are public forever. Keep credentials in environment variables, private data out of the repo, and double-check with <code>git status</code> before every commit.</li>
+</ul>
+<h3 id="docstrings-that-actually-help">Docstrings that actually help</h3>
+<p>Chapter 3 introduced docstrings; here is the format worth standardizing on — what goes in, what comes out, and one example:</p>
+<pre><code class="language-python">def train_model(X_train, y_train, model_name=&quot;rf&quot;, seed=42):
+    &quot;&quot;&quot;Train a classifier and return the fitted pipeline.
+
+    Args:
+        X_train: Feature array, shape (n_samples, n_features).
+        y_train: Integer labels, shape (n_samples,).
+        model_name: One of &quot;lr&quot;, &quot;svm&quot;, &quot;rf&quot;.
+        seed: Random seed for reproducibility.
+
+    Returns:
+        Fitted sklearn Pipeline (scaler + classifier).
+
+    Example:
+        &gt;&gt;&gt; pipe = train_model(X_train, y_train, model_name=&quot;svm&quot;)
+    &quot;&quot;&quot;
+</code></pre>
+<p>Six months later, this docstring — not your memory — is how you reuse the function. Tools can even test the <code>Example</code> lines automatically. Write docstrings for every function in <code>src/</code>; skip them only for throwaway notebook cells.</p>
+<h3 id="the-notebook-to-script-extraction-checklist">The notebook-to-script extraction checklist</h3>
+<p>When graduating notebook code to a script, run through this list:</p>
+<ul>
+<li>[ ] Cells run top-to-bottom with no errors after <strong>Restart &amp; Run All</strong></li>
+<li>[ ] Hardcoded exploration values (a specific row index, a magic threshold) became named constants or arguments</li>
+<li>[ ] Prints that were "let me look at this" became saved files (CSV, PNG) or <code>logging</code> calls</li>
+<li>[ ] The script takes no interactive input — everything comes from arguments, constants, or files</li>
+<li>[ ] Running it twice produces identical outputs (seeds fixed, no timestamps in filenames)</li>
+<li>[ ] A one-line comment at the top says what it does and what it produces</li>
+</ul>
+<p>The last item is the most skipped and most valuable: <code># Trains 3 classifiers on cleaned sensor data; writes results/summary.csv</code>.</p>
+<blockquote>
+<p><strong>For your research:</strong> Examiners and reviewers increasingly look at your repository, not just your PDF. A repository with a README, requirements.txt, a sane layout, and scripts that regenerate the paper's tables signals a serious researcher — it is often the difference between "accept with minor revisions" and a painful round of "please clarify how results were obtained." Build the layout in Chapter 12's capstone and reuse it for every project after; it becomes your personal research template.</p>
+</blockquote>
+<p><strong>Key takeaways</strong>
+- Notebooks explore; scripts reproduce. Graduate working code into <code>.py</code> files with a <code>main()</code> and saved outputs.
+- Use the simple layout: README, requirements, data/raw (read-only), src/, notebooks/, results/.
+- Share logic via imported modules, not copy-paste; track code with Git (commit code, not data or environments).
+- Every number in your paper should be regenerable by one script command.</p>
+<hr />
+<h2 id="chapter-12-capstone-complete-mini-project-and-documenting-code-and-results-for-a-paper">Chapter 12: Capstone — Complete Mini-Project and Documenting Code and Results for a Paper</h2>
+<p>Everything in this book converges here: a complete mini-project, from raw data to documented results, built the way a publishable experiment is built. Follow it end to end, then adapt the template to your own research problem.</p>
+<h3 id="the-project-crop-health-classification-from-sensor-data">The project: crop health classification from sensor data</h3>
+<p><strong>Problem statement</strong> (one sentence, Chapter 5's checklist): <em>Can low-cost temperature, humidity, and soil-moisture readings distinguish healthy from diseased crop plots well enough to be useful for early warning?</em></p>
+<p><strong>Plan:</strong>
+1. Generate a realistic synthetic sensor dataset (in real work: your collected data).
+2. Explore it with plots (Chapter 6).
+3. Clean it with a script (Chapters 5, 8, 11).
+4. Train and compare three classifiers with cross-validation (Chapter 7).
+5. Analyze errors with a confusion matrix.
+6. Save every result and document the project like a paper artifact (Chapters 10, 11).</p>
+<h3 id="step-12-data-and-exploration">Step 1–2: data and exploration</h3>
+<pre><code class="language-python"># notebooks/01-exploration.ipynb
+import numpy as np, pandas as pd
+import matplotlib.pyplot as plt, seaborn as sns
+
+rng = np.random.default_rng(7)
+n = 1200
+temp = rng.normal(28, 4, n)
+humidity = rng.normal(65, 12, n)
+moisture = rng.normal(40, 10, n)
+# Diseased plots run hotter and drier — a learnable pattern with noise
+disease_score = 0.5*(temp-28) - 0.3*(moisture-40) + rng.normal(0, 3, n)
+label = (disease_score &gt; 2).astype(int)
+
+df = pd.DataFrame({&quot;temperature&quot;: temp, &quot;humidity&quot;: humidity,
+                   &quot;soil_moisture&quot;: moisture, &quot;label&quot;: label})
+df.to_csv(&quot;data/raw/sensors.csv&quot;, index=False)
+
+print(df[&quot;label&quot;].value_counts(normalize=True).round(3).to_dict())
+sns.pairplot(df, hue=&quot;label&quot;, diag_kind=&quot;kde&quot;)
+plt.savefig(&quot;results/figures/exploration.png&quot;, dpi=150, bbox_inches=&quot;tight&quot;)
+</code></pre>
+<p>The pairplot immediately shows temperature and soil moisture separating the classes — your first evidence, and the figure for the dataset section.</p>
+<h3 id="step-34-cleaning-and-training-scripts">Step 3–4: cleaning and training scripts</h3>
+<pre><code class="language-python"># src/clean_data.py
+import pandas as pd
+
+def main():
+    df = pd.read_csv(&quot;data/raw/sensors.csv&quot;)
+    assert df.isna().sum().sum() == 0, &quot;unexpected missing values&quot;
+    df = df.drop_duplicates().reset_index(drop=True)
+    df.to_csv(&quot;data/processed/sensors_clean.csv&quot;, index=False)
+    print(&quot;Cleaned shape:&quot;, df.shape)
+
+if __name__ == &quot;__main__&quot;:
+    main()
+</code></pre>
+<pre><code class="language-python"># src/train.py
+import pandas as pd
+from sklearn.model_selection import train_test_split, cross_val_score
+from sklearn.preprocessing import StandardScaler
+from sklearn.pipeline import Pipeline
+from sklearn.linear_model import LogisticRegression
+from sklearn.svm import SVC
+from sklearn.ensemble import RandomForestClassifier
+
+SEED = 42
+
+def main():
+    df = pd.read_csv(&quot;data/processed/sensors_clean.csv&quot;)
+    X = df[[&quot;temperature&quot;, &quot;humidity&quot;, &quot;soil_moisture&quot;]].to_numpy()
+    y = df[&quot;label&quot;].to_numpy()
+    X_train, X_test, y_train, y_test = train_test_split(
+        X, y, test_size=0.2, random_state=SEED, stratify=y)
+
+    models = {
+        &quot;logistic_regression&quot;: LogisticRegression(max_iter=1000),
+        &quot;svm&quot;: SVC(),
+        &quot;random_forest&quot;: RandomForestClassifier(n_estimators=200, random_state=SEED),
+    }
+    rows = []
+    for name, m in models.items():
+        pipe = Pipeline([(&quot;scale&quot;, StandardScaler()), (&quot;model&quot;, m)])
+        cv = cross_val_score(pipe, X_train, y_train, cv=5)
+        pipe.fit(X_train, y_train)
+        rows.append({&quot;model&quot;: name,
+                     &quot;cv_mean&quot;: round(cv.mean(), 4),
+                     &quot;cv_std&quot;: round(cv.std(), 4),
+                     &quot;test_accuracy&quot;: round(pipe.score(X_test, y_test), 4)})
+    summary = pd.DataFrame(rows).sort_values(&quot;test_accuracy&quot;, ascending=False)
+    summary.to_csv(&quot;results/summary.csv&quot;, index=False)
+    print(summary.to_string(index=False))
+
+if __name__ == &quot;__main__&quot;:
+    main()
+</code></pre>
+<p>Run order: <code>python src/clean_data.py</code> → <code>python src/train.py</code>. Typical output:</p>
+<pre><code>              model  cv_mean  cv_std  test_accuracy
+                svm   0.9012  0.0183         0.9125
+logistic_regression   0.8979  0.0161         0.9083
+      random_forest   0.8938  0.0214         0.9000
+</code></pre>
+<p>All three models land near 90% — and the honest conclusion is that on these three features, simple models perform comparably. That <em>is</em> a result, and it is exactly the kind of careful, well-documented comparison that makes a solid first paper.</p>
+<h3 id="step-56-documenting-for-a-paper">Step 5–6: documenting for a paper</h3>
+<p>Your <code>README.md</code> turns the project into an artifact a reviewer can actually use:</p>
+<pre><code class="language-markdown"># Crop health classification from low-cost sensors
+
+Classifies crop plots as healthy/diseased from temperature, humidity,
+and soil-moisture readings.
+
+## Reproduce
+1. python -m venv .venv &amp;&amp; source .venv/bin/activate
+2. pip install -r requirements.txt
+3. python src/clean_data.py
+4. python src/train.py        # writes results/summary.csv
+
+## Results (seed 42, 5-fold CV, 80/20 stratified split)
+| model | cv_mean | cv_std | test_accuracy |
+|---|---|---|---|
+| svm | 0.9012 | 0.0183 | 0.9125 |
+| logistic_regression | 0.8979 | 0.0161 | 0.9083 |
+| random_forest | 0.8938 | 0.0214 | 0.9000 |
+
+Environment: Python 3.11, scikit-learn 1.4 (see reproducibility.txt).
+</code></pre>
+<p><strong>How this maps to a paper:</strong> the README's reproduce steps become your methodology's implementation paragraph; <code>results/summary.csv</code> becomes the results table; the exploration figure becomes Figure 1; the problem statement becomes the abstract's first line. You did not just run an experiment — you produced a paper-ready package.</p>
+<h3 id="checklist-is-your-project-publication-ready">Checklist: is your project publication-ready?</h3>
+<ul>
+<li>[ ] One-command rerun reproduces every number in your results</li>
+<li>[ ] <code>requirements.txt</code> pinned; <code>reproducibility.txt</code> recorded</li>
+<li>[ ] Random seeds fixed and reported; key results checked across seeds</li>
+<li>[ ] Train/test split stratified; preprocessing leak-free (Pipeline)</li>
+<li>[ ] Multiple models compared including a simple baseline</li>
+<li>[ ] Metrics beyond accuracy reported (precision, recall, F1)</li>
+<li>[ ] Errors analyzed (confusion matrix), not just averaged away</li>
+<li>[ ] Every figure regenerable from a script, saved at high resolution</li>
+<li>[ ] README explains what, how to rerun, and what the results are</li>
+<li>[ ] Code committed to version control; raw data untouched</li>
+</ul>
+<h3 id="extending-the-capstone-four-upgrades-each-a-stronger-paper">Extending the capstone: four upgrades, each a stronger paper</h3>
+<p>The capstone as written is complete — but research is iterative. Each upgrade below maps directly to a stronger results section:</p>
+<ol>
+<li><strong>Add hyperparameter tuning.</strong> Wrap the random forest in <code>GridSearchCV</code> (Chapter 7) over <code>max_depth</code> and <code>n_estimators</code>. Report the grid and the winner — methodology sections love this sentence.</li>
+<li><strong>Report uncertainty.</strong> Run training with 5 different seeds and report mean ± std for every model. "90.1% ± 1.8%" beats a single lucky number.</li>
+<li><strong>Add metrics beyond accuracy.</strong> Extend <code>summary.csv</code> with precision, recall, and F1 from <code>classification_report</code>. On imbalanced data this is not optional.</li>
+<li><strong>Ablation: which features matter?</strong> Retrain with each feature removed in turn. If dropping soil moisture costs 6% accuracy, you have discovered something worth a paragraph — and a genuinely novel observation for your paper.</li>
+</ol>
+<h3 id="from-artifacts-to-paper-sections-the-mapping">From artifacts to paper sections: the mapping</h3>
+<table>
+<thead>
+<tr>
+<th>Artifact you produced</th>
+<th>Paper section</th>
+<th>What to write</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>One-sentence problem statement</td>
+<td>Abstract + Introduction</td>
+<td>The gap: what is unknown, and why it matters</td>
+</tr>
+<tr>
+<td>Exploration figure + dataset description</td>
+<td>Data / Dataset section</td>
+<td>Source, size, balance, cleaning decisions</td>
+</tr>
+<tr>
+<td>README reproduce steps + scripts</td>
+<td>Methodology</td>
+<td>Exact pipeline: split, preprocessing, models, tuning, metrics</td>
+</tr>
+<tr>
+<td><code>summary.csv</code> comparison table</td>
+<td>Results</td>
+<td>Table + which model won and by how much</td>
+</tr>
+<tr>
+<td>Confusion matrix + error discussion</td>
+<td>Results / Discussion</td>
+<td>Where the model fails and what that implies</td>
+</tr>
+<tr>
+<td>Checklist + reproducibility.txt</td>
+<td>Reproducibility statement</td>
+<td>Seeds, environment, code availability</td>
+</tr>
+</tbody>
+</table>
+<p>Notice the pattern: nothing in the paper is invented at writing time. Every section points at an artifact that already exists. Writing becomes assembly, not creation — which is why researchers who document as they go finish papers faster.</p>
+<h3 id="presenting-results-what-to-emphasize">Presenting results: what to emphasize</h3>
+<p>When you present this work — to your supervisor, in a seminar, in the paper — lead with three things: the <strong>problem</strong> (one sentence), the <strong>headline number</strong> (best model, with uncertainty), and the <strong>limitation</strong> (synthetic data, three features, one domain). Leading with limitations sounds counterintuitive, but it is what credible researchers do: it shows you understand your result's boundaries, and it hands your audience the exact next experiment — which is often where your <em>second</em> paper comes from.</p>
+<h3 id="capstone-pitfalls-what-usually-goes-wrong">Capstone pitfalls: what usually goes wrong</h3>
+<p>Students running this capstone pattern on their own data hit the same five walls — here they are, pre-solved:</p>
+<ol>
+<li><strong>"My CSV won't load."</strong> Check encoding (<code>encoding="latin1"</code>), separator (<code>sep=";"</code>), and open the file in a text editor to see what it <em>actually</em> looks like. The file is always right; your assumption about it is wrong.</li>
+<li><strong>"Everything predicts one class."</strong> Check class balance first (<code>value_counts</code>), then try <code>class_weight="balanced"</code>, then question whether your features carry any signal at all.</li>
+<li><strong>"100% accuracy!"</strong> Almost certainly leakage — a feature derived from the label, duplicates across splits, or preprocessing fit on all data. Celebrate only after the Chapter 9 checks pass.</li>
+<li><strong>"It worked yesterday."</strong> Uncommitted change, different environment, or notebook cells run out of order. Git status, <code>pip freeze</code>, Restart &amp; Run All — in that order.</li>
+<li><strong>"The numbers are fine but I don't know what they mean."</strong> Plot the errors: which samples fail, what do they have in common? Understanding beats optimizing. A paper built on understood 88% beats one built on mysterious 94%.</li>
+</ol>
+<h3 id="your-thesis-chapter-outline-from-this-capstone">Your thesis chapter outline, from this capstone</h3>
+<p>If this mini-project grows into a thesis chapter, the structure writes itself:</p>
+<ol>
+<li><strong>Introduction</strong> — problem statement + why it matters (your one sentence, expanded)</li>
+<li><strong>Related work</strong> — the papers you read while choosing the problem (Book 1, Chapter 4's method)</li>
+<li><strong>Dataset</strong> — source, statistics, cleaning decisions (your inspection ritual output)</li>
+<li><strong>Methodology</strong> — pipeline, models, hyperparameters, evaluation protocol (your scripts, described)</li>
+<li><strong>Results</strong> — comparison table, confusion matrix, error analysis (your <code>results/</code> folder)</li>
+<li><strong>Discussion</strong> — what the results mean, limitations, what you would try next</li>
+<li><strong>Conclusion</strong> — one paragraph: what was done, what was found, what remains</li>
+</ol>
+<p>Every section has a corresponding artifact from the capstone. That is the whole secret of productive research writing: the writing is done when the experiments are documented, not when you "start writing."</p>
+<blockquote>
+<p><strong>For your research:</strong> Your first paper does not need a novel algorithm — it needs a <em>complete, honest, reproducible experiment</em>, which is exactly what you just built. Swap the synthetic data for your real dataset, write the four paper sections this project already contains (problem, data, method, results), and you have a draft. Supervisors say yes to students who arrive with running code and documented numbers; this capstone is how you become that student. When you are ready, Book 4 (Data Preprocessing and Feature Engineering) will deepen the data skills this project relied on.</p>
+</blockquote>
+<p><strong>Key takeaways</strong>
+- A complete project: problem statement → data → exploration → cleaning script → training script → documented results.
+- Every paper section maps to an artifact you already produced: README → methodology, summary.csv → results table, figures → figures.
+- The publication-ready checklist is your pre-submission gate — run it before any draft goes to your supervisor.</p>
+<hr />
+<h2 id="references">References</h2>
+<p>[1] F. Pedregosa et al., "Scikit-learn: Machine learning in Python," J. Mach. Learn. Res., vol. 12, pp. 2825–2830, 2011.</p>
+<p>[2] A. Géron, Hands-On Machine Learning with Scikit-Learn, Keras, and TensorFlow, 2nd ed. Sebastopol, CA, USA: O'Reilly Media, 2019.</p>
+<p>[3] A. Paszke et al., "PyTorch: An imperative style, high-performance deep learning library," in Proc. Adv. Neural Inf. Process. Syst., vol. 32, 2019.</p>
+<p>[4] M. Abadi et al., "TensorFlow: Large-scale machine learning on heterogeneous systems," arXiv:1603.04467, 2016.</p>
+<p>[5] T. M. Mitchell, Machine Learning. New York, NY, USA: McGraw-Hill, 1997.</p>
+<p>[6] F. Chollet, Deep Learning with Python, 2nd ed. Shelter Island, NY, USA: Manning, 2021.</p>
+<p>[7] C. M. Bishop, Pattern Recognition and Machine Learning. New York, NY, USA: Springer, 2006.</p>
+<hr />
+<h2 id="glossary">Glossary</h2>
+<ul>
+<li><strong>Accuracy</strong> — Fraction of correct predictions; can mislead on imbalanced data.</li>
+<li><strong>Broadcasting</strong> — NumPy's rule for arithmetic between differently shaped arrays.</li>
+<li><strong>Classifier</strong> — A model that predicts a categorical label.</li>
+<li><strong>Comprehension</strong> — A one-line Python expression that builds a list or dict.</li>
+<li><strong>Confusion matrix</strong> — Table showing correct vs. confused predictions per class.</li>
+<li><strong>Cross-validation</strong> — Rotating train/test splits to estimate performance robustly.</li>
+<li><strong>DataFrame</strong> — Pandas' labeled 2-D table structure.</li>
+<li><strong>Dictionary</strong> — Python key-value mapping, used for configs and results.</li>
+<li><strong>F1 score</strong> — Harmonic mean of precision and recall; balances the two.</li>
+<li><strong>Feature</strong> — An input variable a model learns from.</li>
+<li><strong>Hyperparameter</strong> — A model setting chosen by the researcher, not learned from data.</li>
+<li><strong>Label (target)</strong> — The correct answer a supervised model learns to predict.</li>
+<li><strong>Leakage</strong> — Test information accidentally used during training, inflating scores.</li>
+<li><strong>ndarray</strong> — NumPy's fast N-dimensional array, the base of ML numerics.</li>
+<li><strong>Overfitting</strong> — Memorizing training data; high train score, low test score.</li>
+<li><strong>Pipeline</strong> — Scikit-learn object chaining preprocessing and modeling leak-free.</li>
+<li><strong>Precision</strong> — Of predicted positives, the fraction actually positive.</li>
+<li><strong>Random seed</strong> — Fixed starting point making random operations repeatable.</li>
+<li><strong>Recall</strong> — Of actual positives, the fraction correctly found.</li>
+<li><strong>Reproducibility</strong> — The ability to rerun code and obtain the same results.</li>
+<li><strong>Series</strong> — A single labeled column of a Pandas DataFrame.</li>
+<li><strong>Stratification</strong> — Splitting data so class ratios stay equal across splits.</li>
+<li><strong>Vectorization</strong> — Replacing Python loops with whole-array operations.</li>
+<li><strong>Virtual environment</strong> — An isolated Python installation per project.</li>
+</ul>
+<hr />
+<h2 id="practice-exercises">Practice Exercises</h2>
+<ol>
+<li>Install Python 3.11+, create a virtual environment named <code>ai-env</code>, and install numpy, pandas, matplotlib, seaborn, scikit-learn, and jupyter. Verify each with a one-line import check.</li>
+<li>Write a function <code>describe_numbers(nums)</code> that takes a list of floats and returns a dictionary with keys <code>count</code>, <code>mean</code>, <code>min</code>, <code>max</code> — using a list comprehension somewhere in your solution.</li>
+<li>Create a NumPy array of shape (1000, 5) with random values. Standardize each column (zero mean, unit variance) using broadcasting only — no Python loops. Verify the result with <code>.mean(axis=0)</code> and <code>.std(axis=0)</code>.</li>
+<li>Time a loop-based vs. vectorized computation on a large array (Chapter 4's pattern) and report the speedup. At what array size does vectorization start to matter?</li>
+<li>Load any CSV you have (or the breast cancer dataset via <code>load_breast_cancer(as_frame=True)</code>). Run the full inspection ritual and write a five-line dataset description paragraph from the output.</li>
+<li>Take a dataset with missing values. Clean it two different ways (drop vs. impute), train the same classifier on both versions, and report whether the cleaning choice changed the test accuracy.</li>
+<li>Train logistic regression, SVM, and random forest on one dataset with a stratified 80/20 split. Produce a comparison table with accuracy, precision, recall, and F1 — and a confusion-matrix heatmap for the best model.</li>
+<li>Refactor exercise 7's code into a <code>Pipeline</code> per model and rerun with 5-fold cross-validation. Do the rankings change compared to the single split? Write two sentences on what you conclude.</li>
+<li>Convert one of your working notebooks into a <code>src/train.py</code> script with a <code>main()</code> function, a <code>SEED</code> constant, saved CSV results, and a README with rerun instructions. Confirm <code>python src/train.py</code> reproduces the notebook's numbers.</li>
+<li>Complete the Chapter 12 capstone on your own dataset (or the synthetic sensor data): full project layout, pinned requirements, reproducibility.txt, comparison table, confusion matrix figure, and a README written as if a reviewer will read it. This is your first paper-ready artifact.</li>
+</ol>
+<hr />
+<p><em>End of Book 3. Next: Book 4 — Data Preprocessing and Feature Engineering.</em></p>

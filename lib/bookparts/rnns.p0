@@ -1,0 +1,599 @@
+<h2 id="recurrent-networks-and-time-series">Recurrent Networks and Time Series</h2>
+<p><strong>Book 13 of 51 — AstolixGen Learning Series</strong></p>
+<p><img alt="Book cover" src="/learn/images/media-generation-book-13-cover-detailed-0-879bc2f9-8aae-4008-a93f-801e0d84a367.webp" /></p>
+<hr />
+<h2 id="about-this-book">About This Book</h2>
+<p>This book is about data that comes with a built-in direction: time. Stock prices, heartbeats, weather readings, sentences, sensor logs — all of these are <em>sequences</em>, where what happens at step 5 depends on what happened at steps 1 through 4. Standard neural networks (the feedforward kind you met in earlier books) treat every input as an isolated snapshot. They have no memory. They look at a photograph, but sequence data is a movie.</p>
+<p>Recurrent neural networks (RNNs) were the first deep-learning architecture designed to watch the movie. They process sequences step by step, carrying an internal memory — a hidden state — from one step to the next. That simple idea unlocks forecasting, speech recognition, machine translation, ECG analysis, activity recognition, and much more. It also created one of the most instructive problems in deep learning: the vanishing gradient, and one of its most elegant solutions: the LSTM.</p>
+<p>This book teaches you recurrent networks from first principles through to research practice. Every chapter contains working PyTorch code you can run, a hand-computed numeric example or small experiment, a "For your research" box connecting the chapter to publishable work, and key takeaways you can carry into your own projects.</p>
+<p><strong>Prerequisites:</strong> You should be comfortable with feedforward neural networks, backpropagation, and basic PyTorch (tensors, <code>nn.Module</code>, training loops). Familiarity with basic calculus (the chain rule) is assumed; everything else is developed here.</p>
+<h3 id="learning-objectives">Learning Objectives</h3>
+<p>By the end of this book you will be able to:</p>
+<ol>
+<li>Explain, in plain language, why ordered data defeats feedforward networks and what recurrent connections add.</li>
+<li>Write out the recurrence equations of a simple RNN and hand-compute a full forward pass on a small numeric example.</li>
+<li>Derive and explain the vanishing and exploding gradient problem in recurrent networks using the chain rule.</li>
+<li>Describe each LSTM gate intuitively and mathematically, and implement an LSTM cell from scratch in PyTorch.</li>
+<li>Compare LSTM and GRU architectures and choose between them (and Transformers) for a given problem.</li>
+<li>Prepare time-series data correctly: build sliding windows, scale without leaking, and split without cheating.</li>
+<li>Design forecasting experiments: one-step vs multi-step prediction, recursive vs direct vs multi-output strategies.</li>
+<li>Build sequence classifiers for sensor and biomedical signals such as activity recognition and ECG analysis.</li>
+<li>Explain how attention over sequences works and why it became the bridge to the Transformer.</li>
+<li>Evaluate time-series models with walk-forward validation and the right error metrics, and write up the experiment in a way reviewers trust.</li>
+</ol>
+<h3 id="how-to-use-this-book">How to Use This Book</h3>
+<ul>
+<li><strong>Chapters 1–3</strong> build the foundations: why sequences are special, how the RNN works mathematically, and why it is hard to train.</li>
+<li><strong>Chapters 4–5</strong> are the deep dive into gated architectures: LSTM and GRU.</li>
+<li><strong>Chapters 6–8</strong> are practical: data preparation, forecasting, and classification.</li>
+<li><strong>Chapters 9–10</strong> look outward and evaluate: attention, and honest evaluation methodology.</li>
+<li><strong>Chapters 11–12</strong> are about <em>you as a researcher</em>: where the open problems are and how to write them up.</li>
+</ul>
+<p>Run every code block. The experiments are small and CPU-friendly. Modify them — break them, fix them — because that is where the learning happens.</p>
+<hr />
+<h2 id="table-of-contents">Table of Contents</h2>
+<ol>
+<li>Why Sequences Need Special Models</li>
+<li>The RNN Idea: Unfolding Through Time</li>
+<li>Vanishing and Exploding Gradients</li>
+<li>LSTM in Depth: The Gates That Remember</li>
+<li>GRU and Other Variants: When Simpler Wins</li>
+<li>Preparing Time-Series Data: Windows, Scaling, and Leakage</li>
+<li>Forecasting: One-Step vs Multi-Step Strategies</li>
+<li>Sequence Classification: From Sensors to Signals</li>
+<li>Attention Over Sequences: A Bridge Toward Transformers</li>
+<li>Evaluating Time-Series Models: Honest Metrics and Validation</li>
+<li>RNNs in Research: Typical Student-Level Contributions</li>
+<li>Writing Up Sequence-Modeling Experiments</li>
+</ol>
+<p><strong>Appendix A.</strong> Learning Dashboard (comparison table, windowing diagram, metrics cheat sheet)
+<strong>Appendix B.</strong> References
+<strong>Appendix C.</strong> Glossary
+<strong>Appendix D.</strong> Practice Exercises</p>
+<hr />
+<h2 id="chapter-1-why-sequences-need-special-models">Chapter 1. Why Sequences Need Special Models</h2>
+<p>Imagine you are a doctor reading an ECG printout. The trace wiggles across the page — a P wave, a QRS complex, a T wave, repeating. You never diagnose from a single point of ink. You diagnose from <em>shape across time</em>: the distance between beats, the width of the QRS complex, whether a P wave precedes every beat. The meaning lives in the <em>order</em> of the points, not in any single point.</p>
+<p>Now imagine a feedforward neural network looking at that same ECG. A feedforward network — a plain multilayer perceptron — takes a fixed-size input vector, transforms it through layers, and produces an output. It is stateless: each input is processed independently, with no memory of the previous one. If you feed it point number 200 of the ECG, it has no idea what point 199 looked like. If you feed it the whole trace as one long vector, two problems appear. First, the vector has a fixed length, but real sequences vary in length — an ECG strip can be 10 seconds or 10 minutes. Second, the network treats input positions as <em>labeled slots</em>: position 3 is a different feature from position 4, with its own weights. Shuffle the order of a sentence and the network notices the change; but the point is deeper than that — the network has no built-in notion that positions next to each other are <em>related in time</em>. It can learn that, painfully, for each position pair, but it has no mechanism that says "the same thing happens at step t as at step t+1, just later."</p>
+<p>This is the first big idea of the book: <strong>sequences are data with an axis along which position means something</strong>. Language, music, sensor streams, prices — all of them are functions of time (or of order). A good model for such data should have three properties:</p>
+<ol>
+<li><strong>Variable length.</strong> It should handle a sequence of 10 steps or 10,000 steps without changing its architecture.</li>
+<li><strong>Parameter sharing across time.</strong> The same transformation should apply at every step, because "detect a rising edge" means the same thing whether the edge occurs at second 3 or second 300. Sharing parameters keeps the model compact and lets it generalize from short training sequences to longer ones.</li>
+<li><strong>Memory.</strong> What the model outputs at step t should be able to depend on inputs from steps much earlier than t, because the world has long-range dependencies: a word at the start of a paragraph can determine the verb at the end.</li>
+</ol>
+<p>Feedforward networks have none of these. Convolutional networks have parameter sharing but a fixed receptive field and no real memory. Recurrent networks were invented to have all three.</p>
+<h3 id="order-matters-a-concrete-demonstration">Order matters: a concrete demonstration</h3>
+<p>Consider predicting the next value of a simple repeating pattern. Suppose a sensor reports the sequence:</p>
+<pre><code>2, 4, 6, 8, 2, 4, 6, 8, 2, 4, 6, ?
+</code></pre>
+<p>You know the answer is 8. But think about <em>how</em> you know. You didn't memorize positions ("position 12 is always 8"). You detected the period-4 pattern and tracked where you are in the cycle. That tracking is <em>state</em>: after seeing "..., 6", you remember you're at cycle position 3, so the next value is 8.</p>
+<p>Now try feeding this to a feedforward network that sees only a fixed window, say the last two values. Given (4, 6) it should output 8 — that works here, because this pattern is determined by the last two values. But consider a harder pattern:</p>
+<pre><code>0, 1, 0, 1, 0, 0, 0, 1, 0, 0, 1, 0, 1, ?
+</code></pre>
+<p>This is a period-7 pattern where "1" appears at positions 2, 4, 8 of each cycle... actually, let me not overcomplicate. The point: with a fixed window of size k, any pattern whose dependency stretches further back than k is invisible. Make the window bigger and you need more data, more parameters, and you still fail when the real world produces a longer sequence. The window approach is a hack that works only when you know the maximum dependency length in advance — which, for real problems, you don't.</p>
+<p>There's an even deeper problem with the window approach: <strong>it confuses time with position</strong>. In a windowed feedforward model, the weight that reads "two steps ago" is a different parameter from the weight that reads "one step ago". The model must separately learn what "a rise two steps ago" means and what "a rise one step ago" means. A recurrent network learns one transition function and applies it everywhere. This is exactly like the difference between learning multiplication separately for every digit position versus learning the multiplication algorithm once.</p>
+<h3 id="where-sequence-models-matter-a-map-of-the-territory">Where sequence models matter: a map of the territory</h3>
+<p>Before we build the machinery, it helps to see the landscape. Sequence-modeling problems fall into a few standard shapes, and it pays to know which shape you're dealing with:</p>
+<ul>
+<li><strong>Sequence to value (many-to-one):</strong> the whole sequence maps to one output. Sentiment classification of a review ("positive/negative"), activity recognition from accelerometer data ("walking/running/sitting"), ECG arrhythmia detection. The model reads the sequence, accumulates understanding, and decides at the end.</li>
+<li><strong>Sequence to sequence, same length (many-to-many, aligned):</strong> each input step gets an output label. Part-of-speech tagging (each word gets a grammatical tag), sleep-stage scoring (each 30-second EEG epoch gets a label), or next-step prediction where each step predicts the following one.</li>
+<li><strong>Sequence to sequence, different lengths:</strong> machine translation. An English sentence of 12 words becomes a French sentence of 15. This needs an <em>encoder-decoder</em> structure, which we will meet in Chapter 9.</li>
+<li><strong>Generative sequences:</strong> the model produces a sequence from nothing (or from a seed): text generation, music generation. The model predicts one step, feeds its own prediction back as input, and continues.</li>
+</ul>
+<p>Time-series forecasting — predicting future values of a measured quantity — is the sequence-to-value or sequence-to-sequence case where the output is continuous. It is the focus of Chapters 6, 7, and 10.</p>
+<h3 id="what-this-chapters-code-shows">What this chapter's code shows</h3>
+<p>Let's make the "feedforward failure" concrete with a tiny experiment. We'll generate a sequence where the target depends on an event 10 steps back — beyond a small feedforward window — and watch a windowed MLP fail while a tiny RNN succeeds. This is a toy, but it isolates exactly the phenomenon.</p>
+<pre><code class="language-python">import torch, math, random
+import torch.nn as nn
+
+torch.manual_seed(13); random.seed(13)
+
+# --- Data: target at time t is 1 iff the input 10 steps ago was 1 ---
+T = 2000
+x = torch.randint(0, 2, (T, 1)).float()
+y = torch.zeros(T, 1)
+y[10:] = x[:-10]                      # long-range dependency: lag of 10
+
+class WindowMLP(nn.Module):
+    def __init__(self, w=5):          # sees only the last 5 steps
+        super().__init__()
+        self.w = w
+        self.net = nn.Sequential(nn.Linear(w, 32), nn.ReLU(),
+                                 nn.Linear(32, 1))
+    def forward(self, seq):
+        outs = []
+        for t in range(len(seq)):
+            if t &lt; self.w: outs.append(torch.tensor([0.5]))
+            else:
+                window = seq[t-self.w:t].t().reshape(1, -1)
+                outs.append(torch.sigmoid(self.net(window)).squeeze(0))
+        return torch.stack(outs)
+
+class TinyRNN(nn.Module):
+    def __init__(self, h=8):
+        super().__init__()
+        self.rnn = nn.RNN(1, h, batch_first=True)
+        self.head = nn.Linear(h, 1)
+    def forward(self, seq):
+        h, _ = self.rnn(seq.unsqueeze(0))   # seq: (T,1) -&gt; batch of 1
+        return torch.sigmoid(self.head(h)).squeeze(0)
+
+def train(model, x, y, epochs=300):
+    opt = torch.optim.Adam(model.parameters(), lr=0.01)
+    lossf = nn.BCELoss()
+    for _ in range(epochs):
+        opt.zero_grad()
+        p = model(x)
+        loss = lossf(p[10:], y[10:])
+        loss.backward(); opt.step()
+    return model
+
+mlp = train(WindowMLP(w=5), x, y)
+rnn = train(TinyRNN(h=8), x, y)
+
+with torch.no_grad():
+    acc_mlp = (((mlp(x)[10:] &gt; 0.5).float() == y[10:]).float().mean()).item()
+    acc_rnn = (((rnn(x)[10:] &gt; 0.5).float() == y[10:]).float().mean()).item()
+print(f&quot;Windowed MLP (window=5) accuracy: {acc_mlp:.3f}&quot;)
+print(f&quot;Tiny RNN accuracy:               {acc_rnn:.3f}&quot;)
+</code></pre>
+<p>Run it and you'll typically see the MLP stuck near chance (~0.5–0.6) while the RNN reaches near-perfect accuracy. The MLP cannot see 10 steps back; the RNN <em>carries</em> the bit forward in its hidden state. No amount of MLP training fixes this — it is an architectural limitation, not a training problem. That distinction — architecture versus training — is worth internalizing, because in Chapter 3 we'll meet a problem that <em>is</em> a training problem.</p>
+<blockquote>
+<p><strong>For your research:</strong> When you write a paper, reviewers expect you to justify your architecture choice against the data's structure. "The target depends on events up to N steps in the past, which exceeds any practical fixed window, motivating a recurrent architecture" is a real, publishable justification — much stronger than "RNNs are good for sequences." Measure and report the dependency length of your data (e.g., via autocorrelation or mutual information across lags). It turns a vague motivation into a measured one.</p>
+</blockquote>
+<h3 id="why-not-just-use-bigger-windows-or-convolutions">Why not just use bigger windows — or convolutions?</h3>
+<p>A reasonable objection: if the problem is that the window is too small, why not make it bigger? Or use 1D convolutions, which share parameters across positions like RNNs do? Both are legitimate alternatives, and understanding their limits sharpens the case for recurrence.</p>
+<p><strong>Bigger windows</strong> hit three walls. First, parameters: a window of size w with h hidden units needs w·h input weights <em>per layer</em>, so doubling the window doubles the input parameters. Second, data hunger: each position-specific weight must be learned from examples where <em>that position</em> was informative — the model can't transfer what it learned about "a rise 3 steps ago" to "a rise 300 steps ago." Third, the hard ceiling: whatever w you pick, a dependency of length w+1 defeats you, and real sequences don't come with a maximum-dependency certificate.</p>
+<p><strong>Temporal convolutions</strong> (TCNs) are the stronger rival. A 1D convolution slides a small kernel across the sequence, sharing weights across positions — so it has the parameter-sharing property. Stacking layers (or using <em>dilated</em> convolutions, where the kernel skips positions: dilation 1, 2, 4, 8, ...) grows the <strong>receptive field</strong> — how far back each output can see — exponentially with depth. Bai et al. (2018) showed TCNs beating RNNs on several benchmarks. Their advantages: parallel training (no sequential dependency within a layer) and stable gradients (short paths). Their limit: the receptive field is still <em>finite and fixed by architecture</em>. An RNN's memory is, in principle, unbounded — the hidden state can carry information across an arbitrarily long sequence, with the <em>content</em> of what's carried learned from data rather than fixed by kernel sizes. In practice: TCNs are excellent when you can bound the needed memory (say, a few hundred steps) and want fast training; RNNs keep the edge for open-ended, stateful processes (a dialogue, a patient's evolving condition) where "how far back matters" isn't known in advance and varies.</p>
+<p>The deeper lesson: <strong>every architecture is an inductive bias</strong> — a bet about the data's structure. Feedforward bets that order doesn't matter. Convolutions bet that local patterns repeat and distant ones matter only through hierarchy. RNNs bet that the past matters through a <em>compressed, evolving state</em>. Choose the bet that matches your data, and say so in your papers.</p>
+<h3 id="a-tour-of-sequence-data-in-the-wild">A tour of sequence data in the wild</h3>
+<p>"Sequences" is a big tent. A quick tour of the major domains — and what makes each one hard — will help you recognize your own problem's shape and borrow solutions from neighboring fields.</p>
+<p><strong>Language.</strong> Discrete symbols (words/subwords) from a large vocabulary, arranged with hierarchical grammar. Hard parts: <em>long-range dependencies</em> (subject-verb agreement across clauses), <em>ambiguity</em> (same word, many meanings — resolved by context), and <em>compositionality</em> (meaning built from parts). Language drove most RNN history: Elman's grammar discovery (1990), seq2seq translation (2014), attention (2015). If your data is discrete symbols with grammar-like structure (source code, protocol logs, DNA), the language playbook transfers directly.</p>
+<p><strong>Speech.</strong> Continuous waveforms at 16,000 samples/second — extremely long sequences with an <em>alignment problem</em>: you know the transcript but not which audio frames correspond to which characters. Hard parts: speaker/accent/noise variation, and the sheer length (a minute of speech is ~1M samples; nobody runs an RNN over raw samples — features like spectrograms compress it first). CTC (Chapter 8) was invented here. Lesson for others: when sequences are too long, <em>feature extraction before recurrence</em> is standard and legitimate.</p>
+<p><strong>Finance.</strong> Prices, volumes, order books. Hard parts: <em>very low signal-to-noise ratio</em> (most movement is noise), <em>non-stationarity and regime shifts</em> (2008 changed the rules), and the efficient-market hypothesis whispering that predictable patterns get traded away. This is the domain where evaluation rigor (Chapter 10) matters most — it's embarrassingly easy to fool yourself. Honest wins here are small (MASE 0.97 vs naive) but real money.</p>
+<p><strong>Medicine (ECG, EEG, vitals).</strong> Small labeled datasets (expert annotation is expensive), <em>irregular sampling</em> (measurements happen when nurses are free), missing data, and a hard requirement for <em>interpretability</em> — a doctor won't act on a black box. Also: labels are often <em>weak</em> (one label per 10-minute strip, not per beat). This domain rewards the careful-splitting, attention-visualization, and uncertainty techniques of Chapters 6–10 more than architectural novelty.</p>
+<p><strong>IoT and industrial sensors.</strong> High volume, <em>missing/corrupted</em> data, sensor <em>drift</em> (calibration decays), and deployment on <em>tiny hardware</em> — the model must run on a microcontroller, not a GPU cluster. Here efficiency (Chapter 11's contribution type 4) isn't a nice-to-have; it's the whole game. Also common: <em>many</em> related series (a fleet of machines), which invites cross-learning (Chapter 7).</p>
+<p><strong>Video and spatiotemporal data.</strong> Sequences <em>of images</em> — spatial structure plus temporal structure. The standard approach stacks a CNN (per frame) under an RNN (across frames), or uses 3D convolutions. Drones, surveillance, medical imaging sequences (ultrasound sweeps) live here.</p>
+<p>Notice the pattern: every domain's "hard part" maps to a chapter in this book. When you start a project, identify your domain's hard parts first — they dictate your architecture, your evaluation, and quite possibly your publication.</p>
+<h3 id="key-takeaways">Key takeaways</h3>
+<ol>
+<li>Sequence data has an axis where position means something; order matters and length varies.</li>
+<li>Feedforward networks are stateless and fixed-length; they fail on dependencies longer than any window they can see.</li>
+<li>A good sequence model needs variable-length handling, parameter sharing across time, and memory.</li>
+<li>Recurrent networks provide all three by processing one step at a time while carrying a hidden state.</li>
+<li>Sequence problems come in shapes — many-to-one, many-to-many, encoder-decoder, generative — and naming your shape focuses your design.</li>
+</ol>
+<hr />
+<h2 id="chapter-2-the-rnn-idea-unfolding-through-time">Chapter 2. The RNN Idea: Unfolding Through Time</h2>
+<p>Chapter 1 gave us the requirements. Now the mechanism. The recurrent neural network is built on one beautifully simple idea: <strong>process the sequence one step at a time, and let each step see a summary of everything that came before</strong>.</p>
+<h3 id="the-recurrence-equations">The recurrence equations</h3>
+<p>At each time step t, the network receives the current input x_t and the previous hidden state h_{t-1}, and computes:</p>
+<pre><code>h_t = tanh(W_hh · h_{t-1} + W_xh · x_t + b_h)
+y_t = W_hy · h_t + b_y
+</code></pre>
+<p>Read it slowly, because everything else in this book is a variation on this:</p>
+<ul>
+<li><strong>h_t</strong> is the hidden state at time t — the network's memory. It's a vector, say 64 or 256 numbers. It is the <em>only</em> thing that passes from step t to step t+1.</li>
+<li><strong>W_xh</strong> transforms the new input into the hidden space. "What does this new observation contribute?"</li>
+<li><strong>W_hh</strong> transforms the old memory into the new memory. "What do I carry forward, and how does it change?"</li>
+<li><strong>tanh</strong> squashes everything into [-1, 1], keeping values bounded and adding nonlinearity. (Early RNNs used tanh; the choice matters less than the structure.)</li>
+<li><strong>y_t</strong> is the output at step t, a linear readout from the hidden state. For sequence classification you may only use the last one, y_T.</li>
+</ul>
+<p>The crucial detail: <strong>the same matrices W_hh, W_xh, W_hy and biases are used at every time step</strong>. The network does not have "step-3 weights" and "step-7 weights" — it has one transition function, applied repeatedly. This is parameter sharing across time, requirement #2 from Chapter 1, and it is what lets the network handle sequences of any length with a fixed number of parameters.</p>
+<h3 id="unfolding-the-same-network-drawn-as-a-chain">Unfolding: the same network, drawn as a chain</h3>
+<p>If you draw the network with the loop (h_{t-1} → h_t) explicitly, it looks like a single cell with a cycle. If you "unfold" it — draw one copy of the cell per time step, with the hidden state flowing from copy to copy — it looks like a deep feedforward network whose depth equals the sequence length. Both drawings are the same computation. The unfolded view is what makes backpropagation possible: you just apply the chain rule through the chain. That algorithm has a name — <strong>backpropagation through time (BPTT)</strong> — and we'll dissect it in Chapter 3.</p>
+<p><img alt="RNN unfolding diagram" src="/learn/images/media-generation-book-13-fig1-0-03ca2908-63f4-4d83-a86a-93e26cddf7a2.webp" /></p>
+<p><em>Figure 1: An RNN unfolded through time. Each copy of the cell shares the same weights; the hidden state h flows from step to step, carrying memory forward.</em></p>
+<p>The unfolded view also reveals the architecture's cost: a sequence of 1,000 steps becomes a 1,000-layer network. Deep networks are hard to train, and here the depth is forced on you by the data. Keep that in mind — it is the seed of Chapter 3.</p>
+<h3 id="a-worked-numeric-example-by-hand">A worked numeric example, by hand</h3>
+<p>Nothing demystifies the RNN like computing one by hand. Let's use tiny numbers so every step is checkable with a pocket calculator.</p>
+<p><strong>Setup.</strong> Input dimension 1, hidden dimension 2. Initial hidden state h_0 = [0, 0].</p>
+<p>Weights (chosen arbitrarily for illustration):</p>
+<pre><code>W_xh = [ 0.5 ]      (1×2? No — input dim 1, hidden dim 2, so W_xh is 2×1)
+</code></pre>
+<p>Let me be careful with shapes. If h is a column vector of size 2 and x_t is a scalar, then W_xh must be 2×1 and W_hh must be 2×2. Take:</p>
+<pre><code>W_xh = [[ 0.5],
+        [-0.3]]
+
+W_hh = [[ 0.8, -0.2],
+        [ 0.1,  0.6]]
+
+b_h  = [0, 0]
+
+W_hy = [1.0, -1.0]   (1×2 row vector)
+b_y  = 0
+</code></pre>
+<p>Input sequence: x = [1.0, 0.5, -1.0].</p>
+<p><strong>Step 1:</strong> x_1 = 1.0, h_0 = [0, 0].</p>
+<pre><code>z_1 = W_hh·h_0 + W_xh·x_1 + b_h
+    = [[0.8,-0.2],[0.1,0.6]]·[0,0] + [[0.5],[-0.3]]·1.0
+    = [0.5, -0.3]
+h_1 = tanh([0.5, -0.3]) = [0.4621, -0.2913]
+y_1 = [1.0, -1.0]·[0.4621, -0.2913] = 0.4621 + 0.2913 = 0.7534
+</code></pre>
+<p><strong>Step 2:</strong> x_2 = 0.5.</p>
+<pre><code>z_2 = W_hh·h_1 + W_xh·x_2
+    = [0.8·0.4621 + (-0.2)·(-0.2913),  0.1·0.4621 + 0.6·(-0.2913)]
+      + [0.5·0.5, -0.3·0.5]
+    = [0.3697 + 0.0583, 0.0462 - 0.1748] + [0.25, -0.15]
+    = [0.4280, -0.1286] + [0.25, -0.15]
+    = [0.6780, -0.2786]
+h_2 = tanh([0.6780, -0.2786]) = [0.5902, -0.2714]
+y_2 = 0.5902 + 0.2714 = 0.8616
+</code></pre>
+<p><strong>Step 3:</strong> x_3 = -1.0.</p>
+<pre><code>z_3 = W_hh·h_2 + W_xh·x_3
+    = [0.8·0.5902 + (-0.2)·(-0.2714),  0.1·0.5902 + 0.6·(-0.2714)]
+      + [0.5·(-1.0), -0.3·(-1.0)]
+    = [0.4722 + 0.0543, 0.0590 - 0.1628] + [-0.5, 0.3]
+    = [0.5265, -0.1038] + [-0.5, 0.3]
+    = [0.0265, 0.1962]
+h_3 = tanh([0.0265, 0.1962]) = [0.0265, 0.1937]
+y_3 = 0.0265 - 0.1937 = -0.1672
+</code></pre>
+<p>Notice what happened: the output at step 3, y_3 = -0.1672, was influenced by x_1 = 1.0 (two steps ago) through the chain h_1 → h_2 → h_3. The memory <em>decayed and transformed</em> as it flowed — that's exactly the dynamics training will shape. Also notice that the whole forward pass is just repeated matrix-vector products: cheap, sequential, and — critically — <strong>step t+1 cannot start until step t finishes</strong>. That sequential dependency is the RNN's fundamental computational limitation, and it's the reason Transformers (Chapter 9) eventually won on speed.</p>
+<h3 id="the-elman-network-a-historical-note">The Elman network: a historical note</h3>
+<p>The architecture above is essentially the <strong>Elman network</strong> (Jeff Elman, 1990), one of the earliest recurrent designs. Elman's key insight was that the hidden state acts as a <em>context</em> — the network's representation of "where we are in the sequence." He showed that such a network, trained to predict the next word in sentences, spontaneously developed internal representations of grammatical categories (nouns cluster together, verbs cluster together) without ever being told about grammar. That 1990 result is still worth remembering: <strong>recurrence forces the network to compress history into a state, and that compression can discover structure you never labeled</strong>. When you train an RNN on your own sequence data, ask yourself what structure its hidden state might be discovering — visualizing hidden states (e.g., with t-SNE or PCA) is a legitimate and often illuminating research move.</p>
+<h3 id="building-it-in-pytorch-two-ways">Building it in PyTorch, two ways</h3>
+<p>First, the manual way — an <code>nn.Module</code> that implements the recurrence directly, so you see every operation:</p>
+<pre><code class="language-python">import torch
+import torch.nn as nn
+
+class ManualRNN(nn.Module):
+    def __init__(self, input_dim, hidden_dim, output_dim):
+        super().__init__()
+        self.W_xh = nn.Parameter(torch.randn(hidden_dim, input_dim) * 0.5)
+        self.W_hh = nn.Parameter(torch.randn(hidden_dim, hidden_dim) * 0.5)
+        self.b_h  = nn.Parameter(torch.zeros(hidden_dim))
+        self.W_hy = nn.Parameter(torch.randn(output_dim, hidden_dim) * 0.5)
+        self.b_y  = nn.Parameter(torch.zeros(output_dim))
+
+    def forward(self, x, h0=None):
+        # x: (batch, seq_len, input_dim)
+        B, T, _ = x.shape
+        h = torch.zeros(B, self.W_hh.shape[0]) if h0 is None else h0
+        outputs = []
+        for t in range(T):
+            z = x[:, t, :] @ self.W_xh.T + h @ self.W_hh.T + self.b_h
+            h = torch.tanh(z)
+            outputs.append(h @ self.W_hy.T + self.b_y)
+        return torch.stack(outputs, dim=1), h   # (B,T,out), final state
+</code></pre>
+<p>And the built-in way, which you will use in practice:</p>
+<pre><code class="language-python">class BuiltinRNN(nn.Module):
+    def __init__(self, input_dim, hidden_dim, output_dim, num_layers=1):
+        super().__init__()
+        self.rnn = nn.RNN(input_dim, hidden_dim, num_layers,
+                          batch_first=True, nonlinearity='tanh')
+        self.head = nn.Linear(hidden_dim, output_dim)
+    def forward(self, x):
+        h_seq, h_last = self.rnn(x)      # h_seq: (B,T,H); h_last: (layers,B,H)
+        return self.head(h_seq), h_last
+</code></pre>
+<p>The built-in version is faster (fused kernels, cuDNN) and supports stacking layers — <code>num_layers=2</code> puts a second RNN on top of the first, letting the lower layer learn fast local features and the upper layer learn slower structure. But notice: stacking adds depth <em>in the layer direction</em>, while the sequence still flows through time. Deep-in-time is the hard direction, as Chapter 3 shows.</p>
+<h3 id="a-first-training-run-learning-a-sine-wave">A first training run: learning a sine wave</h3>
+<p>Let's close with a complete, runnable training example — predicting the next point of a sine wave. It's the "hello world" of sequence modeling, and it works.</p>
+<pre><code class="language-python">import torch, math
+import torch.nn as nn
+import matplotlib
+matplotlib.use(&quot;Agg&quot;)
+import matplotlib.pyplot as plt
+
+torch.manual_seed(7)
+
+# --- Data: sine waves with random phase; input window -&gt; next value ---
+def make_data(n_seq=400, T=40):
+    X = torch.zeros(n_seq, T, 1); Y = torch.zeros(n_seq, 1)
+    for i in range(n_seq):
+        phase = torch.rand(1).item() * 2 * math.pi
+        t = torch.arange(T + 1).float()
+        s = torch.sin(0.3 * t + phase)
+        X[i, :, 0] = s[:T]; Y[i, 0] = s[T]
+    return X, Y
+
+Xtr, Ytr = make_data(400); Xte, Yte = make_data(100)
+
+model = BuiltinRNN(1, 32, 1)
+opt = torch.optim.Adam(model.parameters(), lr=0.01)
+lossf = nn.MSELoss()
+
+for epoch in range(300):
+    opt.zero_grad()
+    preds, _ = model(Xtr)
+    loss = lossf(preds[:, -1, :], Ytr)   # many-to-one: use last step's output
+    loss.backward(); opt.step()
+    if (epoch+1) % 100 == 0:
+        print(f&quot;epoch {epoch+1}: train MSE = {loss.item():.5f}&quot;)
+
+with torch.no_grad():
+    preds, _ = model(Xte)
+    print(f&quot;test MSE = {lossf(preds[:, -1, :], Yte).item():.5f}&quot;)
+
+# plot one example
+with torch.no_grad():
+    p, _ = model(Xte[:1])
+plt.figure()
+plt.plot(Xte[0, :, 0].numpy(), label=&quot;input window&quot;)
+plt.scatter([40], Yte[0].numpy(), c=&quot;green&quot;, s=60, label=&quot;true next&quot;)
+plt.scatter([40], p[0, -1, 0].numpy(), c=&quot;red&quot;, s=60, label=&quot;predicted next&quot;)
+plt.legend(); plt.title(&quot;Sine-wave next-step prediction&quot;)
+plt.savefig(&quot;/tmp/sine_pred.png&quot;)
+print(&quot;saved /tmp/sine_pred.png&quot;)
+</code></pre>
+<p>A 32-unit RNN learns this almost perfectly within a few hundred epochs. The sine wave is smooth and periodic — the hidden state just needs to track phase. Real data is rarely this kind, which is why the rest of the book exists.</p>
+<blockquote>
+<p><strong>For your research:</strong> Reproduce this example and then <em>perturb</em> it — add noise, change the frequency mid-sequence, use two superimposed sines. Each perturbation is a tiny research question ("at what noise level does the hidden size need to double?"), and the discipline of changing one thing at a time and measuring is exactly the experimental method Chapter 12 asks you to write up. Reviewers love ablations; this is how you learn to design them.</p>
+</blockquote>
+<h3 id="practical-state-handling-initialization-resetting-and-statefulness">Practical state handling: initialization, resetting, and statefulness</h3>
+<p>Three practical details about the hidden state trip up nearly every beginner. Getting them right early saves mysterious bugs later.</p>
+<p><strong>1. Initializing h_0.</strong> The recurrence needs a starting state. The universal default is the zero vector — simple, and it works because the network quickly learns to overwrite it. An alternative is a <em>learned</em> initial state (a parameter vector optimized during training), which can help when the first few steps matter a lot (short sequences). In PyTorch, <code>nn.RNN</code> defaults to zeros when you don't pass h0; that's fine for almost everything in this book.</p>
+<p><strong>2. Resetting state between sequences.</strong> This is the classic bug: you train on batches of <em>independent</em> sequences (patient A's ECG, then patient B's ECG) but forget to reset the hidden state between them, so patient B's processing starts from patient A's leftover memory. Within one <code>forward</code> call over a batch, PyTorch handles this — each batch element gets its own state, initialized fresh. The bug appears with <em>truncated BPTT</em> (Chapter 3) or manual loops: if you carry <code>h</code> across chunks, you must detach it (to bound the gradient) but keep it (to preserve memory) <em>within</em> one long sequence — and you must <em>reset</em> it to zeros when a new independent sequence begins. Rule: one independent sequence = one fresh state.</p>
+<p><strong>3. Stateful vs. stateless training.</strong> In <em>stateless</em> training (the norm), each batch is independent and states reset. In <em>stateful</em> training, you deliberately carry the final state of batch k as the initial state of batch k+1, where batch k+1 continues the same underlying stream (e.g., consecutive chunks of one year's sensor data). Stateful training lets the model learn dependencies longer than your truncation length — at the cost of careful batch bookkeeping (batches must be sequential, shuffling is forbidden). It's a power tool: reach for it when truncated BPTT's k-step limit is the bottleneck and your data is one long stream.</p>
+<p>A related design point: <strong>stacked RNNs</strong> (<code>num_layers=2</code> or 3). The first layer's hidden states become the second layer's inputs. Intuition: lower layers track fast, local dynamics (oscillations, edges); upper layers track slow, abstract ones (regimes, envelopes). The cost is compute and a longer gradient path in the layer direction — but gating (Chapters 4–5) protects that path too. Two layers is the common sweet spot; beyond three, you usually need residual connections or strong justification.</p>
+<pre><code class="language-python"># Stateful training sketch: batches must be consecutive chunks of one stream
+model = BuiltinRNN(1, 32, 1)
+h_state = None
+stream = torch.randn(10000, 1)          # one long stream
+for start in range(0, 10000, 200):      # consecutive, non-shuffled chunks
+    chunk = stream[start:start+200].unsqueeze(0)
+    preds, h_state = model.rnn(chunk, h_state)
+    h_state = h_state.detach()          # bound the gradient...
+    # ...but do NOT zero it: memory of the stream persists
+    # (zero it only when a genuinely new, independent stream begins)
+</code></pre>
+<h3 id="key-takeaways_1">Key takeaways</h3>
+<ol>
+<li>The RNN recurrence <code>h_t = tanh(W_hh·h_{t-1} + W_xh·x_t + b_h)</code> is the whole architecture: one transition function, shared across all time steps, with the hidden state as memory.</li>
+<li>Unfolding through time turns the loop into a deep chain — which is what backpropagation flows through (BPTT).</li>
+<li>Hand-computing a small example shows memory decaying and transforming as it flows; training shapes those dynamics.</li>
+<li>The hidden state compresses history and can discover unlabeled structure (Elman's grammar result).</li>
+<li>Computation is strictly sequential: step t+1 waits for step t. That bottleneck motivates everything faster that came later.</li>
+</ol>
+<hr />
+<h2 id="chapter-3-vanishing-and-exploding-gradients">Chapter 3. Vanishing and Exploding Gradients</h2>
+<p>Chapter 2 ended with a warning: unfolding an RNN through time creates a chain as deep as the sequence is long. Now we confront what that depth does to learning. This chapter explains the single most important technical obstacle in the history of recurrent networks — the reason simple RNNs failed on long sequences for years, and the reason the LSTM was invented. If you understand this chapter deeply, the LSTM chapter will feel like the answer to a question you genuinely have, not a bag of tricks to memorize.</p>
+<h3 id="the-chain-rule-repeated-t-times">The chain rule, repeated T times</h3>
+<p>Training minimizes a loss L. Gradient descent needs ∂L/∂W for every weight matrix. Consider how the loss at the final step depends on the hidden state at an early step, say h_1, in a T-step sequence. By the chain rule:</p>
+<pre><code>∂L/∂h_1 = ∂L/∂h_T · ∂h_T/∂h_{T-1} · ∂h_{T-1}/∂h_{T-2} · ... · ∂h_2/∂h_1
+</code></pre>
+<p>That is a product of T-1 Jacobian matrices. Each Jacobian is:</p>
+<pre><code>∂h_t/∂h_{t-1} = diag(tanh'(z_t)) · W_hh
+</code></pre>
+<p>where z_t is the pre-activation and tanh'(z) = 1 - tanh²(z), which lies in (0, 1].</p>
+<p>So the gradient flowing backward is multiplied, at every step, by a matrix whose entries are scaled by numbers ≤ 1 and by W_hh. Now comes the decisive observation: <strong>multiplying by the same (or similar) matrix many times makes the product's size grow or shrink exponentially</strong>, depending on the matrix's largest eigenvalue (its spectral radius — roughly "the factor by which it stretches vectors").</p>
+<ul>
+<li>If W_hh stretches vectors by a factor of 0.9 each step, then after 100 steps the gradient is scaled by 0.9^100 ≈ 0.000027. It has effectively vanished. Early steps receive no learning signal.</li>
+<li>If W_hh stretches by 1.1 each step, then after 100 steps the gradient is scaled by 1.1^100 ≈ 13,780. It explodes; one update step throws the weights into useless territory.</li>
+</ul>
+<p>This was proved formally by Bengio, Simard, and Frasconi in 1994: learning long-term dependencies with gradient descent is difficult <em>because</em> the gradient either vanishes or explodes exponentially with the time span. It is not a bug in your code. It is arithmetic.</p>
+<h3 id="why-vanishing-is-the-usual-case-and-why-it-hurts">Why "vanishing" is the usual case, and why it hurts</h3>
+<p>In practice, vanishing dominates. Two forces push toward it:</p>
+<ol>
+<li><strong>The tanh derivative is at most 1, and usually much less.</strong> tanh'(z) = 1 - tanh²(z). When the hidden state is saturated (large |z|), the derivative is near 0. When |z| is moderate, it's a fraction. Every backward step multiplies by these fractions.</li>
+<li><strong>Stable dynamics need W_hh's eigenvalues below 1.</strong> If the network's forward dynamics are stable (small inputs don't blow up the hidden state over time — which you need for sane behavior), then W_hh shrinks vectors, and the backward product shrinks too. There is a cruel trade-off: the very property that makes the forward pass well-behaved makes the backward pass vanish.</li>
+</ol>
+<p>What does vanishing <em>mean</em> for learning? Suppose your sequence is a sentence and the loss is at the end: "The keys to the cabinet ___" — the verb should be "are" (agreeing with "keys", 4 steps back). The error signal at the verb must travel back 4 steps to strengthen the connection between "keys" and the hidden state. With vanishing gradients, the signal arrives as dust. The network learns the easy local stuff (word-to-word transitions) and never learns the long-range agreement. It behaves like a student who can only remember the last thing they read.</p>
+<p>A worked micro-example makes the arithmetic vivid. Take a scalar RNN: h_t = tanh(w·h_{t-1} + x_t), with w = 0.8. Then ∂h_t/∂h_{t-1} = tanh'(z_t)·0.8 ≤ 0.8. Over 50 steps, the gradient from the end to the start is at most 0.8^50 ≈ 1.4×10⁻⁵. The first input might as well not exist, as far as gradient descent can tell. And with w = 1.2: 1.2^50 ≈ 9,100 — the gradient explodes instead. There is a knife's edge at exactly 1.0, and real weight matrices never sit exactly on it.</p>
+<h3 id="exploding-gradients-the-fixable-half">Exploding gradients: the fixable half</h3>
+<p>Exploding gradients are dramatic — NaN losses, wild oscillations — but they have a simple, effective remedy: <strong>gradient clipping</strong>. After computing gradients and before applying the update, rescale them if their norm exceeds a threshold:</p>
+<pre><code class="language-python">torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)
+</code></pre>
+<p>This doesn't fix the <em>direction</em> problem (the gradient may still point somewhere unhelpful), but it prevents catastrophic updates and is standard practice in every RNN training loop. Think of it as a seatbelt: it doesn't make you a better driver, but it keeps crashes survivable.</p>
+<p>Vanishing gradients have no such seatbelt. Clipping can't amplify a signal that has decayed to nothing. The real fix had to be architectural — which is Chapter 4.</p>
+<h3 id="truncated-bptt-the-pragmatic-compromise">Truncated BPTT: the pragmatic compromise</h3>
+<p>Full BPTT on a 10,000-step sequence means a 10,000-deep backward chain: slow, memory-hungry, and vanishing-prone. The standard engineering solution is <strong>truncated BPTT</strong>: process the sequence in chunks of k steps (say k = 50 or 100), backpropagate only within each chunk, and carry the hidden state forward (detached from the computation graph) between chunks.</p>
+<pre><code class="language-python"># Truncated BPTT sketch
+h = None
+for chunk in chunks_of(sequence, k=50):
+    out, h = model(chunk, h.detach() if h is not None else None)
+    loss = criterion(out, targets_for(chunk))
+    opt.zero_grad(); loss.backward()
+    torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+    opt.step()
+</code></pre>
+<p>Truncation limits the gradient's reach to k steps — dependencies longer than k still can't be learned <em>by this mechanism</em> (though the carried hidden state can still transport information forward; it just can't be trained to do so). Choosing k is a real hyperparameter decision: too small and you can't learn real dependencies; too large and you're slow and unstable. In your papers, report k — reviewers in sequence modeling will look for it.</p>
+<h3 id="seeing-it-a-gradient-flow-experiment">Seeing it: a gradient-flow experiment</h3>
+<p>Let's measure gradient magnitudes at different time lags directly, so you <em>see</em> the exponential decay rather than taking it on faith:</p>
+<pre><code class="language-python">import torch
+import torch.nn as nn
+
+torch.manual_seed(3)
+
+model = nn.RNN(1, 16, batch_first=True)
+head = nn.Linear(16, 1)
+
+T = 60
+x = torch.randn(1, T, 1, requires_grad=True)
+h, _ = model(x)
+out = head(h)
+out[0, -1, 0].backward()          # gradient of final output
+g = x.grad[0, :, 0].abs()
+for lag in [0, 5, 10, 20, 40, 59]:
+    print(f&quot;lag {lag:2d} steps back: |d(out_T)/d(x_{{T-lag}})| = {g[T-1-lag]:.2e}&quot;)
+</code></pre>
+<p>Typical output shows the gradient shrinking by orders of magnitude as the lag grows — from ~1e-1 at lag 0 down to ~1e-6 or less at lag 40+. Run it, then change the RNN's hidden size or initialization and watch the numbers move. This is the vanishing gradient, measured with your own hands.</p>
+<p>Note the subtlety: the gradient we measured flows through the <em>randomly initialized</em> network. Training <em>tries</em> to shape W_hh to fix this, but the shaping signal itself must travel through the vanishing chain — it's trying to lift itself by its bootstraps. That's why the problem is fundamental, not just an initialization issue.</p>
+<blockquote>
+<p><strong>For your research:</strong> The vanishing-gradient analysis is a template for how to <em>argue</em> in a paper. "We measured the effective gradient horizon of a vanilla RNN on our dataset (Appendix Fig. X) and found that lags beyond ~30 steps contribute &lt;1% of the gradient norm; since our task requires 100-step dependencies, we adopt an LSTM" — that is a measurement-driven architecture justification. Reviewers accept architectures when the choice is derived from the data's properties, not from fashion. Keep this experiment in your toolkit; you'll reuse it in Chapter 11.</p>
+</blockquote>
+<h3 id="initialization-starting-on-the-edge-of-chaos">Initialization: starting on the edge of chaos</h3>
+<p>Chapter 3's knife's edge — spectral radius below 1 vanishes, above 1 explodes — raises a practical question: where should W_hh <em>start</em>? Initialization doesn't solve vanishing gradients (training must maintain the dynamics), but a good start keeps early training alive long enough for learning to work.</p>
+<p><strong>Xavier/Glorot initialization</strong> sets weight variance to keep activation variance stable across layers — designed for feedforward nets, and PyTorch's default for <code>nn.RNN</code>'s input weights. For the <em>recurrent</em> matrix specifically, two ideas from the literature matter:</p>
+<ul>
+<li><strong>Orthogonal initialization</strong> (Saxe et al., 2014): initialize W_hh as a random orthogonal matrix. Orthogonal matrices have all eigenvalues exactly 1 — they rotate vectors without stretching or shrinking. The gradient product starts <em>exactly</em> on the knife's edge: no vanishing, no exploding, at least initially. In PyTorch: <code>nn.init.orthogonal_(rnn.weight_hh_l0)</code>. This is the single most effective cheap trick for training vanilla RNNs on medium-length sequences.</li>
+<li><strong>Identity initialization</strong> (Le et al., 2015): initialize W_hh to the identity matrix and use ReLU activations (an "IRNN"). The recurrence starts as h_t = ReLU(h_{t-1} + ...): pure copying. Surprisingly effective on some tasks, and conceptually a poor man's LSTM — it hardcodes the "remember everything" default that the LSTM learns.</li>
+</ul>
+<p>Neither trick changes the fundamental story: as training moves W_hh away from its initialization, the exponential dynamics reassert themselves. That's why the field moved to <em>architectural</em> solutions (gating) rather than relying on initialization. But when a reviewer asks "did you try proper initialization for the baseline?", orthogonal init for the vanilla RNN is the answer they want to hear — it makes your "gating beats vanilla" claim honest rather than a strawman.</p>
+<p>A final related technique: <strong>layer normalization</strong> (Ba et al., 2016) applied inside the recurrence re-centers and re-scales the pre-activations at each step, which tames the saturation of tanh (remember: saturated tanh ⇒ near-zero derivatives ⇒ vanishing). <code>nn.LSTM</code> doesn't include it, but several libraries offer LayerNorm variants, and it's a legitimate ablation for a paper's appendix.</p>
+<h3 id="the-scalar-case-fully-worked-and-an-explosion-demo">The scalar case, fully worked — and an explosion demo</h3>
+<p>Let's derive the vanishing/exploding product explicitly for the simplest possible RNN, so there's no hand-waving left. Scalar state, scalar input:</p>
+<pre><code>h_t = tanh(w·h_{t-1} + u·x_t),   h_0 = 0
+</code></pre>
+<p>Suppose the loss depends only on the final state: L = ½(h_T − y)². We want ∂L/∂w — how should the recurrent weight change? By the chain rule, w influences L through <em>every</em> time step's state:</p>
+<pre><code>∂L/∂w = (h_T − y) · Σ_{k=1..T} [ (∂h_T/∂h_k) · (∂h_k/∂w) ]
+</code></pre>
+<p>Focus on the transport term ∂h_T/∂h_k — how much a nudge to the state at step k matters at step T:</p>
+<pre><code>∂h_T/∂h_k = Π_{t=k+1..T} ∂h_t/∂h_{t-1}  =  Π_{t=k+1..T} tanh'(z_t)·w
+</code></pre>
+<p>There it is: a product of (T−k) terms, each bounded by |w| (since tanh' ≤ 1). If |w| = 0.9 and T−k = 50: the transport is at most 0.9^50 ≈ 0.005 — the gradient from step k barely reaches the loss. If |w| = 1.1: at most 1.1^50 ≈ 117 — amplified a hundredfold. And the <em>direct</em> term ∂h_k/∂w = tanh'(z_k)·h_{k−1} is well-behaved; it's the transport that kills or explodes learning. This derivation is the whole of Bengio et al. (1994) in miniature: <strong>the problem isn't the gradient at any one step, it's the multiplicative transport across steps.</strong></p>
+<p>Now watch an explosion happen, then get tamed by clipping:</p>
+<pre><code class="language-python">import torch
+import torch.nn as nn
+torch.manual_seed(0)
+
+# Task: copy the first input's sign to the end of a 40-step sequence (needs long memory)
+T = 40
+x = torch.randn(300, T, 1); y = (x[:, 0, 0] &gt; 0).long()
+
+class PlainRNN(nn.Module):
+    def __init__(self):
+        super().__init__()
+        self.rnn = nn.RNN(1, 32, batch_first=True)
+        self.head = nn.Linear(32, 2)
+        # hostile init: large recurrent weights -&gt; explosion-prone
+        with torch.no_grad():
+            nn.init.normal_(self.rnn.weight_hh_l0, std=1.5)
+    def forward(self, x):
+        hs, _ = self.rnn(x)
+        return self.head(hs[:, -1, :])
+
+def train(clip=None, epochs=60):
+    m = PlainRNN(); opt = torch.optim.SGD(m.parameters(), lr=0.05)
+    for ep in range(epochs):
+        opt.zero_grad()
+        loss = nn.CrossEntropyLoss()(m(x), y)
+        if torch.isnan(loss).item():
+            return f&quot;NaN at epoch {ep} (exploded)&quot;
+        loss.backward()
+        if clip: nn.utils.clip_grad_norm_(m.parameters(), clip)
+        opt.step()
+    with torch.no_grad():
+        acc = (m(x).argmax(1) == y).float().mean().item()
+    return f&quot;finished, train acc = {acc:.3f}&quot;
+
+print(&quot;no clipping:  &quot;, train(clip=None))
+print(&quot;with clipping:&quot;, train(clip=1.0))
+</code></pre>
+<p>Typical result: without clipping the loss goes NaN (gradients exploded through the large recurrent weights); with clipping, training survives — though accuracy stays modest, because clipping fixes explosions, not vanishing. The model <em>survives</em> but still can't <em>learn</em> the 40-step dependency well. That gap — survival vs. actual learning — is precisely what gating (Chapter 4) closes.</p>
+<h3 id="key-takeaways_2">Key takeaways</h3>
+<ol>
+<li>BPTT multiplies T Jacobians; each multiplies by tanh' (≤1) and W_hh. The product grows or shrinks <em>exponentially</em> with sequence length.</li>
+<li>Vanishing gradients are the norm: stable forward dynamics imply shrinking backward products, and tanh saturation makes it worse.</li>
+<li>Vanishing means early time steps get no learning signal — the network can't learn long-range dependencies.</li>
+<li>Exploding gradients are fixed with gradient clipping; vanishing gradients cannot be fixed by clipping — they need an architectural fix.</li>
+<li>Truncated BPTT (chunks of k steps) is the practical compromise; the truncation length k is a hyperparameter you should report.</li>
+</ol>
+<hr />
+<h2 id="chapter-4-lstm-in-depth-the-gates-that-remember">Chapter 4. LSTM in Depth: The Gates That Remember</h2>
+<p>We now arrive at the architecture that solved the vanishing gradient problem and powered the deep-learning revolution in sequences for two decades: the <strong>Long Short-Term Memory</strong> network, introduced by Sepp Hochreiter and Jürgen Schmidhuber in 1997. The LSTM is the single most important architecture in this book. Understand it cold — not as a formula to memorize, but as a <em>design</em> whose every part answers the problem of Chapter 3.</p>
+<h3 id="the-core-idea-a-protected-conveyor-belt">The core idea: a protected conveyor belt</h3>
+<p>A vanilla RNN forces <em>everything</em> — new input and old memory — through the same squashing nonlinearity at every step. The memory gets rewritten, rescaled, and saturated each time, which is exactly what kills gradients.</p>
+<p>The LSTM adds a second state vector, the <strong>cell state</strong> c_t, which acts like a conveyor belt running straight through time. Information can flow along this belt with only <em>linear</em> interactions — elementwise multiplication by gate values — and no repeated squashing. The gradient along the belt is a product of gate values near 1.0, not of squashed derivatives. That is the entire trick, and it is enough.</p>
+<p>Around the belt sit three <strong>gates</strong> — small neural networks that output numbers between 0 and 1 (via sigmoid) and multiply elementwise with the information flowing past:</p>
+<ul>
+<li>The <strong>forget gate</strong> decides what to erase from the belt: "this old memory is no longer relevant."</li>
+<li>The <strong>input gate</strong> decides what new information to write onto the belt: "this new observation is worth remembering."</li>
+<li>The <strong>output gate</strong> decides what to read off the belt into the hidden state: "given the current input, this part of my memory is what matters now."</li>
+</ul>
+<p>Gates are the LSTM's genius: instead of the designer fixing the memory dynamics, the network <em>learns</em> its own read/write/erase policy from data, differentiably.</p>
+<h3 id="the-equations-one-gate-at-a-time">The equations, one gate at a time</h3>
+<p>At step t, with input x_t, previous hidden state h_{t-1}, and previous cell state c_{t-1}:</p>
+<p><strong>Forget gate</strong> — what to discard:</p>
+<pre><code>f_t = σ(W_f · [h_{t-1}, x_t] + b_f)
+</code></pre>
+<p>σ is the sigmoid, squashing to (0, 1). f_t = 0 means "erase this memory element completely"; f_t = 1 means "keep it entirely."</p>
+<p><strong>Input gate</strong> — what new information is worth storing — comes in two parts. First the gate itself:</p>
+<pre><code>i_t = σ(W_i · [h_{t-1}, x_t] + b_i)
+</code></pre>
+<p>Then the <em>candidate</em> values to store (this one uses tanh, because candidates should be able to be negative too):</p>
+<pre><code>g_t = tanh(W_g · [h_{t-1}, x_t] + b_g)
+</code></pre>
+<p><strong>Cell update</strong> — the conveyor belt step:</p>
+<pre><code>c_t = f_t ⊙ c_{t-1} + i_t ⊙ g_t
+</code></pre>
+<p>⊙ is elementwise multiplication. Read it as: "keep the fraction f_t of the old memory, and add the fraction i_t of the new candidate." This is the equation that fixes vanishing gradients: ∂c_t/∂c_{t-1} = f_t, and if the forget gate is near 1, the gradient flows backward essentially unchanged. No tanh' squashing in this path at all.</p>
+<p><strong>Output gate</strong> — what to reveal:</p>
+<pre><code>o_t = σ(W_o · [h_{t-1}, x_t] + b_o)
+h_t = o_t ⊙ tanh(c_t)
+</code></pre>
+<p>The hidden state is a gated, squashed view of the cell. The cell holds the long-term memory; the hidden state is what the network shows to the outside world (and to the next step's gates) right now.</p>
+<p><img alt="LSTM cell diagram" src="/learn/images/media-generation-book-13-fig2-0-1d855694-d752-46b4-87b3-f5dff5842a87.webp" /></p>
+<p><em>Figure 2: An LSTM cell. The horizontal cell state c is the protected conveyor belt; the three gates (forget, input, output) are learned valves controlling what is erased, written, and read.</em></p>
+<h3 id="why-this-fixes-the-gradient-problem-the-constant-error-carousel">Why this fixes the gradient problem: the constant error carousel</h3>
+<p>Hochreiter and Schmidhuber's original name for the cell-state path was the <strong>constant error carousel</strong>. Consider the gradient flowing backward along the belt:</p>
+<pre><code>∂c_t/∂c_{t-1} = f_t (+ small terms through the gates)
+</code></pre>
+<p>If the network learns f_t ≈ 1 for a memory element, then error flows back through hundreds of steps <em>multiplied by ~1 each time</em> — no exponential decay. The gates are themselves learned, so the network can choose: keep f near 1 for information that must persist (the subject of a sentence, the phase of a slow oscillation), drop f to 0 when context changes (a new paragraph, a regime shift in the data).</p>
+<p>This is a profound shift from Chapter 3's knife's edge. In a vanilla RNN, the designer hopes W_hh lands near 1.0 by luck and training. In the LSTM, the <em>default, learnable behavior</em> includes "remember perfectly" — and a standard initialization trick, setting the forget-gate bias b_f to 1.0 (or even 2.0), starts training in the "remember everything" regime so gradients flow from the first epoch.</p>
+<h3 id="worked-numeric-example-one-lstm-step-by-hand">Worked numeric example: one LSTM step by hand</h3>
+<p>Let's compute a single step with tiny dimensions so you can verify every number. Hidden/cell size 2, input size 1. Previous states: h_{t-1} = [0.5, -0.2], c_{t-1} = [1.0, 0.5]. Input x_t = [0.8]. Concatenated vector [h_{t-1}, x_t] = [0.5, -0.2, 0.8].</p>
+<p>Weights (invented for illustration):</p>
+<pre><code>W_f = [[ 0.4, -0.1,  0.2],
+       [ 0.3,  0.5, -0.4]],  b_f = [1.0, 1.0]   # forget bias init to 1
+W_i = [[ 0.2,  0.3, -0.1],
+       [-0.2,  0.4,  0.6]],  b_i = [0.0, 0.0]
+W_g = [[ 0.5, -0.3,  0.1],
+       [ 0.2,  0.2, -0.5]],  b_g = [0.0, 0.0]
+W_o = [[ 0.1,  0.6, -0.2],
+       [ 0.4, -0.3,  0.3]],  b_o = [0.0, 0.0]
+</code></pre>
+<p><strong>Forget gate:</strong></p>
+<pre><code>z_f = W_f·[0.5,-0.2,0.8] + b_f
+    = [0.4·0.5 + (-0.1)·(-0.2) + 0.2·0.8,  0.3·0.5 + 0.5·(-0.2) + (-0.4)·0.8] + [1,1]
+    = [0.2 + 0.02 + 0.16,  0.15 - 0.1 - 0.32] + [1, 1]
+    = [0.38, -0.27] + [1, 1] = [1.38, 0.73]
+f_t = σ([1.38, 0.73]) = [0.799, 0.675]
+</code></pre>
+<p>Interpretation: keep ~80% of memory element 1, ~68% of element 2. (The +1 bias pushes toward remembering.)</p>
+<p><strong>Input gate and candidate:</strong></p>
+<pre><code>z_i = [0.2·0.5 + 0.3·(-0.2) + (-0.1)·0.8,  (-0.2)·0.5 + 0.4·(-0.2) + 0.6·0.8]
+    = [0.1 - 0.06 - 0.08,  -0.1 - 0.08 + 0.48] = [-0.04, 0.30]
+i_t = σ([-0.04, 0.30]) = [0.490, 0.574]
+
+z_g = [0.5·0.5 + (-0.3)·(-0.2) + 0.1·0.8,  0.2·0.5 + 0.2·(-0.2) + (-0.5)·0.8]
+    = [0.25 + 0.06 + 0.08,  0.1 - 0.04 - 0.4] = [0.39, -0.34]
+g_t = tanh([0.39, -0.34]) = [0.371, -0.327]
+</code></pre>
+<p><strong>Cell update:</strong></p>
+<pre><code>c_t = f_t ⊙ c_{t-1} + i_t ⊙ g_t
+    = [0.799·1.0, 0.675·0.5] + [0.490·0.371, 0.574·(-0.327)]
+    = [0.799, 0.3375] + [0.1818, -0.1877]
+    = [0.9808, 0.1498]
+</code></pre>
+<p>See the belt in action: element 1 of the memory barely changed (kept 0.799 plus a small addition), because the forget gate stayed open. That near-identity flow is the constant error carousel.</p>
+<p><strong>Output gate and hidden state:</strong></p>
+<pre><code>z_o = [0.1·0.5 + 0.6·(-0.2) + (-0.2)·0.8,  0.4·0.5 + (-0.3)·(-0.2) + 0.3·0.8]
+    = [0.05 - 0.12 - 0.16,  0.2 + 0.06 + 0.24] = [-0.23, 0.50]
+o_t = σ([-0.23, 0.50]) = [0.443, 0.622]
+h_t = o_t ⊙ tanh(c_t) = [0.443·tanh(0.9808), 0.622·tanh(0.1498)]
+    = [0.443·0.7534, 0.622·0.1487] = [0.3338, 0.0925]
+</code></pre>
+<p>That's one full LSTM step, every number checkable. In code you'll never do this, but having done it once, the equations are yours.</p>
+<h3 id="implementing-an-lstm-cell-from-scratch">Implementing an LSTM cell from scratch</h3>
+<pre><code class="language-python">import torch
+import torch.nn as nn
+
+class ManualLSTMCell(nn.Module):
+    def __init__(self, input_dim, hidden_dim):
+        super().__init__()
+        self.hidden_dim = hidden_dim
+        # one combined matrix for all four gates: efficient and standard
+        self.W = nn.Parameter(torch.randn(4*hidden_dim, input_dim+hidden_dim) * 0.1)
+        self.b = nn.Parameter(torch.zeros(4*hidden_dim))
+        with torch.no_grad():                       # forget-bias trick
+            self.b[0:hidden_dim].fill_(1.0)
+
+    def forward(self, x_t, state):
+        h_prev, c_prev = state
+        combined = torch.cat([h_prev, x_t], dim=1)
+        gates = combined @ self.W.T + self.b
+        f, i, g, o = gates.chunk(4, dim=1)
+        f = torch.sigmoid(f); i = torch.sigmoid(i)
+        g = torch.tanh(g);    o = torch.sigmoid(o)
+        c = f * c_prev + i * g
+        h = o * torch.tanh(c)
+        return h, c
+
+class ManualLSTM(nn.Module):
+    def __init__(self, input_dim, hidden_dim, output_dim):
+        super().__init__()
+        self

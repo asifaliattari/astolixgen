@@ -1,0 +1,458 @@
+<h2 id="evaluating-and-testing-llm-applications">Evaluating and Testing LLM Applications</h2>
+<p><strong>Book 20 of 51 — AstolixGen Learning Series</strong></p>
+<p><img alt="Book cover: a magnifier glass held over a quality checklist" src="/learn/images/media-generation-book-20-cover-detailed-0-91243e6f-e242-4e2f-b9fc-799fac00d966.webp" /></p>
+<hr />
+<h2 id="about-this-book">About This Book</h2>
+<p>Large language models changed what it means to "test" software. A traditional program either passes or fails a test: you give it an input, you compare the output to an expected value, and you get a yes or no. An LLM application gives you a fluent, confident answer that might be right, partially right, beautifully wrong, or subtly dangerous — and asking it the same question twice can produce two different answers. How do you measure that? How do you know whether your system got better or worse after you changed the prompt? How do you report results in a paper that reviewers will trust?</p>
+<p>This book answers those questions for students and early-career researchers working in AI. It is practical first: every concept comes with a concrete example, a piece of code you can run, or a template you can copy into your own project. But it is also rigorous enough for publication. By the end, you will be able to design an evaluation plan for an LLM application, execute it with defensible statistics, avoid the mistakes that sink papers at review time, and write up your results so another researcher could reproduce them.</p>
+<p>You do not need deep statistics to read this book. You need basic familiarity with language models — what a prompt is, what temperature does, what a benchmark is — and a willingness to think carefully about measurement. Wherever a formula appears, a plain-English explanation comes first.</p>
+<h3 id="what-you-will-be-able-to-do-after-reading-this-book">What you will be able to do after reading this book</h3>
+<ol>
+<li>Explain, in plain language, why LLM evaluation is fundamentally harder than testing deterministic software, and what that implies for experimental design.</li>
+<li>Choose the right metric for a task — exact match, token F1, BLEU, ROUGE, pass@k, human rubric scores — and justify the choice.</li>
+<li>Design a human evaluation study with a written rubric, multiple raters, blinding, and a reported agreement statistic.</li>
+<li>Use LLM-as-judge responsibly: write a judge prompt, measure the judge's own accuracy against human labels, and state its limits.</li>
+<li>Read a benchmark score (MMLU, HumanEval, and others) critically, understanding what it does and does not prove about a model.</li>
+<li>Build your own evaluation set from scratch: source items, write gold labels, and decide how many items you need.</li>
+<li>Set up regression tests so prompt edits and model swaps never silently degrade your system.</li>
+<li>Apply basic statistical thinking to evals: estimate variance, run a significance test, and report error bars.</li>
+<li>Evaluate retrieval-augmented generation (RAG) and agent systems with metrics that match how they fail.</li>
+<li>Write a reproducibility checklist for an eval section of a paper that satisfies demanding reviewers.</li>
+</ol>
+<h3 id="how-to-use-this-book">How to Use This Book</h3>
+<p>You don't have to read straight through — though you can. Three recommended paths:</p>
+<ul>
+<li><strong>"I need to evaluate my system this month."</strong> Read Chapters 1 (why it's hard), 2 (pick metrics), 6 (build the eval set), 8 (statistics), and 12 (write the plan). Then use Chapters 3–4 as needed for human or judge scoring.</li>
+<li><strong>"I'm writing a paper and want the eval section to survive review."</strong> Read Chapters 10 (reporting), 11 (mistakes), and 8 (statistics) first. Then fill in the Chapter 12 template and run the Chapter 11 self-audit.</li>
+<li><strong>"I'm building RAG or agents."</strong> Read Chapters 1, 9 (RAG/agents), 7 (regression testing), and 6. The statistics in Chapter 8 still apply — agents are stochastic too.</li>
+</ul>
+<p>Each chapter ends with a "For your research" box (the actionable point) and key takeaways (the summary). The Learning Dashboard near the end collects every table and checklist in one place for quick reference during a project. The exercises are designed to be done, not just read — Exercise 10, the full eval plan, is the capstone: if you can fill in that template for your own project, you have absorbed the book.</p>
+<hr />
+<h1 id="chapter-1-why-llm-evaluation-is-hard">Chapter 1 — Why LLM Evaluation Is Hard</h1>
+<h2 id="the-test-that-stopped-being-a-test">The test that stopped being a test</h2>
+<p>Consider the oldest trick in software testing: the assertion.</p>
+<pre><code class="language-python">assert add(2, 2) == 4
+</code></pre>
+<p>This works because <code>add(2, 2)</code> always returns 4. The function is <em>deterministic</em>: the same input always produces the same output. Most of software engineering — unit tests, integration tests, continuous integration pipelines — rests on this property.</p>
+<p>Now consider an LLM application, say a customer-support assistant. You write the analog of a test:</p>
+<pre><code class="language-python">response = assistant.ask(&quot;How do I reset my password?&quot;)
+assert response == &quot;Click Settings, then Security, then Reset Password.&quot;
+</code></pre>
+<p>This "test" fails in ways that tell you almost nothing:</p>
+<ul>
+<li>The model might reply "Go to Settings → Security → Reset Password." — correct, but not string-identical. Your test fails on a correct answer.</li>
+<li>Ask the same question tomorrow and get "You can reset your password from the Security page under Settings." — also correct, different wording, different test result.</li>
+<li>Ask it again with temperature 0.7 and get an answer that mentions the <em>admin</em> password reset flow — wrong for this user, but phrased confidently.</li>
+</ul>
+<p>The deterministic test collapses because LLM outputs live in an enormous space of possible strings, most of them acceptable, some of them wrong in subtle ways. Evaluating them is not a string comparison problem; it is a <em>judgment</em> problem. And judgment is expensive, noisy, and hard to reproduce.</p>
+<p>This chapter explains exactly where the hardness comes from. Once you see the sources of difficulty clearly, the rest of the book — metrics, judges, rubrics, statistics — reads as a set of tools aimed at specific problems.</p>
+<h2 id="source-1-nondeterminism-and-sampling">Source 1: Nondeterminism and sampling</h2>
+<p>Language models generate text by sampling from a probability distribution over the next token. A <em>temperature</em> parameter controls how much randomness enters the sampling. At temperature 0 (more precisely, greedy decoding), the model picks the most likely token at each step, which is <em>mostly</em> deterministic — but even greedy decoding is not perfectly stable across runs on real systems. Floating-point differences between GPU kernels, batched inference, and quantized models can all change which token wins a near-tie. At temperature 0.7 or 1.0, two calls with the same prompt routinely produce different text.</p>
+<p>Concretely, this means an eval score is not a number — it is a <em>random variable</em>. Run your 200-item eval set today and get 82%; run it tomorrow and get 79%. Which one is "the" score? Neither, really. Both are draws from a distribution, and your job as an evaluator is to estimate that distribution's center and spread. Chapter 8 is entirely about doing this properly.</p>
+<p>It also means single-example debugging misleads you. Every LLM developer has had this experience: a prompt change "fixes" the one example you were staring at and breaks ten you were not watching. Without a fixed eval set and repeated runs, you cannot tell whether a change helped. You are steering by noise.</p>
+<p>A practical rule follows: <strong>never report a score from one run</strong>. Run each eval at least three times (more is better), with the same decoding settings you will ship, and report the mean and spread. Record the seed if the API supports one — but remember that a seed only controls <em>your</em> sampling; it does not make a hosted model reproducible across versions (Chapter 7 has more on this).</p>
+<h2 id="source-2-the-output-space-is-open-ended">Source 2: The output space is open-ended</h2>
+<p>A classifier chooses among, say, 1,000 labels. An LLM answering an open question chooses among effectively infinite strings. This breaks the two conveniences that make classification evaluation easy:</p>
+<ol>
+<li><strong>There is no single right answer.</strong> For "Summarize this article in two sentences," thousands of summaries are excellent. Any metric that demands closeness to <em>one</em> reference summary will punish good answers that phrase things differently. BLEU and ROUGE try to soften this with n-gram overlap, but they still anchor to references and correlate only weakly with human judgments on open tasks (Chapter 2).</li>
+<li><strong>Errors are graded, not binary.</strong> A summary can miss a minor detail (small error), miss the main point (large error), or invent a fact (hallucination — potentially catastrophic). A single accuracy number flattens these into "right" and "wrong," destroying exactly the information you need to improve the system.</li>
+</ol>
+<p>The response is to <em>decompose</em> quality into dimensions and measure each: factuality, completeness, relevance, fluency, safety. Rubrics (Chapter 3) and structured judge prompts (Chapter 4) do this decomposition. A single aggregate score is fine for a leaderboard; for research and engineering, you want the per-dimension breakdown because it tells you <em>what to fix</em>.</p>
+<h2 id="source-3-prompt-sensitivity">Source 3: Prompt sensitivity</h2>
+<p>Small prompt changes cause large behavior changes. Adding "Think step by step," reordering examples, or even changing whitespace can shift benchmark scores by double-digit percentages. This is not a bug you can patch; it is a property of how these models work — they are extremely context-sensitive pattern completers.</p>
+<p>For evaluation this creates two traps:</p>
+<ul>
+<li><strong>The prompt you evaluate is part of the system under test.</strong> A score like "Model X gets 85% on task Y" is really "Model X <em>with prompt P and decoding settings D</em> gets 85% on task Y <em>as measured by metric M</em>." Change any of P, D, or M and the number moves. Honest reporting names all three (Chapter 10).</li>
+<li><strong>Optimizing the prompt on the eval set is overfitting.</strong> If you iterate your prompt against your 200 test items until the score peaks, you have fit the prompt to those items. The reported score is now optimistic. The fix is the same as in machine learning: keep a held-out set you touch only at the end, or at least report that the number is a development-set number (Chapter 6).</li>
+</ul>
+<h2 id="source-4-contamination-and-the-moving-target">Source 4: Contamination and the moving target</h2>
+<p>Standard benchmarks are public. Public benchmarks end up in training data — accidentally, through web crawls, or deliberately. A model that has memorized MMLU questions will score brilliantly and tell you nothing about its ability to answer <em>new</em> questions. This is <em>contamination</em>, and it is one reason benchmark scores should be read with skepticism (Chapter 5).</p>
+<p>Worse, hosted models change under you. The model behind an API endpoint can be updated, re-quantized, or have its safety filters tuned without notice — and your eval scores shift for reasons that have nothing to do with your system. This is why regression testing (Chapter 7) matters even when you change nothing: your baseline can drift.</p>
+<h2 id="source-5-evaluation-is-itself-a-judgment-task">Source 5: Evaluation is itself a judgment task</h2>
+<p>At the bottom of every automated metric sits a human decision about what "good" means — and humans disagree. Two competent raters grading the same summary will agree perhaps 70–80% of the time on fine-grained rubrics. That disagreement is not noise to be averaged away; it is a <em>ceiling</em> on how meaningful your metric can be. If humans agree with each other at 75%, a metric that agrees with humans at 74% is essentially perfect, and squeezing it to 78% is chasing ghosts (Chapter 4 covers how to validate judges against this ceiling).</p>
+<p>This has a deep consequence: <strong>there is no ground truth for open-ended generation, only intersubjective agreement</strong>. Your eval does not discover the "true quality" of outputs; it operationalizes a particular definition of quality, implemented by particular raters or judges, on a particular sample of inputs. Good papers say this out loud.</p>
+<h2 id="what-this-implies-for-your-research-practice">What this implies for your research practice</h2>
+<p>These five sources of hardness point to a coherent discipline, which is what this book teaches:</p>
+<ul>
+<li>Because outputs are nondeterministic, you repeat runs and report spread (Chapter 8).</li>
+<li>Because outputs are open-ended, you measure quality dimensions with rubrics instead of single string-match scores (Chapters 2–4).</li>
+<li>Because prompts are sensitive, you version prompts and settings as part of the system and hold out test data (Chapters 6–7).</li>
+<li>Because benchmarks contaminate and models drift, you build your own eval sets and re-run baselines (Chapters 5–7).</li>
+<li>Because judgment is the foundation, you validate every automated judge against human labels and report agreement (Chapters 3–4).</li>
+</ul>
+<p>None of this is exotic. It is the ordinary discipline of empirical science — operational definitions, repeated measurement, reported uncertainty — applied to a new kind of artifact. Researchers coming from other empirical fields already know most of it; LLM work just forces you to apply it more carefully, because the artifact under study is unusually good at looking right while being wrong.</p>
+<blockquote>
+<p><strong>For your research:</strong> Before you run a single eval, write down in one paragraph: <em>what decision will this eval inform?</em> ("Should I ship prompt v3 or keep v2?" "Is my method better than the baseline on factuality?") Every choice in this book — metric, judge, sample size — flows from that decision. An eval without a decision is a number without a purpose, and numbers without purposes get misread.</p>
+</blockquote>
+<h3 id="seeing-all-five-at-once-a-worked-scenario">Seeing all five at once: a worked scenario</h3>
+<p>To make the five sources of hardness concrete, follow a fictional-but-typical team — two graduate students, Amara and Ben — evaluating a support bot over one week.</p>
+<p><strong>Monday — nondeterminism.</strong> They run their 200-question eval set at temperature 0.7: 84%. Pleased, they re-run it Tuesday morning before a meeting: 81%. Nothing changed — same code, same data. Three questions flipped from right to wrong and back again across runs. <em>Lesson:</em> the score is a distribution. They switch to three runs per configuration and start reporting means with ranges.</p>
+<p><strong>Wednesday — open-endedness.</strong> Digging into failures, they find the bot answered "Where do I change my email?" with "Go to Profile → Account settings → Email, enter the new address, and confirm via the link we send." The gold answer was "Update it under Profile settings." Every word of the bot's answer is correct and more helpful — but their exact-match metric marked it wrong. They had been "improving" the prompt for a week against a metric that punished good answers. <em>Lesson:</em> they replace EM with a rubric scored by a validated judge (Chapters 3–4), and the bot's "true" score jumps 12 points without any model change. The metric had been lying, not the model.</p>
+<p><strong>Thursday — prompt sensitivity.</strong> Amara adds "Be concise." to the system prompt. The headline score holds steady — but on the 30 unanswerable questions, the bot stops saying "I don't know" and starts guessing. Conciseness pressure killed the abstention behavior. Nobody noticed for two days because the aggregate hid it. <em>Lesson:</em> per-slice reporting (Chapter 6) and behavioral assertions (Chapter 7) — "abstention rate ≥ 90%" — become permanent suite members.</p>
+<p><strong>Friday — contamination and drift.</strong> Comparing against a public benchmark, their bot scores suspiciously high on questions that look memorized. Worse, the provider announces a model update; the following week's baseline shifts 2 points with zero code changes. <em>Lesson:</em> they pin the model version, keep a private held-out set, and stop citing the public benchmark as evidence for their specific claim (Chapter 5).</p>
+<p><strong>The following month — judgment.</strong> They run a human eval of 150 answers. Two raters agree on 73% of faithfulness judgments. Their LLM judge agrees with the human majority 71% of the time — essentially at the human ceiling. They ship the judge for nightly regression runs and reserve humans for release gates. <em>Lesson:</em> the ceiling was real, the judge was valid <em>for this rubric and task</em>, and knowing the boundary let them spend human effort where it mattered.</p>
+<p>Every chapter of this book is a response to one morning of that week. The hardness is not a reason to despair — it is a specification for the discipline. Teams that internalize it stop arguing about single numbers and start discussing distributions, slices, and decision thresholds. That shift, more than any single technique, is what "good at eval" means.</p>
+<h3 id="key-takeaways">Key takeaways</h3>
+<ul>
+<li>LLM evaluation is hard because outputs are nondeterministic, open-ended, prompt-sensitive, benchmark-contaminated, and ultimately judged by humans who disagree.</li>
+<li>An eval score is a random variable, not a fact: repeat runs, report mean and spread, never a single run.</li>
+<li>Quality is multi-dimensional; decompose it (factuality, completeness, relevance…) instead of relying on one aggregate number.</li>
+<li>The prompt, decoding settings, and metric are part of the system under test — report all three.</li>
+<li>Human agreement sets the ceiling for any automated metric; validate judges against it.</li>
+</ul>
+<hr />
+<p><img alt="Metrics dashboard concept: gauges, charts and scorecards showing model accuracy, precision and recall" src="/learn/images/media-generation-book-20-fig3-0-a6910f5f-c18a-4912-af1d-debe38811be9.webp" /></p>
+<h1 id="chapter-2-what-to-measure-task-metrics">Chapter 2 — What to Measure: Task Metrics</h1>
+<h2 id="the-metric-is-a-claim-about-what-matters">The metric is a claim about what matters</h2>
+<p>Every metric smuggles in a definition of "good." Accuracy says: getting the exact right answer is all that matters, and all errors are equal. Token-level F1 says: partial credit counts, and overlap with the reference is what we reward. BLEU says: looking like the reference translation, n-gram by n-gram, is quality. None of these is true in general; each is useful in a specific situation. Choosing a metric is therefore not a technical detail — it is the moment you decide what your research values. Reviewers will judge you on it, so this chapter gives you the vocabulary to choose defensibly.</p>
+<p>We will walk through the standard metrics one by one: what each computes, when it fits, when it misleads, and how to compute it in a few lines of code.</p>
+<h2 id="exact-match-em-and-accuracy">Exact match (EM) and accuracy</h2>
+<p><strong>What it is.</strong> The prediction counts as correct only if it is identical to the reference answer (after light normalization — lowercasing, stripping articles and punctuation is the usual convention from the SQuAD evaluation script). Accuracy is the fraction of correct items.</p>
+<p><strong>When it fits.</strong> Closed tasks with a single canonical answer: multiple-choice questions, yes/no questions, math problems with numeric answers, code generation judged by unit tests (pass/fail per problem). If there is exactly one right answer, exact match is the honest metric.</p>
+<p><strong>When it misleads.</strong> Any open-ended generation. "Paris," "Paris, France," and "The capital of France is Paris" are all correct answers to "What is the capital of France?" — EM gives credit to exactly one of them. Using EM on open tasks massively understates real performance and, worse, rewards models that learn the <em>format</em> of your references rather than the content.</p>
+<pre><code class="language-python">import re, string
+
+def normalize(text: str) -&gt; str:
+    text = text.lower()
+    text = &quot;&quot;.join(ch for ch in text if ch not in set(string.punctuation))
+    text = re.sub(r&quot;\b(a|an|the)\b&quot;, &quot; &quot;, text)
+    return &quot; &quot;.join(text.split())
+
+def exact_match(pred: str, gold: str) -&gt; int:
+    return int(normalize(pred) == normalize(gold))
+</code></pre>
+<p>A practical tip: extract the answer span before comparing. If your model writes "The answer is 42 because…" and your gold is "42", compare the extracted "42", not the raw strings. Many published "EM" numbers are really "extract-then-EM" numbers — say so in your paper.</p>
+<h2 id="token-level-f1">Token-level F1</h2>
+<p><strong>What it is.</strong> Treat the prediction and reference as bags of tokens. Precision = fraction of predicted tokens that appear in the reference; recall = fraction of reference tokens that appear in the prediction. F1 is their harmonic mean. This gives partial credit: "Paris France" against "Paris" scores well though not perfectly.</p>
+<p><strong>When it fits.</strong> Short-answer extraction tasks (SQuAD-style reading comprehension) where answers are spans of text and partial overlap is meaningful. It is the standard companion to EM on such benchmarks.</p>
+<p><strong>When it misleads.</strong> It rewards word overlap, not meaning. "Not guilty" vs. "guilty" share a token and get nonzero F1 while meaning the opposite. On long outputs, F1 degenerates — a rambling answer that happens to contain the reference words scores well.</p>
+<pre><code class="language-python">from collections import Counter
+
+def token_f1(pred: str, gold: str) -&gt; float:
+    pred_tokens = normalize(pred).split()
+    gold_tokens = normalize(gold).split()
+    common = Counter(pred_tokens) &amp; Counter(gold_tokens)
+    overlap = sum(common.values())
+    if overlap == 0:
+        return 0.0
+    precision = overlap / len(pred_tokens)
+    recall = overlap / len(gold_tokens)
+    return 2 * precision * recall / (precision + recall)
+</code></pre>
+<h2 id="bleu">BLEU</h2>
+<p><strong>What it is.</strong> The classic machine-translation metric (Papineni et al., 2002). It measures n-gram precision between the candidate translation and one or more references (for n = 1..4), with a brevity penalty that punishes candidates shorter than the reference. Scores range 0–100 (or 0–1).</p>
+<p><strong>When it fits.</strong> Machine translation and other tasks with <em>tight</em> paraphrase constraints, where good outputs really do share wording with references, and where you have multiple references per input. In MT, BLEU still correlates reasonably with human judgment at the <em>system</em> level (ranking systems), though poorly at the <em>sentence</em> level.</p>
+<p><strong>When it misleads.</strong> Almost everywhere else. BLEU punishes legitimate paraphrase, ignores semantics (a fluent wrong translation can outscore a clumsy right one), and is meaningless on creative or open-ended tasks. A BLEU of 35 vs. 37 on summaries tells you essentially nothing about which system humans prefer. If you report BLEU in a paper on summarization or dialogue in 2026, reviewers will ask why.</p>
+<p>Use the sacreBLEU implementation, not your own — BLEU has notorious signature variants (tokenization, smoothing) that make scores incomparable across implementations:</p>
+<pre><code class="language-python">from sacrebleu import corpus_bleu
+# references: list of reference lists; hypotheses: list of strings
+score = corpus_bleu(hypotheses, references)
+print(score.score)  # 0-100
+</code></pre>
+<h2 id="rouge">ROUGE</h2>
+<p><strong>What it is.</strong> The summarization counterpart to BLEU (Lin, 2004). ROUGE-N measures n-gram <em>recall</em> (how much of the reference's content the summary captures); ROUGE-L measures longest common subsequence. Reported as F1 variants in most toolkits.</p>
+<p><strong>When it fits.</strong> Extractive or highly constrained summarization, as a cheap first-pass signal, and for comparability with older literature that reported it. ROUGE-L is the most commonly reported variant.</p>
+<p><strong>When it misleads.</strong> ROUGE rewards copying reference phrasing and is blind to factuality — a summary can score high on ROUGE while hallucinating, because hallucinations add n-grams the metric simply ignores (it measures overlap, not truth). It also cannot recognize a good abstractive summary that uses fresh wording. Never use ROUGE as your <em>only</em> summarization metric; pair it with a factuality check (Chapter 9 covers this for RAG, and the same logic applies).</p>
+<pre><code class="language-python">from rouge_score import rouge_scorer
+scorer = rouge_scorer.RougeScorer([&quot;rouge1&quot;, &quot;rouge2&quot;, &quot;rougeL&quot;], use_stemmer=True)
+scores = scorer.score(reference_summary, model_summary)
+print(scores[&quot;rougeL&quot;].fmeasure)
+</code></pre>
+<h2 id="passk-for-code">pass@k (for code)</h2>
+<p><strong>What it is.</strong> Generate <em>k</em> candidate solutions per problem; the problem counts as solved if <em>any</em> candidate passes all unit tests (Chen et al., 2021, HumanEval). The unbiased estimator corrects for the fact that you actually sample <em>n ≥ k</em> candidates and compute the probability that at least one of <em>k</em> would pass.</p>
+<p><strong>When it fits.</strong> Code generation with executable tests — the gold standard setting, because tests check behavior, not text similarity. pass@1 measures the "one shot" a user typically gets; pass@10 or pass@100 measures the model's broader capability.</p>
+<p><strong>When it misleads.</strong> It depends entirely on test quality: weak tests let wrong code pass. And it says nothing about code quality, efficiency, or readability. Also, generating 100 samples per problem is expensive — budget accordingly.</p>
+<pre><code class="language-python">import math
+def pass_at_k(n: int, c: int, k: int) -&gt; float:
+    &quot;&quot;&quot;n samples, c correct, probability &gt;=1 correct in k draws.&quot;&quot;&quot;
+    if n - c &lt; k:
+        return 1.0
+    return 1.0 - math.comb(n - c, k) / math.comb(n, k)
+</code></pre>
+<h2 id="beyond-strings-structured-and-behavioral-metrics">Beyond strings: structured and behavioral metrics</h2>
+<p>Modern LLM applications need metrics that check <em>behavior</em>, not text:</p>
+<ul>
+<li><strong>Tool-call accuracy</strong>: did the agent call the right function with the right arguments? Score argument-by-argument (function name EM, then per-argument match).</li>
+<li><strong>Citation precision/recall</strong> (for RAG): of the claims the answer makes, what fraction is supported by retrieved passages (precision)? Of the key facts in the reference answer, what fraction appears (recall)?</li>
+<li><strong>Task success rate</strong> (for agents): did the environment reach the goal state? Binary, but honest — a web agent either booked the flight or did not.</li>
+<li><strong>Refusal/hedging rates</strong> for safety evals; <strong>toxicity scores</strong> from classifiers for open generation.</li>
+</ul>
+<p>The pattern is the same each time: find the observable consequence of a good output and measure <em>that</em>, not the words.</p>
+<h2 id="a-decision-guide">A decision guide</h2>
+<table>
+<thead>
+<tr>
+<th>Task shape</th>
+<th>Start with</th>
+<th>Add</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Multiple choice / classification</td>
+<td>Accuracy</td>
+<td>Per-class breakdown, calibration</td>
+</tr>
+<tr>
+<td>Short extractive answers</td>
+<td>EM + token F1</td>
+<td>Human spot-check of failures</td>
+</tr>
+<tr>
+<td>Machine translation</td>
+<td>sacreBLEU / chrF</td>
+<td>Human adequacy rating on a sample</td>
+</tr>
+<tr>
+<td>Summarization</td>
+<td>ROUGE-L (legacy comparability)</td>
+<td>Factuality check, human rubric</td>
+</tr>
+<tr>
+<td>Code with tests</td>
+<td>pass@k</td>
+<td>Test-strength audit</td>
+</tr>
+<tr>
+<td>Open-ended QA / chat</td>
+<td>Human rubric or validated LLM judge</td>
+<td>Dimension breakdown</td>
+</tr>
+<tr>
+<td>RAG</td>
+<td>Citation precision/recall, answer EM/F1</td>
+<td>Retrieval hit rate</td>
+</tr>
+<tr>
+<td>Agents</td>
+<td>Task success rate</td>
+<td>Step efficiency, tool-call accuracy</td>
+</tr>
+</tbody>
+</table>
+<p>Two rules of thumb. First, <strong>never report a single metric</strong> on an open task — report a small panel (2–4 metrics) so a weakness in one shows up in another. Second, <strong>validate the metric against humans on your data</strong> at least once: take 100 outputs, score them with your metric and with a human rubric, and compute the correlation. If they disagree, trust the humans and fix the metric, not the other way round. Chapter 4 shows how to do this validation for LLM judges; the same procedure applies to any automatic metric.</p>
+<blockquote>
+<p><strong>For your research:</strong> When you pick metrics for your paper, write one sentence per metric: "We use X because [property of the task it captures] and acknowledge it misses [limitation]." Reviewers rarely object to an imperfect metric; they object to an undefended one. This sentence belongs in your paper's evaluation section, nearly verbatim.</p>
+</blockquote>
+<h3 id="one-answer-four-scores-a-worked-comparison">One answer, four scores: a worked comparison</h3>
+<p>Watch what happens when four metrics score the same model output. Question: <em>"What causes ocean tides?"</em></p>
+<p><strong>Reference:</strong> "Tides are caused by the gravitational pull of the Moon and the Sun on Earth's oceans."</p>
+<p><strong>Candidate:</strong> "The Moon's gravity pulls on ocean water, creating bulges that we experience as tides; the Sun adds a smaller effect."</p>
+<p>A human reader calls this an excellent answer — accurate, complete, well-phrased. Now the metrics:</p>
+<ul>
+<li><strong>Exact match: 0.</strong> The strings differ, so EM reports total failure. On an open question, EM is not strict — it is simply wrong as a measure.</li>
+<li><strong>Token F1: ~0.45.</strong> Shared content words ("moon," "sun," "ocean," "tides") give middling overlap while the phrasing differences ("gravity" vs. "gravitational") score nothing. The number says "half right" about an answer that is fully right.</li>
+<li><strong>ROUGE-L: ~0.5.</strong> The longest common subsequence covers about half the reference. Again: a good answer, a mediocre number.</li>
+<li><strong>Validated LLM judge (faithfulness 3/3, completeness 3/3):</strong> the correct assessment. The judge reads meaning, not strings.</li>
+</ul>
+<p>The lesson is not "judges good, strings bad" — it is that <strong>the metric must match the answer space</strong>. Where the answer space is tight (a number, a name, a code test), string and behavioral metrics are precise and cheap. Where it is open, they systematically under-measure quality, and optimizing against them teaches the model to mimic reference phrasing instead of answering well. This is Goodhart's law in eval clothing: when a flawed measure becomes the target, it stops being a good measure — your prompt iterations will chase ROUGE points while human-perceived quality stalls or drops.</p>
+<p>Two more metrics worth knowing for the middle ground:</p>
+<ul>
+<li><strong>chrF</strong> measures character n-gram overlap instead of word overlap. It is far more forgiving of morphological variation ("gravitational" vs. "gravity") and is the recommended default for morphologically rich languages, where word-level BLEU collapses.</li>
+<li><strong>Semantic similarity metrics</strong> (BERTScore, BLEURT) compare contextual embeddings rather than exact tokens, so paraphrases score highly. They correlate better with human judgment than BLEU/ROUGE on open tasks — but they are still similarity-to-reference measures: they cannot detect a fluent, on-topic hallucination that shares vocabulary with the reference, and they inherit biases from their underlying embedding model. Use them as a <em>complement</em> to factuality checks, never as a replacement.</li>
+</ul>
+<p><strong>A practical scoring recipe for open QA</strong> that balances cost and honesty: (1) EM/F1 as a cheap first pass to catch clear wins; (2) a semantic metric to rank candidates during development; (3) a validated judge or human rubric on a sample for the reported numbers, focused on factuality. Each layer corrects the blindness of the one below it.</p>
+<h3 id="key-takeaways_1">Key takeaways</h3>
+<ul>
+<li>A metric is a claim about what "good" means: choose it deliberately and defend it in one sentence.</li>
+<li>EM/accuracy for closed answers; token F1 for short spans; BLEU for translation (system-level); ROUGE-L for legacy summarization comparability; pass@k for code with tests.</li>
+<li>N-gram metrics punish paraphrase and are blind to factuality — never let them stand alone on open tasks.</li>
+<li>For RAG and agents, measure behavior (citations, tool calls, task success), not word overlap.</li>
+<li>Validate every automatic metric against human judgment on a sample of your own data before trusting it.</li>
+</ul>
+<hr />
+<h1 id="chapter-3-human-evaluation-done-right">Chapter 3 — Human Evaluation Done Right</h1>
+<h2 id="why-humans-are-still-the-gold-standard">Why humans are still the gold standard</h2>
+<p>Every automatic metric is a proxy — a cheap, repeatable stand-in for what you actually care about: would a competent person judge this output good? Proxies drift. BLEU stops tracking human preference on new domains; LLM judges inherit biases (Chapter 4). The human evaluation is the measurement everything else is calibrated against. If your human eval is sloppy, your entire results section rests on sand, no matter how fancy the automation above it.</p>
+<p>The good news: running a solid human eval is a learnable craft, not a dark art. It has four parts — a rubric, raters, blinding, and agreement measurement — and this chapter walks through each with templates you can reuse.</p>
+<h2 id="the-rubric-writing-down-what-good-means">The rubric: writing down what "good" means</h2>
+<p>A rubric turns the vague question "is this good?" into specific, answerable questions. Bad rubric: "Rate the quality of this summary from 1 to 5." Different raters will interpret "quality" differently — one rewards fluency, another punishes a missing fact — and your agreement will be terrible.</p>
+<p>Good rubrics share three properties:</p>
+<ol>
+<li><strong>Named dimensions.</strong> Break quality into 3–5 named aspects. For a summarization study: <em>Factual consistency</em> (does every claim in the summary appear in the source?), <em>Coverage</em> (are the source's main points present?), <em>Conciseness</em> (no filler?), <em>Fluency</em> (grammatical, readable?).</li>
+<li><strong>Anchored scales.</strong> Each point on the scale gets a concrete description, not just a number. "3 = most main points covered, one minor point missing" beats "3 = average."</li>
+<li><strong>Decision rules for edge cases.</strong> Write down, in advance, how to score the cases you know will be ambiguous: "If the summary adds background knowledge not in the source but factually true, mark Factual consistency as 2 (unsupported), not 1 (contradicted)."</li>
+</ol>
+<p>Here is a worked example — a rubric for evaluating answers from a RAG question-answering system. Copy and adapt it:</p>
+<blockquote>
+<p><strong>Dimension 1 — Faithfulness (1–3).</strong> 3: Every factual claim in the answer is directly supported by the retrieved passages. 2: All central claims supported; minor details unsupported but plausible. 1: At least one central claim contradicted by or unsupported by the passages.</p>
+<p><strong>Dimension 2 — Completeness (1–3).</strong> 3: Answers every part of the question. 2: Answers the main part; a sub-question is missing or vague. 1: Misses the main point of the question.</p>
+<p><strong>Dimension 3 — Usefulness (1–3).</strong> 3: A user could act on this answer directly. 2: Useful but requires follow-up. 1: Not useful as written.</p>
+<p><strong>Edge rules.</strong> (a) If the answer says "I don't know" when the passages contain the answer, Completeness = 1. (b) Score what is written, not what you think the model meant. (c) Ignore fluency unless it blocks understanding.</p>
+</blockquote>
+<p>Notice the scale is 1–3, not 1–5 or 1–10. Fewer points with clear anchors beat many points with vague ones: raters can reliably distinguish three levels, and your agreement statistics will thank you. Reserve wider scales for dimensions where raters genuinely need the granularity.</p>
+<p><strong>Pilot the rubric.</strong> Before the real study, have two raters score 20 outputs, then sit down (together or over notes) and discuss every disagreement. You will discover ambiguous anchors and missing edge rules. Revise the rubric, re-pilot on a fresh 20, and only then launch. Two pilot rounds is normal; skipping them is the most common cause of failed human evals.</p>
+<h2 id="raters-who-how-many-how-trained">Raters: who, how many, how trained</h2>
+<ul>
+<li><strong>Who.</strong> For research evals, raters should be competent in the domain — graduate students in the area, not random crowdworkers, for anything technical. Crowd platforms are fine for general-knowledge tasks if you screen with qualification questions and attention checks, but budget for 15–25% of responses being unusable.</li>
+<li><strong>How many raters per item.</strong> Two is the minimum for an agreement statistic; three lets you take majority votes and is the norm in published work. More than three has diminishing returns unless the task is genuinely ambiguous.</li>
+<li><strong>Training.</strong> Walk raters through the rubric with 5–10 worked examples <em>before</em> they start, including at least two examples you expect them to get wrong. A 30-minute calibration session roughly doubles the value of the hours they spend rating.</li>
+</ul>
+<p>Pay raters fairly and report the arrangement in your paper (reviewers increasingly ask). Report the number of raters, their background ("three CS graduate students"), and approximate effort ("each rated 150 items, ~8 hours").</p>
+<h2 id="blinding-and-randomization">Blinding and randomization</h2>
+<p>Raters must not know which system produced the output they are scoring. If they can tell "this fluent one is GPT-4, this clumsy one is my baseline," their scores will reflect brand expectations, not quality. Practical steps:</p>
+<ul>
+<li><strong>Strip system identifiers</strong> from the rating interface — no model names, no formatting tells (normalize whitespace and markdown).</li>
+<li><strong>Randomize item order</strong> per rater, so position effects (fatigue, contrast with the previous item) average out.</li>
+<li><strong>Interleave systems</strong>: a rater should see outputs from all systems mixed together, never all of system A then all of system B.</li>
+<li>If the study compares your method against baselines, consider also <strong>blinding yourself</strong>: have a collaborator hold the system→ID mapping until scoring is done. This is cheap insurance against unconscious bias in how you handle edge cases.</li>
+</ul>
+<h2 id="measuring-agreement">Measuring agreement</h2>
+<p>If your raters do not agree with each other, your scores are noise. Report agreement for every human eval — reviewers expect it, and it is the single strongest signal that your study was run carefully.</p>
+<ul>
+<li><strong>For categorical judgments</strong> (e.g., correct/incorrect, or 1–3 scales treated as categories): <strong>Cohen's kappa</strong> (two raters) or <strong>Fleiss' kappa</strong> (three or more). Kappa corrects for chance agreement. Rough guide: below 0.4 is poor, 0.4–0.6 moderate, 0.6–0.8 substantial, above 0.8 near-perfect. For a 3-point anchored rubric, aim for ≥ 0.6 after piloting.</li>
+<li><strong>For continuous scores</strong>: the <strong>intraclass correlation coefficient (ICC)</strong> or simply Pearson/Spearman correlation between raters' scores.</li>
+<li>Always report <strong>raw percent agreement alongside kappa</strong> — kappa can look bad on skewed data even when raters agree 95% of the time (the "kappa paradox"), and raw agreement keeps the picture honest.</li>
+</ul>
+<pre><code class="language-python">from sklearn.metrics import cohen_kappa_score
+# rater_a, rater_b: lists of integer labels, one per item
+kappa = cohen_kappa_score(rater_a, rater_b)
+print(f&quot;Cohen's kappa: {kappa:.2f}&quot;)
+</code></pre>
+<p><strong>What to do with disagreements.</strong> Decide the rule in advance and state it: majority vote (3 raters), adjudication by a fourth expert, or averaging (for continuous scales). Never silently drop disagreeing items — that biases your sample toward easy cases.</p>
+<h2 id="how-many-items-to-rate">How many items to rate</h2>
+<p>Human rating is expensive, so size the study to the claim. A useful heuristic: to detect a 10-percentage-point difference between two systems at 80% power, you need roughly 150–200 items per system (Chapter 8 explains the statistics). For a paper comparing two systems on one dimension, 200 items × 3 raters is a solid, defensible study. For early development, 50 items × 2 raters is enough to catch big problems — just do not publish strong claims off it.</p>
+<p>Stratify your sample: if your eval set has categories (question types, difficulty levels, domains), sample proportionally from each so the human study reflects the full distribution, not just the easy majority.</p>
+<blockquote>
+<p><strong>For your research:</strong> Your human eval section should answer five questions a reviewer will ask: (1) What exactly did raters score? — point to the rubric, ideally in an appendix. (2) Who were the raters and how were they trained? (3) Were they blinded to the system? (4) How much did they agree? — report kappa/ICC. (5) How were disagreements resolved? Write your study plan as answers to these five questions <em>before</em> you collect a single rating, and the write-up becomes trivial.</p>
+</blockquote>
+<h3 id="logistics-running-the-study-week-by-week">Logistics: running the study week by week</h3>
+<p>A human eval is a small project. Here is a realistic five-week schedule for a 200-item, 3-rater study comparing two systems:</p>
+<p><strong>Week 1 — Rubric and pilot.</strong> Draft the rubric (dimensions, anchors, edge rules). Recruit two pilot raters — ideally the people who will do the real rating. They score 20 items; you compute preliminary agreement and hold a 1-hour disagreement review. Expect to rewrite at least a third of your anchors. Re-pilot on 20 fresh items. You are done when kappa clears 0.6 on every dimension.</p>
+<p><strong>Week 2 — Rater training and interface.</strong> Finalize the rating interface. The layout matters: show the question, the source material (if any), and the answer side by side; one dimension per screen or clearly separated sections; the full anchor text visible next to each scale point (raters should never have to recall what "2" means). Build in <strong>attention checks</strong>: 5–10% of items with obvious correct ratings (e.g., an answer that is clearly off-topic should score 1 on relevance). Raters who fail attention checks get their work reviewed or discarded. Hold the 30-minute calibration session with worked examples.</p>
+<p><strong>Weeks 3–4 — Rating with live monitoring.</strong> Do not wait until the end to check quality. After every 50 items, compute running agreement per rater pair and per dimension. Common problems and fixes:
+- <em>One rater diverges from the other two:</em> usually a misunderstood anchor — re-calibrate that rater with targeted examples, and consider re-rating their completed items on the affected dimension.
+- <em>Agreement decays over time:</em> fatigue. Cap sessions at ~90 minutes, enforce breaks, and randomize item order so fatigue hits all systems equally.
+- <em>One dimension has low agreement everywhere:</em> the dimension is ill-defined. Either rewrite its anchors mid-study (and re-rate) or drop the dimension and say so honestly.</p>
+<p><strong>Week 5 — Adjudication and analysis.</strong> Apply your pre-registered disagreement rule (majority vote, expert adjudication, or averaging). Then analyze: per-system means with CIs, per-dimension breakdowns, and a qualitative pass over the items where all raters agreed the best system still failed — those are your hardest cases and often the seed of your next research idea.</p>
+<p><strong>Budgeting.</strong> A trained rater scores roughly 15–25 complex items per hour. For 200 items × 3 raters at 20/hour, that is 30 rater-hours plus your ~10 hours of management. At fair graduate-student rates, budget accordingly — and report the cost in your paper's appendix. Reviewers increasingly view "we used 3 graduate raters for ~40 hours total" as a credibility signal, not filler.</p>
+<p><strong>One more safeguard: rater independence.</strong> Raters should work alone, without discussing items mid-study — discussion converges their judgments artificially and inflates agreement. The disagreement review happens in pilots; during the real study, questions go to you, and your answers go to all raters identically (and get added to the edge-rules document).</p>
+<h3 id="when-raters-struggle-difficult-cases-and-how-to-handle-them">When raters struggle: difficult cases and how to handle them</h3>
+<p>Even well-run studies hit situations the rubric didn't anticipate. Plan for these four:</p>
+<p><strong>Genuinely ambiguous items.</strong> Sometimes two reasonable experts permanently disagree — the question is vague, or two answers are defensible. Don't force false consensus: mark such items with a "disputed" flag during rating, adjudicate what you can, and report the disputed rate. A 5–8% disputed rate is normal on hard tasks; above 15%, your rubric or your items need work, not your raters. In the paper, one sentence covers it: "11 of 200 items (5.5%) were flagged as disputed after adjudication and are analyzed separately in Appendix C."</p>
+<p><strong>Rater gaming and speeding.</strong> On paid platforms especially, some raters click through as fast as possible. Defenses in layers: attention checks (Week 2), minimum time per item (calibrated from your pilot — e.g., flag items completed in under 20% of the median time), and agreement monitoring (a rater whose kappa with everyone else is near zero is either a genius or not reading). Remove and re-rate affected items; don't just average them in.</p>
+<p><strong>Sensitive or disturbing content.</strong> If outputs may contain toxic, graphic, or upsetting text, warn raters in advance, let them opt out of categories, limit exposure per session, and provide a way to skip-and-flag. This is both an ethical obligation and a data-quality measure — distressed raters rate badly. State your protocol in the paper; reviewers in 2026 expect it.</p>
+<p><strong>Multilingual rating.</strong> If your eval spans languages, don't assume one rater pool covers all: recruit per language, and validate that translated rubrics carry the same meaning (back-translation check: translate the rubric to the target language and back, and confirm the anchors still match). Report agreement per language — it often varies, and the variation itself is a finding about where your system is weakest.</p>
+<p><strong>The golden rule of study management:</strong> every problem you discover mid-study is a problem your pilot was supposed to catch. After each study, spend 30 minutes writing down what surprised you and add one question to your pilot checklist. Three studies in, your pilots will be catching 90% of issues — which is what makes the fourth study cheap.</p>
+<h3 id="key-takeaways_2">Key takeaways</h3>
+<ul>
+<li>The rubric is the measurement instrument: named dimensions, anchored 1–3 scales, written edge-case rules, piloted twice.</li>
+<li>Use 2–3 trained, domain-competent raters per item; calibrate them with worked examples before they start.</li>
+<li>Blind raters to the system, randomize order, interleave systems — and consider blinding yourself to the mapping.</li>
+<li>Report agreement (kappa for categories, ICC/correlation for scores) plus raw percent agreement, and pre-register your disagreement-resolution rule.</li>
+<li>Size the study to the claim: ~200 items × 3 raters for a publishable two-system comparison; 50 × 2 for development signal.</li>
+</ul>
+<hr />
+<p><img alt="Human evaluation versus AI-as-judge: a human reviewer and a robot reviewer side by side checking test answers" src="/learn/images/media-generation-book-20-fig2-0-617d2380-1c05-4575-84eb-f0fd209ca5ce.webp" /></p>
+<h1 id="chapter-4-llm-as-judge-promise-pitfalls-and-validation">Chapter 4 — LLM-as-Judge: Promise, Pitfalls, and Validation</h1>
+<h2 id="the-tempting-shortcut">The tempting shortcut</h2>
+<p>Human evaluation is slow and expensive. The obvious shortcut: ask a strong language model to do the judging. Give it the rubric, the question, the two candidate answers, and ask which is better — or ask it to score each answer 1–5. This is <em>LLM-as-judge</em>, and it has become one of the most used and most abused tools in AI research. Used well, it lets you evaluate thousands of outputs overnight for dollars. Used badly, it manufactures the result you wanted and dresses it in the authority of automation.</p>
+<p>This chapter teaches the disciplined version: how to write a judge prompt that works, how to measure whether your judge is any good, and the known biases that can silently corrupt your results.</p>
+<h2 id="why-it-works-at-all">Why it works at all</h2>
+<p>A strong instruction-following model can apply a rubric with surprising consistency — often matching the agreement level of trained human raters on well-specified dimensions. The key phrase is "well-specified": LLM judges are excellent at <em>applying</em> clear criteria and terrible at <em>inventing</em> them. Your rubric from Chapter 3 does the hard conceptual work; the judge just executes it at scale.</p>
+<p>The standard setups:</p>
+<ul>
+<li><strong>Single-answer scoring.</strong> The judge sees one answer and the rubric, and returns scores per dimension. Simple, and the scores are directly comparable across systems.</li>
+<li><strong>Pairwise comparison.</strong> The judge sees two answers and picks the winner (or declares a tie). Humans find pairwise judgments easier and more consistent than absolute scoring, and the same seems true of models. Aggregate many pairwise votes into rankings with a Bradley–Terry model or simple win rates. MT-Bench popularized this format (Zheng et al., 2023).</li>
+<li><strong>Reference-guided grading.</strong> The judge sees a reference answer alongside the candidate, and scores the candidate against it. This anchors the judge and substantially improves agreement with humans on tasks with definable correct content (math, factual QA).</li>
+</ul>
+<h2 id="writing-a-judge-prompt-that-works">Writing a judge prompt that works</h2>
+<p>A judge prompt has five components. Here is a template for single-answer scoring — adapt the bracketed parts:</p>
+<pre><code>You are an impartial evaluator of [TASK, e.g., answers to factual questions].
+
+## Question
+{question}
+
+## Reference answer (for guidance; the candidate need not match its wording)
+{reference}
+
+## Candidate answer
+{candidate}
+
+## Rubric
+[Paste your Chapter-3 rubric here, with anchored scales.]
+
+## Instructions
+1. Quote the specific part of the candidate answer relevant to each dimension.
+2. Score each dimension according to the rubric.
+3. Return ONLY a JSON object: {&quot;faithfulness&quot;: &lt;1-3&gt;, &quot;completeness&quot;: &lt;1-3&gt;,
+   &quot;usefulness&quot;: &lt;1-3&gt;, &quot;rationale&quot;: &quot;&lt;one sentence per dimension&gt;&quot;}.
+</code></pre>
+<p>Four details matter more than people expect:</p>
+<ol>
+<li><strong>Demand evidence first.</strong> Asking the judge to quote the relevant span <em>before</em> scoring forces it to ground the score in the text. This single trick reduces hallucinatory scoring more than any other.</li>
+<li><strong>Require structured output.</strong> JSON (or another parseable format) lets you validate and aggregate automatically. Set temperature low (0–0.2) — you want the judge's most likely assessment, not creativity.</li>
+<li><strong>Include the rubric verbatim.</strong> Do not summarize it or trust the judge to "know what good means." Paste the full anchored scales.</li>
+<li><strong>Randomize position in pairwise judging.</strong> Present answer A and answer B in random order per item and record which was which, because judges favor the first-presented answer (position bias — see below).</li>
+</ol>
+<h2 id="the-validation-you-cannot-skip">The validation you cannot skip</h2>
+<p>An LLM judge is a measurement instrument, and instruments must be calibrated. The procedure:</p>
+<ol>
+<li>Take a sample of 100–200 outputs from your eval (covering all systems under comparison).</li>
+<li>Have humans score them with the same rubric (Chapter 3 — this is the one human-eval cost you cannot avoid).</li>
+<li>Run your judge on the same items.</li>
+<li>Compute <strong>agreement between judge and human</strong>: accuracy on pairwise preferences, or correlation/kappa on scores. Compare it to <strong>human–human agreement</strong> on the same items.</li>
+</ol>
+<p>The decision rule: if judge–human agreement is close to human–human agreement, the judge is a valid substitute for this task and rubric. If it lags badly, fix the rubric or the prompt — or accept that this dimension needs humans.</p>
+<p>Report this validation in your paper. One sentence suffices: "On a 150-item human-labeled subset, our judge agreed with the majority human label on 81% of pairwise preferences, vs. 84% human–human agreement." That sentence is the difference between a credible automated eval and hand-waving.</p>
+<p><strong>Validate per dimension.</strong> Judges are often good at fluency and bad at factuality — the dimension you care about most. A single aggregate agreement number can hide this. Validate each rubric dimension separately.</p>
+<h2 id="known-biases-the-pitfalls">Known biases: the pitfalls</h2>
+<p>LLM judges have documented, repeatable biases. Design around them:</p>
+<ul>
+<li><strong>Position bias.</strong> In pairwise comparisons, judges favor the answer presented first (or sometimes second — it varies by model). Mitigation: randomize order per item and average both orders on a subset to check.</li>
+<li><strong>Length bias.</strong> Judges prefer longer, more detailed answers even when the extra content adds nothing — or is wrong. Mitigation: instruct the judge explicitly ("do not reward length; penalize unsupported detail"), and check that your winning system is not just the most verbose one.</li>
+<li><strong>Self-preference.</strong> A model judging outputs tends to prefer outputs written in its own style — including outputs from itself. If your judge is Model X and one candidate is Model X, expect inflated scores. Mitigation: use a judge from a different model family than any candidate, or at minimum disclose the overlap and test for it.</li>
+<li><strong>Style over substance.</strong> Judges reward confident tone, bullet points, and formatting polish. A wrong answer in a beautiful layout can outscore a right answer in plain text. Mitigation: reference-guided grading, and a rubric dimension that separates presentation from content.</li>
+<li><strong>Leniency drift.</strong> Some judges rarely use the bottom of the scale, compressing all scores into 4–5. Mitigation: anchored scales with vivid descriptions of poor performance, and few-shot examples of low scores in the prompt.</li>
+</ul>
+<p>None of these biases is a reason to abandon LLM judges. They are reasons to validate, disclose, and design around them — exactly as you would with any imperfect instrument.</p>
+<h2 id="cost-and-practicalities">Cost and practicalities</h2>
+<p>A pairwise judge call on long outputs can cost several cents; 10,000 comparisons adds up. Reduce cost by judging a stratified sample rather than everything, caching judge outputs (keyed by the exact prompt + candidate text hash), and using single-answer scoring (one call per answer) instead of pairwise (one call per pair) during development, switching to pairwise for the final numbers.</p>
+<p><strong>Version your judge.</strong> The judge model, its prompt, and its decoding settings are part of your method. If the provider updates the judge model mid-project, re-run the validation. A judge whose behavior changed silently is worse than no judge at all.</p>
+<blockquote>
+<p><strong>For your research:</strong> Treat "LLM judge" as a claim of the form "this automated procedure approximates human judgment on dimensions D1..Dn for this task." Every element of that claim needs evidence: the rubric (validity), the human-labeled validation set (calibration), the agreement numbers (reliability), and the bias checks (threats). When you can state all four in your paper, the judge stops being a shortcut and becomes a method.</p>
+</blockquote>
+<h3 id="case-study-validating-a-judge-end-to-end">Case study: validating a judge end-to-end</h3>
+<p>A concrete validation, with numbers, so you can see what "good enough" looks like — and what failure looks like.</p>
+<p><strong>Setup.</strong> A team evaluates summary quality on three dimensions: faithfulness, coverage, fluency. They sample 150 summaries from their dev set, have two trained raters score each (Chapter 3 rubric), and run their LLM judge on the same items.</p>
+<p><strong>Results.</strong></p>
+<table>
+<thead>
+<tr>
+<th>Dimension</th>
+<th>Human–human agreement</th>
+<th>Judge–human agreement</th>
+<th>Verdict</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Fluency</td>
+<td>88%</td>
+<td>87%</td>
+<td>Judge valid — use freely</td>
+</tr>
+<tr>
+<td>Coverage</td>
+<td>81%</td>
+<td>79%</td>
+<td>Judge valid — use, spot-check</td>
+</tr>
+<tr>
+<td>Faithfulness</td>
+<td>82%</td>
+<td>74%</td>
+<td><strong>Judge not valid — needs humans</strong></td>
+</tr>
+</tbody>
+</table>
+<p>The judge matches humans on fluency and coverage but lags 8 points on faithfulness — the dimension the paper's claim depends on. Error analysis shows the judge misses subtle contradictions (it checks whether claims <em>sound</em> supported, not whether they <em>are</em>). The team makes a disciplined call: use the judge for fluency and coverage at scale, and pay for human rating on faithfulness for the 200-item test set. Their results section reports all three numbers and the split decision. A reviewer reading this trusts the paper <em>more</em>, not less, because the team demonstrated they know where their instrument is blind.</p>
+<p><strong>Bias checks they ran on the same 150 items:</strong></p>
+<ul>
+<li><em>Position bias:</em> on 50 pairwise items, they ran both orders. The winner flipped in 12% of pairs — above their 5% tolerance. Fix: they switched the final eval to single-answer scoring (no positions to bias) and reported the check.</li>
+<li><em>Length bias:</em> correlation between judge score and answer length was r = 0.31 on coverage. They added "do not reward length; a concise complete answer outscores a verbose partial one" to the prompt; correlation dropped to r = 0.12. Reported both.</li>
+<li><em>Self-preference:</em> the judge was from model family X; one candidate was also family X. On a 40-item subset they re-judged with a family-Y judge: family-X candidates scored 0.2 points higher under the X judge. Small but real — disclosed in a footnote, and the headline comparison used the Y judge.</li>
+</ul>
+<p><strong>When not to use LLM judges at all.</strong> Judges are the wrong tool when (a) humans themselves disagree substantially on the task (the ceiling is too low — the judge is just adding confident noise); (b) the judgment requires expertise the judge lacks and you cannot verify (e.g., novel mathematical proofs); (c) stakes are high and errors are costly (medical or legal deployment decisions need humans); or (d) the setting is adversarial (a judge can be prompt-injected by the very outputs it scores — never let untrusted model output share a context window with judge instructions without strict delimiting and output validation).</p>
+<p>The through-line: a judge is a <em>delegated</em> judgment, and delegation without verification is abdication. The validation study is what turns "we used an LLM to score outputs" from a red flag into a method.</p>
+<h3 id="building-a-judge-harness-that-wont-embarrass-you">Building a judge harne

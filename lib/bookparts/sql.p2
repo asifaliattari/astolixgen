@@ -1,0 +1,1160 @@
+erify ON condition</td>
+</tr>
+<tr>
+<td>LEFT JOIN "loses" rows</td>
+<td>Filter on right table placed in WHERE instead of ON</td>
+<td>Move right-table conditions into the ON clause</td>
+</tr>
+<tr>
+<td><code>invalid reference to FROM-clause entry</code></td>
+<td>Alias used before it's defined</td>
+<td>Define aliases in FROM/JOIN, use them after</td>
+</tr>
+<tr>
+<td>Join on wrong keys gives plausible garbage</td>
+<td>e.g., joined on <code>city</code> — no error, wrong answer</td>
+<td>Always join foreign key → primary key; verify with counts</td>
+</tr>
+</tbody>
+</table>
+<h3 id="for-your-research_7">For your research</h3>
+<p>Every "Table 1: characteristics by group" and every "Figure 2: outcomes over time" in your paper starts as a join. Two habits protect you: (1) <strong>comment every join with the relationship</strong> — <code>-- one row per participant per visit</code> — so a reader can verify the grain; (2) <strong>count at every join step</strong> when building a complex query (run the FROM+JOIN alone with COUNT(*) before adding GROUP BY). A paper's numbers are only as trustworthy as its joins, and joins are where silent row-multiplication lives. The self-join before/after pattern in this chapter is directly publishable as a "change from baseline" analysis.</p>
+<h3 id="key-takeaways_7">Key takeaways</h3>
+<ul>
+<li>INNER keeps matches; LEFT keeps all left rows (NULL-fill right); RIGHT is LEFT reversed; FULL keeps everything from both; SELF joins a table to itself with two aliases.</li>
+<li>The ON condition (foreign key = primary key) is the most important line in the query.</li>
+<li>LEFT JOIN + <code>WHERE right.key IS NULL</code> finds non-matching rows (dropouts, missing records).</li>
+<li>Right-table filters go in ON for outer joins, not WHERE.</li>
+<li>Always count rows before/after joining; fan-out from duplicate keys is the classic silent error.</li>
+</ul>
+<hr />
+<h2 id="chapter-9-subqueries-and-ctes-breaking-hard-problems-down">Chapter 9: Subqueries and CTEs — Breaking Hard Problems Down</h2>
+<h3 id="the-problem-with-one-giant-query">The problem with one giant query</h3>
+<p>The Chapter 8 weight-change query answered "change per participant." Now answer the <em>paper's</em> question: "mean weight change <strong>by treatment group</strong>." You could nest everything into one massive query — and many beginners do, producing an unreadable wall of SQL that nobody (including its author, a month later) can verify. The professional alternative: <strong>break the problem into named steps.</strong></p>
+<p>Two tools do this: <strong>subqueries</strong> (a query inside another query) and <strong>CTEs</strong> — Common Table Expressions, the <code>WITH</code> clause. CTEs are the tool you will actually use; subqueries are the concept underneath.</p>
+<h3 id="subqueries-queries-inside-queries">Subqueries: queries inside queries</h3>
+<p>A subquery is a <code>SELECT</code> in parentheses used as a building block. Three positions:</p>
+<p><strong>1. In WHERE — "rows matching a computed set":</strong></p>
+<pre><code class="language-sql">-- Participants whose baseline systolic was above the overall baseline mean
+SELECT part_id, systolic
+FROM measurements
+WHERE visit_no = 0
+  AND systolic &gt; (SELECT AVG(systolic) FROM measurements WHERE visit_no = 0);
+</code></pre>
+<p>Expected: P002 (145), P004 (150), P006 (142), P010 (152) — the four above the mean of ≈136.6. The inner query returns one value; the outer compares against it. This is a <strong>scalar subquery</strong>.</p>
+<p><strong>2. In FROM — "aggregate, then aggregate again":</strong></p>
+<pre><code class="language-sql">-- Mean OF per-participant mean steps (two-level aggregation)
+SELECT ROUND(AVG(mean_steps), 0) AS overall_mean_steps
+FROM (
+    SELECT part_id, AVG(steps) AS mean_steps
+    FROM measurements
+    GROUP BY part_id
+) AS per_person;
+</code></pre>
+<p>The inner query makes a temporary table (one row per participant with their mean steps); the outer averages those. You cannot do this in one GROUP BY — SQL needs the intermediate step materialized, and the subquery provides it. (Expected ≈ 4903.)</p>
+<p><strong>3. In SELECT — "a computed column per row":</strong> (use sparingly; often slow)</p>
+<pre><code class="language-sql">SELECT full_name,
+       (SELECT COUNT(*) FROM measurements m WHERE m.part_id = p.part_id) AS n_visits
+FROM participants p;
+</code></pre>
+<p>This is a <strong>correlated subquery</strong> — it references the outer query (<code>p.part_id</code>) and runs once per row. Correct but slow on big tables; a GROUP BY + join usually beats it.</p>
+<h3 id="exists-and-not-exists-the-safe-membership-tests">EXISTS and NOT EXISTS: the safe membership tests</h3>
+<p><code>IN</code> with a subquery has the NULL-poisoning problem from Chapter 4. <code>EXISTS</code> / <code>NOT EXISTS</code> do not — they test for the <em>existence</em> of matching rows, and NULLs cannot poison them:</p>
+<pre><code class="language-sql">-- Participants with no visit-2 measurement (missed the week-8 follow-up)
+SELECT p.part_id, p.full_name
+FROM participants p
+WHERE NOT EXISTS (
+    SELECT 1 FROM measurements m
+    WHERE m.part_id = p.part_id AND m.visit_no = 2
+);
+-- Expected: P002 (Bilal Khan), P007 (Gul Naz) — the two with no visit-2 row
+</code></pre>
+<p>Read it as plain English: "participants where there does NOT EXIST a visit-2 measurement." <code>SELECT 1</code> inside EXISTS is idiom — the content is irrelevant, only existence matters. Prefer <code>NOT EXISTS</code> over <code>NOT IN</code> whenever the subquery might return NULLs. Prefer <code>EXISTS</code> over <code>IN</code> for large tables — the database can stop searching at the first match.</p>
+<h3 id="ctes-named-steps-with-with">CTEs: named steps with WITH</h3>
+<p>A CTE gives a subquery a name and puts it <em>before</em> the main query, so logic reads top-to-bottom:</p>
+<pre><code class="language-sql">WITH baseline AS (
+    -- Step 1: one row per participant, baseline weight
+    SELECT part_id, weight_kg AS w0
+    FROM measurements WHERE visit_no = 0
+),
+final AS (
+    -- Step 2: one row per participant, final weight
+    SELECT part_id, weight_kg AS w3
+    FROM measurements WHERE visit_no = 3
+),
+change AS (
+    -- Step 3: join them into change per participant
+    SELECT b.part_id, b.w0, f.w3,
+           ROUND(f.w3 - b.w0, 1) AS change_kg
+    FROM baseline b INNER JOIN final f ON f.part_id = b.part_id
+)
+-- Step 4: average the change by treatment group
+SELECT g.group_name,
+       COUNT(*) AS n,
+       ROUND(AVG(c.change_kg), 1) AS mean_change_kg
+FROM change c
+INNER JOIN assignments a ON a.part_id = c.part_id
+INNER JOIN treatment_groups g ON g.group_id = a.group_id
+GROUP BY g.group_name
+ORDER BY mean_change_kg;
+</code></pre>
+<p>Expected:</p>
+<table>
+<thead>
+<tr>
+<th>group_name</th>
+<th>n</th>
+<th>mean_change_kg</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>exercise</td>
+<td>4</td>
+<td>-4.5</td>
+</tr>
+<tr>
+<td>diet</td>
+<td>4</td>
+<td>-4.3</td>
+</tr>
+<tr>
+<td>control</td>
+<td>3</td>
+<td>-0.9</td>
+</tr>
+</tbody>
+</table>
+<p>There is your paper's headline result: the exercise group lost a mean of 4.5 kg, diet 4.3 kg, control 0.9 kg. (Control n=3 because P004 missed the final visit — the inner join in step 3 dropped him; a LEFT-join version would show him with NULL change, and your methods text should say which you used.)</p>
+<p>Each CTE is independently testable: run <code>WITH baseline AS (...) SELECT * FROM baseline;</code> to verify step 1 before building step 2. That testability is the entire point — <strong>a CTE chain is a lab notebook</strong>: dated, ordered, checkable steps instead of one inscrutable query.</p>
+<p>You can also chain CTEs with commas (as above) and reference earlier CTEs in later ones. A CTE can even be recursive (a CTE that references itself) — used for hierarchies like organizational charts or citation trees. Syntax:</p>
+<pre><code class="language-sql">WITH RECURSIVE subordinates AS (
+    SELECT employee_id, manager_id, 1 AS level FROM employees WHERE manager_id IS NULL
+    UNION ALL
+    SELECT e.employee_id, e.manager_id, s.level + 1
+    FROM employees e INNER JOIN subordinates s ON s.employee_id = e.manager_id
+)
+SELECT * FROM subordinates;
+</code></pre>
+<p>You will rarely need recursion in analysis, but recognizing it lets you read others' code.</p>
+<h3 id="ctes-vs-subqueries-vs-temp-tables-vs-views">CTEs vs subqueries vs temp tables vs views</h3>
+<table>
+<thead>
+<tr>
+<th>Tool</th>
+<th>Scope</th>
+<th>Best for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Subquery in FROM/WHERE</td>
+<td>One query</td>
+<td>Small one-off building blocks</td>
+</tr>
+<tr>
+<td>CTE (<code>WITH</code>)</td>
+<td>One query</td>
+<td>Multi-step logic you want readable and testable</td>
+</tr>
+<tr>
+<td>Temp table</td>
+<td>Session</td>
+<td>Huge intermediates reused across many queries</td>
+</tr>
+<tr>
+<td>View</td>
+<td>Database (persistent)</td>
+<td>A "virtual table" reused across sessions and users</td>
+</tr>
+</tbody>
+</table>
+<p>Rule of thumb: reach for CTEs first. Graduate to temp tables when a CTE is recomputed expensively many times; graduate to views when the logic is a permanent part of the project ("the analysis-ready cohort") that collaborators should reuse.</p>
+<h3 id="scalar-subqueries-in-the-select-list">Scalar subqueries in the SELECT list</h3>
+<p>A subquery returning exactly one value can sit in the SELECT list as a computed column — e.g., each participant's baseline weight next to their <em>group's</em> mean baseline weight:</p>
+<pre><code class="language-sql">SELECT p.part_id,
+       m.weight_kg AS baseline_kg,
+       (SELECT ROUND(AVG(m2.weight_kg),1)
+        FROM measurements m2
+        JOIN assignments a2 ON a2.part_id = m2.part_id
+        WHERE m2.visit_no = 0 AND a2.group_id = a.group_id) AS group_mean_kg
+FROM participants p
+JOIN measurements m ON m.part_id = p.part_id
+JOIN assignments a ON a.part_id = p.part_id
+WHERE m.visit_no = 0
+ORDER BY p.part_id
+LIMIT 3;
+</code></pre>
+<p>Expected (first 3):</p>
+<table>
+<thead>
+<tr>
+<th>part_id</th>
+<th>baseline_kg</th>
+<th>group_mean_kg</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>P001</td>
+<td>78.5</td>
+<td>79.9</td>
+</tr>
+<tr>
+<td>P002</td>
+<td>91.0</td>
+<td>79.9</td>
+</tr>
+<tr>
+<td>P003</td>
+<td>62.0</td>
+<td>79.9</td>
+</tr>
+</tbody>
+</table>
+<p>(Correlated: the inner query references <code>a.group_id</code> from the outer row.) Correct and readable — but it executes once per row, so on 10 million rows prefer the GROUP BY + join rewrite. Use scalar subqueries for small-to-medium results where clarity beats speed.</p>
+<h3 id="derived-tables-must-be-aliased">Derived tables must be aliased</h3>
+<p>Every subquery in FROM needs an alias — the database <em>requires</em> it (<code>AS per_person</code> in Chapter 9's example wasn't decoration). Without one: <code>subquery in FROM must have an alias</code> (PostgreSQL) or similar. The alias also namespaces the columns: <code>per_person.mean_steps</code>. Same rule applies to CTEs implicitly (the CTE name <em>is</em> the alias).</p>
+<h3 id="one-cte-used-twice-the-recomputation-trap">One CTE, used twice: the recomputation trap</h3>
+<p>A CTE referenced twice in the main query is typically <em>executed twice</em> (most databases inline CTEs rather than materializing them). For a cheap CTE this is fine; for an expensive one (scanning 100M rows), create a temp table instead:</p>
+<pre><code class="language-sql">CREATE TEMP TABLE change AS
+    -- ... expensive per-participant change computation ... ;
+
+SELECT ... FROM change ... ;  -- reuse as often as you like
+SELECT ... FROM change ... ;
+</code></pre>
+<p>(PostgreSQL 12+ lets you force materialization: <code>WITH change AS MATERIALIZED (...)</code>. SQLite and others: use the temp table.) Temp tables vanish when your session ends — perfect scratch space with no cleanup.</p>
+<h3 id="the-with-query-shape-checklist">The WITH-query shape checklist</h3>
+<p>Before you call a multi-CTE query done, verify:</p>
+<ol>
+<li>Each CTE runs standalone and its row count matches expectation.</li>
+<li>Joins between CTEs are on the right keys (count after each join).</li>
+<li>The final SELECT's grain is what the paper needs (one row per participant? per visit? per group?).</li>
+<li>Column names are analysis-ready (aliases a reader understands).</li>
+<li>The whole thing runs top-to-bottom in a fresh session (no dependency on temp state).</li>
+</ol>
+<h3 id="exists-vs-in-vs-join-choosing-the-membership-test">EXISTS vs IN vs JOIN: choosing the membership test</h3>
+<p>Three ways to ask "participants in group X" — with different performance and correctness profiles:</p>
+<pre><code class="language-sql">-- A: IN with subquery (simple; NULL-poison risk on NOT IN)
+SELECT full_name FROM participants
+WHERE part_id IN (SELECT part_id FROM assignments WHERE group_id = 3);
+
+-- B: EXISTS (NULL-safe; stops at first match — often fastest)
+SELECT full_name FROM participants p
+WHERE EXISTS (SELECT 1 FROM assignments a
+              WHERE a.part_id = p.part_id AND a.group_id = 3);
+
+-- C: INNER JOIN (duplicates outer rows if the subquery has dupes)
+SELECT DISTINCT p.full_name FROM participants p
+JOIN assignments a ON a.part_id = p.part_id
+WHERE a.group_id = 3;
+</code></pre>
+<p>Guidance: use <strong>EXISTS</strong> for "has at least one" questions (NULL-safe, duplication-free, usually fastest on large tables). Use <strong>IN</strong> for small static lists (<code>IN ('P001','P002')</code>). Use <strong>JOIN</strong> when you need columns from <em>both</em> tables. And never use <code>NOT IN</code> with a subquery that might return NULL — that's the Chapter 4 trap, and <code>NOT EXISTS</code> is the escape.</p>
+<h3 id="recursive-ctes-hierarchies-and-sequences">Recursive CTEs: hierarchies and sequences</h3>
+<p>Chapter 9 introduced <code>WITH RECURSIVE</code> for hierarchies. A second classic use: <strong>generating sequences</strong> — e.g., the complete list of expected visits (0–3) for the missing-visit audit in Exercise 8:</p>
+<pre><code class="language-sql">WITH RECURSIVE visits(n) AS (
+    SELECT 0
+    UNION ALL
+    SELECT n + 1 FROM visits WHERE n &lt; 3
+),
+expected AS (
+    SELECT p.part_id, v.n AS visit_no
+    FROM participants p CROSS JOIN visits v
+)
+SELECT e.part_id, e.visit_no
+FROM expected e
+LEFT JOIN measurements m
+  ON m.part_id = e.part_id AND m.visit_no = e.visit_no
+WHERE m.measure_id IS NULL
+ORDER BY e.part_id, e.visit_no;
+-- Expected: P002/2, P004/1, P004/3, P007/2 — every missing visit
+</code></pre>
+<p>The recursive CTE builds the numbers 0–3; the CROSS JOIN pairs every participant with every expected visit; the LEFT JOIN + NULL test (Chapter 8's pattern) reveals the gaps. This "generate the complete grid, then find holes" technique generalizes to missing dates in time series, missing survey waves, and any completeness audit.</p>
+<h3 id="common-errors-and-fixes_8">Common errors and fixes</h3>
+<table>
+<thead>
+<tr>
+<th>Error</th>
+<th>What happened</th>
+<th>Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>WITH</code> query "returns nothing"</td>
+<td>Forgot the final SELECT after the CTE definitions</td>
+<td>A WITH clause must be followed by a SELECT/INSERT/UPDATE</td>
+</tr>
+<tr>
+<td>CTE referenced twice runs twice</td>
+<td>CTEs are usually inlined, not materialized</td>
+<td>For expensive CTEs used twice, use a temp table instead</td>
+</tr>
+<tr>
+<td><code>NOT IN</code> returns empty unexpectedly</td>
+<td>NULL in subquery results</td>
+<td>Use <code>NOT EXISTS</code></td>
+</tr>
+<tr>
+<td>Correlated subquery is very slow</td>
+<td>Runs once per outer row</td>
+<td>Rewrite as GROUP BY + join</td>
+</tr>
+<tr>
+<td>Column name collision between CTEs</td>
+<td>Two CTEs output same column name; outer SELECT ambiguous</td>
+<td>Alias columns distinctly in each CTE</td>
+</tr>
+</tbody>
+</table>
+<h3 id="for-your-research_8">For your research</h3>
+<p>Reviewers and supervisors can audit a CTE chain step by step — "show me the baseline table," "show me the change table" — which is exactly how methods scrutiny works. Name your CTEs after analysis concepts (<code>baseline</code>, <code>eligible_cohort</code>, <code>change</code>, <code>adjusted</code>), not mechanics (<code>t1</code>, <code>tmp2</code>). A well-named CTE chain often becomes, with light editing, the <strong>analysis pipeline description in your Methods section</strong>: "Baseline and final weights were extracted (visits 0 and 3), per-participant change computed, and group means compared." Save each major CTE chain as its own <code>.sql</code> file (Chapter 12's documentation practice).</p>
+<h3 id="key-takeaways_8">Key takeaways</h3>
+<ul>
+<li>Subqueries nest logic; CTEs (<code>WITH</code>) name each step and read top-to-bottom — prefer CTEs for multi-step analysis.</li>
+<li><code>EXISTS</code>/<code>NOT EXISTS</code> are the NULL-safe membership tests; prefer them over <code>IN</code>/<code>NOT IN</code> with subqueries.</li>
+<li>Correlated subqueries run per-row — correct but potentially slow; GROUP BY + join is the faster idiom.</li>
+<li>Test each CTE independently; name CTEs after analysis concepts.</li>
+</ul>
+<hr />
+<h2 id="chapter-10-window-functions-row_number-rank-laglead-running-totals">Chapter 10: Window Functions — ROW_NUMBER, RANK, LAG/LEAD, Running Totals</h2>
+<h3 id="what-aggregates-cannot-do">What aggregates cannot do</h3>
+<p>Aggregates collapse rows: 45 measurements become one mean. But many analysis questions need <strong>both</strong> — the detail rows <em>and</em> a computation across them. "Rank participants by weight loss." "Compare each visit to the previous one." "Show the running total of enrollments over time." Doing these with GROUP BY is awkward or impossible, because GROUP BY destroys the rows you still need.</p>
+<p><strong>Window functions</strong> solve this: they compute across a <em>window</em> of related rows while <strong>keeping every row</strong>. The result has the same number of rows as the input, plus new computed columns.</p>
+<p><img alt="Illustration of a sliding window frame moving over rows of data with a rising running-total line" src="/learn/images/book-22-ch10-windows.webp" /></p>
+<p>The syntax that unlocks everything:</p>
+<pre><code class="language-sql">FUNCTION(...) OVER (
+    PARTITION BY &lt;grouping columns&gt;   -- like GROUP BY, but rows are kept
+    ORDER BY &lt;ordering columns&gt;       -- defines the sequence within each group
+    ROWS/RANGE &lt;frame&gt;                -- which rows count (for totals)
+)
+</code></pre>
+<p><code>PARTITION BY</code> divides rows into groups (like GROUP BY); <code>ORDER BY</code> sequences them; the function then computes <em>per row</em> looking at its partition.</p>
+<h3 id="row_number-and-rank-numbering-and-ranking-rows">ROW_NUMBER and RANK: numbering and ranking rows</h3>
+<pre><code class="language-sql">-- Rank participants by final-visit weight (heaviest = rank 1)
+SELECT part_id, weight_kg,
+       ROW_NUMBER() OVER (ORDER BY weight_kg DESC) AS rn,
+       RANK()       OVER (ORDER BY weight_kg DESC) AS rnk,
+       DENSE_RANK() OVER (ORDER BY weight_kg DESC) AS dense_rnk
+FROM measurements
+WHERE visit_no = 3
+ORDER BY weight_kg DESC;
+</code></pre>
+<p>Expected (first 4):</p>
+<table>
+<thead>
+<tr>
+<th>part_id</th>
+<th>weight_kg</th>
+<th>rn</th>
+<th>rnk</th>
+<th>dense_rnk</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>P010</td>
+<td>93.0</td>
+<td>1</td>
+<td>1</td>
+<td>1</td>
+</tr>
+<tr>
+<td>P002</td>
+<td>90.0</td>
+<td>2</td>
+<td>2</td>
+<td>2</td>
+</tr>
+<tr>
+<td>P006</td>
+<td>90.0</td>
+<td>3</td>
+<td>2</td>
+<td>2</td>
+</tr>
+<tr>
+<td>P012</td>
+<td>81.5</td>
+<td>4</td>
+<td>4</td>
+<td>3</td>
+</tr>
+</tbody>
+</table>
+<p>Three functions, three tie philosophies:</p>
+<ul>
+<li><strong>ROW_NUMBER</strong> — 1, 2, 3, 4… never ties. Ties are broken arbitrarily. Use for "top N per group" (with a subquery filter — window functions can't go in WHERE, see below).</li>
+<li><strong>RANK</strong> — 1, 2, 2, 4… ties share a rank, then the numbering <em>skips</em>. This is competition ranking ("two people tied for 2nd, next is 4th").</li>
+<li><strong>DENSE_RANK</strong> — 1, 2, 2, 3… ties share, no skipping.</li>
+</ul>
+<p>The classic use — <strong>top-N per group</strong> — needs a subquery because window functions execute <em>after</em> WHERE (logical order again):</p>
+<pre><code class="language-sql">-- Heaviest measurement per participant (their baseline, usually)
+WITH ranked AS (
+    SELECT part_id, visit_no, weight_kg,
+           ROW_NUMBER() OVER (PARTITION BY part_id ORDER BY weight_kg DESC) AS rn
+    FROM measurements
+)
+SELECT part_id, visit_no, weight_kg
+FROM ranked
+WHERE rn = 1
+ORDER BY part_id;
+</code></pre>
+<p><code>PARTITION BY part_id</code> restarts numbering for each participant — "rank <em>within</em> each participant." Expected: 12 rows, mostly visit 0 (P006's heaviest is visit 0 at 95.0; everyone's max is their earliest visit since all lost weight — a nice internal validity check of the data).</p>
+<h3 id="lag-and-lead-looking-at-neighboring-rows">LAG and LEAD: looking at neighboring rows</h3>
+<p><code>LAG(col)</code> = the value in the <em>previous</em> row; <code>LEAD(col)</code> = the <em>next</em> row — within the partition's ordering. This is the before/after engine:</p>
+<pre><code class="language-sql">-- Visit-to-visit weight change per participant
+SELECT part_id, visit_no, weight_kg,
+       LAG(weight_kg) OVER (PARTITION BY part_id ORDER BY visit_no) AS prev_weight,
+       ROUND(weight_kg - LAG(weight_kg) OVER (PARTITION BY part_id ORDER BY visit_no), 1)
+           AS visit_change
+FROM measurements
+ORDER BY part_id, visit_no
+LIMIT 6;
+</code></pre>
+<p>Expected (first 6):</p>
+<table>
+<thead>
+<tr>
+<th>part_id</th>
+<th>visit_no</th>
+<th>weight_kg</th>
+<th>prev_weight</th>
+<th>visit_change</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>P001</td>
+<td>0</td>
+<td>78.5</td>
+<td>NULL</td>
+<td>NULL</td>
+</tr>
+<tr>
+<td>P001</td>
+<td>1</td>
+<td>78.0</td>
+<td>78.5</td>
+<td>-0.5</td>
+</tr>
+<tr>
+<td>P001</td>
+<td>2</td>
+<td>77.8</td>
+<td>78.0</td>
+<td>-0.2</td>
+</tr>
+<tr>
+<td>P001</td>
+<td>3</td>
+<td>77.5</td>
+<td>77.8</td>
+<td>-0.3</td>
+</tr>
+<tr>
+<td>P002</td>
+<td>0</td>
+<td>91.0</td>
+<td>NULL</td>
+<td>NULL</td>
+</tr>
+<tr>
+<td>P002</td>
+<td>1</td>
+<td>90.5</td>
+<td>91.0</td>
+<td>-0.5</td>
+</tr>
+</tbody>
+</table>
+<p>The first row per participant has no previous row → NULL. <code>LAG(col, 2)</code> looks back two rows; <code>LAG(col, 1, 0.0)</code> supplies a default instead of NULL. <code>LEAD</code> is the mirror — "next visit's value," useful for computing durations between events.</p>
+<p>Compare with Chapter 8's self-join approach: the self-join compared two <em>fixed</em> visits; LAG compares <em>consecutive</em> rows whatever they are. For irregular visit schedules (P002 missed visit 2), LAG honestly compares visit 3 against visit 1 — the actual previous observation. Whether that is what your analysis wants is a methods decision; the point is the query makes the choice explicit.</p>
+<h3 id="running-totals-and-moving-averages-frames">Running totals and moving averages: frames</h3>
+<p>Add a <strong>frame clause</strong> to aggregate over a sliding window:</p>
+<pre><code class="language-sql">-- Cumulative enrollments over time
+SELECT enrolled,
+       COUNT(*) OVER (ORDER BY enrolled
+                      ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS cumulative_n
+FROM participants
+ORDER BY enrolled;
+</code></pre>
+<p>Expected: cumulative_n runs 1, 2, 3 … 12 down the enrollment dates. Frame vocabulary:</p>
+<ul>
+<li><code>ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW</code> — running total from the start.</li>
+<li><code>ROWS BETWEEN 2 PRECEDING AND CURRENT ROW</code> — moving 3-point window (moving average: <code>AVG(x) OVER (... ROWS BETWEEN 2 PRECEDING AND CURRENT ROW)</code>).</li>
+<li><code>RANGE</code> vs <code>ROWS</code>: RANGE groups peers with equal ORDER BY values; ROWS counts physical rows. For dates with duplicates, they differ — know which you need.</li>
+</ul>
+<p>A moving average of daily steps per participant smooths noisy wearable data — a genuinely common preprocessing step before plotting:</p>
+<pre><code class="language-sql">SELECT part_id, visit_no, steps,
+       ROUND(AVG(steps) OVER (PARTITION BY part_id ORDER BY visit_no
+                              ROWS BETWEEN 1 PRECEDING AND 1 FOLLOWING), 0) AS ma3_steps
+FROM measurements
+WHERE steps IS NOT NULL
+ORDER BY part_id, visit_no;
+</code></pre>
+<h3 id="more-window-functions-worth-knowing">More window functions worth knowing</h3>
+<table>
+<thead>
+<tr>
+<th>Function</th>
+<th>What it does</th>
+<th>Research use</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>NTILE(4)</code></td>
+<td>Divides ordered rows into 4 quartiles</td>
+<td>Quartile analysis of a biomarker</td>
+</tr>
+<tr>
+<td><code>FIRST_VALUE(x)</code> / <code>LAST_VALUE(x)</code></td>
+<td>First/last value in the frame</td>
+<td>Baseline value on every row (compare-to-baseline column)</td>
+</tr>
+<tr>
+<td><code>CUME_DIST()</code></td>
+<td>Cumulative distribution (0–1)</td>
+<td>Percentile of each observation</td>
+</tr>
+<tr>
+<td><code>PERCENT_RANK()</code></td>
+<td>Relative rank (0–1)</td>
+<td>Normalized ranking</td>
+</tr>
+<tr>
+<td><code>SUM(x) OVER (...)</code></td>
+<td>Running total</td>
+<td>Cumulative enrollment, cumulative dose</td>
+</tr>
+</tbody>
+</table>
+<p>Baseline-on-every-row is a quiet superpower for longitudinal analysis:</p>
+<pre><code class="language-sql">-- Every visit alongside the participant's baseline weight
+SELECT part_id, visit_no, weight_kg,
+       FIRST_VALUE(weight_kg) OVER (PARTITION BY part_id ORDER BY visit_no) AS baseline_kg,
+       ROUND(weight_kg - FIRST_VALUE(weight_kg) OVER (PARTITION BY part_id ORDER BY visit_no), 1)
+           AS change_from_baseline
+FROM measurements
+ORDER BY part_id, visit_no;
+</code></pre>
+<h3 id="the-golden-rules-of-windows">The golden rules of windows</h3>
+<ol>
+<li><strong>Window functions cannot appear in WHERE, GROUP BY, or HAVING</strong> — they execute after those clauses (logical order: … WHERE → GROUP BY → HAVING → <em>window functions</em> → SELECT → ORDER BY). Filter on their results via a subquery/CTE, as in the top-N example.</li>
+<li><strong>PARTITION BY without ORDER BY</strong> is legal (order irrelevant, e.g., percent of total: <code>SUM(x) OVER (PARTITION BY group)</code>).</li>
+<li><strong>ORDER BY without PARTITION BY</strong> treats the whole result as one partition.</li>
+<li>An empty <code>OVER ()</code> computes over all rows — e.g., <code>AVG(weight_kg) OVER ()</code> puts the grand mean on every row, handy for "value vs. overall mean" columns.</li>
+</ol>
+<h3 id="the-default-frame-gotcha">The default frame gotcha</h3>
+<p>Here is the subtlest trap in window functions. When your <code>OVER</code> has an <code>ORDER BY</code> but no frame clause, and the function is an aggregate (<code>SUM</code>, <code>AVG</code>, <code>COUNT</code>), the database silently applies a default frame: <strong><code>RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW</code></strong> — a running total, not the whole partition!</p>
+<pre><code class="language-sql">-- Surprise: this is a RUNNING average, not the participant's overall average
+SELECT part_id, visit_no, weight_kg,
+       AVG(weight_kg) OVER (PARTITION BY part_id ORDER BY visit_no) AS avg_so_far
+FROM measurements
+WHERE part_id = 'P001'
+ORDER BY visit_no;
+</code></pre>
+<p>Expected:</p>
+<table>
+<thead>
+<tr>
+<th>part_id</th>
+<th>visit_no</th>
+<th>weight_kg</th>
+<th>avg_so_far</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>P001</td>
+<td>0</td>
+<td>78.5</td>
+<td>78.5</td>
+</tr>
+<tr>
+<td>P001</td>
+<td>1</td>
+<td>78.0</td>
+<td>78.25</td>
+</tr>
+<tr>
+<td>P001</td>
+<td>2</td>
+<td>77.8</td>
+<td>78.1</td>
+</tr>
+<tr>
+<td>P001</td>
+<td>3</td>
+<td>77.5</td>
+<td>78.2</td>
+</tr>
+</tbody>
+</table>
+<p>If you wanted the participant's <em>overall</em> mean on every row, you must say so explicitly — either drop the ORDER BY (<code>OVER (PARTITION BY part_id)</code>) or specify the full frame (<code>ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING</code>). Without ORDER BY and without a frame, the default is the whole partition — which is why <code>AVG(x) OVER (PARTITION BY g)</code> behaves intuitively but <code>AVG(x) OVER (PARTITION BY g ORDER BY t)</code> suddenly becomes cumulative. This single default explains a large fraction of "my window function gives weird numbers" questions.</p>
+<h3 id="ntile-quartiles-in-one-line">NTILE: quartiles in one line</h3>
+<p><code>NTILE(n)</code> divides the ordered partition into n roughly-equal buckets — instant quartile/tertile analysis:</p>
+<pre><code class="language-sql">-- Which baseline-weight quartile is each participant in?
+SELECT part_id, weight_kg,
+       NTILE(4) OVER (ORDER BY weight_kg) AS weight_quartile
+FROM measurements
+WHERE visit_no = 0
+ORDER BY weight_kg;
+</code></pre>
+<p>Expected: P003 (62.0) quartile 1 … P010 (98.0) quartile 4, three participants per quartile. Comparing outcomes <em>by quartile</em> ("did the heaviest quartile lose the most?") is a standard sensitivity analysis, and NTILE builds the grouping variable in one line. Note: with 12 rows and 4 buckets it's exact; with non-divisible counts the earlier buckets get the extra row.</p>
+<h3 id="windows-vs-group-by-choosing-the-tool">Windows vs GROUP BY: choosing the tool</h3>
+<table>
+<thead>
+<tr>
+<th>Question</th>
+<th>Tool</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Mean weight per group (one row per group)</td>
+<td>GROUP BY</td>
+<td>You want collapsed output</td>
+</tr>
+<tr>
+<td>Each visit's weight plus the participant's mean (one row per visit)</td>
+<td>Window</td>
+<td>You want detail rows enriched</td>
+</tr>
+<tr>
+<td>Rank participants within groups</td>
+<td>Window (RANK)</td>
+<td>Ranking needs row context</td>
+</tr>
+<tr>
+<td>Running total of enrollments</td>
+<td>Window (frame)</td>
+<td>Cumulative over ordered rows</td>
+</tr>
+<tr>
+<td>"Top 3 per group"</td>
+<td>Window (ROW_NUMBER) + outer filter</td>
+<td>Per-group selection</td>
+</tr>
+</tbody>
+</table>
+<p>The one-line test: <strong>if the answer should have the same number of rows as the input, use a window function; if it should have fewer rows, use GROUP BY.</strong> They compose beautifully — a window function inside a CTE, then GROUP BY over it outside.</p>
+<h3 id="common-errors-and-fixes_9">Common errors and fixes</h3>
+<table>
+<thead>
+<tr>
+<th>Error</th>
+<th>What happened</th>
+<th>Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>window functions are not allowed in WHERE</code></td>
+<td>Logical order: windows compute after WHERE</td>
+<td>Wrap in CTE/subquery, filter outside</td>
+</tr>
+<tr>
+<td>ROW_NUMBER ties look random</td>
+<td>No deterministic tiebreak in ORDER BY</td>
+<td>Add a unique column last: <code>ORDER BY weight_kg DESC, part_id</code></td>
+</tr>
+<tr>
+<td>RANK skips numbers unexpectedly</td>
+<td>That's RANK's definition (1,2,2,4)</td>
+<td>Use DENSE_RANK for 1,2,2,3 or ROW_NUMBER for no ties</td>
+</tr>
+<tr>
+<td>LAG gives NULL on first row</td>
+<td>No previous row exists</td>
+<td>Expected — use the 3-arg default <code>LAG(x,1,0)</code> if you need a value</td>
+</tr>
+<tr>
+<td>Running total restarts oddly</td>
+<td>PARTITION BY splits it; or frame defaults</td>
+<td>Check partition; specify the frame explicitly</td>
+</tr>
+</tbody>
+</table>
+<h3 id="for-your-research_9">For your research</h3>
+<p>Window functions answer the longitudinal questions that make intervention studies interesting: trajectories (LAG/LEAD), rankings (RANK), cumulative exposure (running SUM), and baseline-anchored change (FIRST_VALUE) — all without collapsing the data, so every figure in your paper can be traced row-by-row back to source measurements. When your Methods say "visit-to-visit change was computed," the LAG query <em>is</em> that sentence in executable form. One caution for publication: window-function results depend on ordering, so always include a deterministic tiebreak (primary key last in ORDER BY) — "arbitrary tie-breaking" is not a sentence you want to defend in peer review.</p>
+<h3 id="key-takeaways_9">Key takeaways</h3>
+<ul>
+<li>Window functions compute across related rows while keeping every row: <code>FUNCTION(...) OVER (PARTITION BY ... ORDER BY ...)</code>.</li>
+<li>ROW_NUMBER (no ties), RANK (ties + skips), DENSE_RANK (ties, no skips).</li>
+<li>LAG/LEAD read neighboring rows — the visit-to-visit change engine.</li>
+<li>Frame clauses (<code>ROWS BETWEEN ...</code>) give running totals and moving averages.</li>
+<li>Windows run after WHERE/GROUP BY/HAVING — filter their results in an outer query.</li>
+</ul>
+<hr />
+<h2 id="chapter-11-modifying-data-insert-update-delete-safely">Chapter 11: Modifying Data — INSERT, UPDATE, DELETE (Safely)</h2>
+<h3 id="a-different-mindset">A different mindset</h3>
+<p>Everything so far has been <em>reading</em> data. <code>INSERT</code>, <code>UPDATE</code>, and <code>DELETE</code> <em>change</em> it — and changes are permanent. In analysis work you modify data less often than you query it, but you still need it: loading a new data extract, correcting a data-entry error, coding a derived variable, removing test rows. The rule of this chapter: <strong>every modification starts with a SELECT that shows exactly what will change.</strong></p>
+<h3 id="insert-adding-rows">INSERT: adding rows</h3>
+<p>You already used <code>INSERT</code> in Chapter 2. Two more forms matter:</p>
+<p><strong>Insert with named columns</strong> (always prefer this — immune to column-order changes):</p>
+<pre><code class="language-sql">INSERT INTO participants (part_id, full_name, age, gender, city, enrolled)
+VALUES ('P013', 'Nadia Hussain', 39, 'F', 'Karachi', '2026-02-12');
+</code></pre>
+<p><strong>Insert from a query</strong> — the workhorse of analysis pipelines (e.g., loading a cleaned extract):</p>
+<pre><code class="language-sql">-- Archive baseline measurements into a summary table
+CREATE TABLE baseline_summary (
+    part_id TEXT PRIMARY KEY,
+    w0 REAL,
+    sys0 INTEGER
+);
+
+INSERT INTO baseline_summary (part_id, w0, sys0)
+SELECT part_id, weight_kg, systolic
+FROM measurements
+WHERE visit_no = 0;
+-- 12 rows inserted; verify: SELECT COUNT(*) FROM baseline_summary;
+</code></pre>
+<h3 id="update-changing-existing-rows">UPDATE: changing existing rows</h3>
+<p><code>UPDATE</code> rewrites values in rows matching a WHERE clause:</p>
+<pre><code class="language-sql">-- Correct a data-entry error: P002's baseline steps were 2800, not 280
+UPDATE measurements
+SET steps = 2800
+WHERE part_id = 'P002' AND visit_no = 0;
+</code></pre>
+<p><strong>The golden safety rule: write the WHERE as a SELECT first.</strong></p>
+<pre><code class="language-sql">-- Step 1: SEE the rows (1 row expected)
+SELECT part_id, visit_no, steps FROM measurements
+WHERE part_id = 'P002' AND visit_no = 0;
+
+-- Step 2: only then, change them
+UPDATE measurements SET steps = 2800
+WHERE part_id = 'P002' AND visit_no = 0;
+</code></pre>
+<p>An <code>UPDATE</code> <strong>without WHERE updates every row in the table.</strong> There is no undo button (outside a transaction — see below). Every database professional has a story about the missing WHERE; make sure yours stays a story you heard, not one you tell.</p>
+<p>Bulk updates use the same pattern — e.g., coding a derived variable:</p>
+<pre><code class="language-sql">-- Add a column, then fill it from existing data
+ALTER TABLE measurements ADD COLUMN bmi REAL;
+
+UPDATE measurements
+SET bmi = ROUND(weight_kg / POWER(1.70, 2), 1)  -- placeholder height!
+WHERE weight_kg IS NOT NULL;
+</code></pre>
+<p>(BMI needs real heights, which our study table lacks — the technique is what matters: <code>ALTER TABLE ... ADD COLUMN</code>, then a set-based <code>UPDATE</code>. One statement updates all 45 rows; no loops, no spreadsheet fill-down.)</p>
+<h3 id="delete-removing-rows">DELETE: removing rows</h3>
+<pre><code class="language-sql">-- Remove test/duplicate rows, after verifying with SELECT
+SELECT * FROM measurements WHERE part_id = 'TEST';
+DELETE FROM measurements WHERE part_id = 'TEST';
+</code></pre>
+<p><code>DELETE</code> removes rows; <code>TRUNCATE TABLE measurements</code> removes <em>all</em> rows instantly (faster, usually non-transactional — check your dialect); <code>DROP TABLE measurements</code> removes the table itself. In analysis, prefer DELETE with a precise WHERE; TRUNCATE and DROP are for scratch tables you own completely.</p>
+<p><strong>Foreign keys protect you:</strong> try <code>DELETE FROM participants WHERE part_id = 'P001'</code> and the database refuses — measurements still reference P001. That refusal is the database doing its job. To truly remove a participant you must delete child rows first (or define the foreign key with <code>ON DELETE CASCADE</code>, which auto-deletes children — powerful and dangerous; use deliberately).</p>
+<h3 id="transactions-the-undo-button">Transactions: the undo button</h3>
+<p>Wrap risky work in a <strong>transaction</strong> — a set of statements that succeed or fail together:</p>
+<pre><code class="language-sql">BEGIN;  -- or START TRANSACTION;
+
+UPDATE measurements SET weight_kg = weight_kg * 0.453592
+WHERE part_id = 'P001';   -- suppose this was a mistake (wrong unit conversion!)
+
+-- Check the damage:
+SELECT part_id, weight_kg FROM measurements WHERE part_id = 'P001';
+
+ROLLBACK;  -- undo everything since BEGIN. Crisis averted.
+-- (COMMIT; would have made it permanent.)
+</code></pre>
+<p>Workflow for any bulk modification: <code>BEGIN</code> → run statements → <code>SELECT</code> to verify → <code>COMMIT</code> if correct, <code>ROLLBACK</code> if not. Some tools auto-commit every statement (SQLite's default in some interfaces, MySQL's default) — know your tool's behavior before you need it. For a researcher, the practical takeaway: <strong>do destructive work on a copy.</strong> <code>CREATE TABLE measurements_backup AS SELECT * FROM measurements;</code> takes one line and has saved more analyses than any other single statement.</p>
+<h3 id="upsert-insert-or-update-if-it-exists">UPSERT: insert, or update if it exists</h3>
+<p>Field data arrives in batches, and re-importing a batch shouldn't create duplicates. <strong>Upsert</strong> = "insert this row, but if the key already exists, update it instead":</p>
+<pre><code class="language-sql">-- PostgreSQL / SQLite:
+INSERT INTO participants (part_id, full_name, age, gender, city, enrolled)
+VALUES ('P001', 'Ayesha Rahman', 35, 'F', 'Karachi', '2026-01-12')
+ON CONFLICT (part_id) DO UPDATE SET age = EXCLUDED.age;
+-- Updates Ayesha's age to 35 instead of failing on duplicate key
+
+-- MySQL:
+-- INSERT INTO participants (...) VALUES (...)
+-- ON DUPLICATE KEY UPDATE age = VALUES(age);
+</code></pre>
+<p><code>ON CONFLICT DO NOTHING</code> is the gentler variant — silently skip duplicates, perfect for idempotent re-imports ("run the load script twice, get the same database"). For research data pipelines that re-run nightly, upsert is the difference between a robust load and a 3 a.m. duplicate-key failure.</p>
+<h3 id="returning-see-what-changed">RETURNING: see what changed</h3>
+<p>PostgreSQL and SQLite let an INSERT/UPDATE/DELETE return the affected rows — no second query needed:</p>
+<pre><code class="language-sql">UPDATE measurements
+SET steps = 2800
+WHERE part_id = 'P002' AND visit_no = 0
+RETURNING part_id, visit_no, steps;
+-- Shows you the changed row immediately: P002 | 0 | 2800
+</code></pre>
+<p>Use it in cleaning scripts as a built-in audit log: every modification statement shows exactly what it touched. (MySQL lacks RETURNING; SQL Server uses an <code>OUTPUT</code> clause.)</p>
+<h3 id="delete-and-update-driven-by-another-table">DELETE and UPDATE driven by another table</h3>
+<p>"Delete all measurements for participants who withdrew" — the condition lives in another table. Dialects differ:</p>
+<pre><code class="language-sql">-- Portable (subquery):
+DELETE FROM measurements
+WHERE part_id IN (SELECT part_id FROM withdrawals);
+
+-- PostgreSQL / MySQL (join syntax):
+-- DELETE m FROM measurements m JOIN withdrawals w ON w.part_id = m.part_id;
+</code></pre>
+<p>The subquery form works everywhere — prefer it in shared research code. And the safety rule still applies: run the subquery as a SELECT first, eyeball the rows, then delete.</p>
+<h3 id="the-scratch-table-workflow">The scratch-table workflow</h3>
+<p>For experimental transformations, never work on the real table. <code>CREATE TABLE ... AS SELECT</code> (CTAS) snapshots data in one statement:</p>
+<pre><code class="language-sql">-- A sandbox copy to experiment on freely
+CREATE TABLE measurements_sandbox AS SELECT * FROM measurements;
+
+-- ... try your risky UPDATEs here ...
+
+-- Promote it when correct, or drop it when not
+DROP TABLE measurements_sandbox;
+</code></pre>
+<p>CTAS is also how analysts create "analysis-ready" tables: <code>CREATE TABLE analysis_cohort AS &lt;your cohort query&gt;</code> materializes the cohort once, so twenty downstream queries share identical input — and the CTAS statement <em>is</em> the cohort definition, documented and rerunnable.</p>
+<h3 id="bulk-updates-from-another-table">Bulk updates from another table</h3>
+<p>"Apply corrected step counts from a staging table to the measurements" — the new values live elsewhere. Dialects differ in spelling, but the subquery form is portable:</p>
+<pre><code class="language-sql">-- Portable: correlated subquery in SET
+UPDATE measurements m
+SET steps = (SELECT s.steps FROM staging_steps s
+             WHERE s.part_id = m.part_id AND s.visit_no = m.visit_no)
+WHERE EXISTS (SELECT 1 FROM staging_steps s
+              WHERE s.part_id = m.part_id AND s.visit_no = m.visit_no);
+
+-- PostgreSQL / SQLite (UPDATE...FROM):
+-- UPDATE measurements m SET steps = s.steps
+-- FROM staging_steps s WHERE s.part_id = m.part_id AND s.visit_no = m.visit_no;
+</code></pre>
+<p>Bulk updates are where the SELECT-first rule pays for itself many times over: preview the <em>new values</em> per row (<code>SELECT part_id, visit_no, &lt;new expr&gt; AS new_steps ...</code>) before running the UPDATE, and verify counts after (how many rows changed? does it match the preview?).</p>
+<h3 id="soft-deletes-why-researchers-rarely-delete">Soft deletes: why researchers rarely DELETE</h3>
+<p>In research, <strong>deleting participant data is often unethical or non-compliant</strong> — ethics approvals typically require retaining source data. The alternative is a <strong>soft delete</strong>: a flag column marking rows as excluded, keeping them recoverable and auditable:</p>
+<pre><code class="language-sql">ALTER TABLE measurements ADD COLUMN excluded BOOLEAN DEFAULT FALSE;
+ALTER TABLE measurements ADD COLUMN exclusion_reason TEXT;
+
+-- &quot;Delete&quot; P004's questionable visit-2 reading — reversibly, with a reason
+UPDATE measurements
+SET excluded = TRUE, exclusion_reason = 'device malfunction per field notes 2026-03-17'
+WHERE part_id = 'P004' AND visit_no = 2;
+
+-- All analysis queries then filter:
+SELECT AVG(weight_kg) FROM measurements
+WHERE visit_no = 0 AND NOT excluded;
+</code></pre>
+<p>The exclusion reason travels <em>with the data</em> — no separate log to lose. Your paper's "excluded measurements" paragraph writes itself from <code>SELECT exclusion_reason, COUNT(*) FROM measurements WHERE excluded GROUP BY exclusion_reason</code>. And un-excluding is one UPDATE, not a restore from backup.</p>
+<h3 id="audit-columns-who-changed-what-when">Audit columns: who changed what, when</h3>
+<p>For shared research databases, add bookkeeping columns to important tables:</p>
+<pre><code class="language-sql">ALTER TABLE measurements
+    ADD COLUMN created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    ADD COLUMN created_by TEXT DEFAULT CURRENT_USER,
+    ADD COLUMN updated_at TIMESTAMP;
+</code></pre>
+<p><code>created_at</code>/<code>created_by</code> populate automatically on INSERT. (Keeping <code>updated_at</code> current needs a trigger — ask your DBA, or set it explicitly in UPDATE statements.) When two research assistants enter data and a value looks wrong, audit columns answer "who entered this, and when?" in one query — the difference between a five-minute check and a day of detective work.</p>
+<h3 id="common-errors-and-fixes_10">Common errors and fixes</h3>
+<table>
+<thead>
+<tr>
+<th>Error</th>
+<th>What happened</th>
+<th>Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>UPDATE changed all rows</td>
+<td>Missing WHERE clause</td>
+<td>Restore from backup; always SELECT-first</td>
+</tr>
+<tr>
+<td><code>FOREIGN KEY constraint failed</code> on DELETE</td>
+<td>Child rows still reference the row</td>
+<td>Delete children first, or reconsider whether deletion is right</td>
+</tr>
+<tr>
+<td>INSERT column count mismatch</td>
+<td>VALUES list doesn't match column list</td>
+<td>Name columns explicitly in INSERT</td>
+</tr>
+<tr>
+<td>Changes "disappear" after reconnect</td>
+<td>Transaction was rolled back / never committed</td>
+<td>COMMIT before closing; check autocommit setting</td>
+</tr>
+<tr>
+<td><code>cannot ALTER TABLE ... ADD COLUMN</code> with NOT NULL</td>
+<td>Existing rows would violate it</td>
+<td>Add nullable first, UPDATE values, then add constraint</td>
+</tr>
+</tbody>
+</table>
+<h3 id="for-your-research_10">For your research</h3>
+<p>Data cleaning <em>is</em> analysis, and it must be reproducible. Never clean by hand-editing cells. Instead, write every correction as SQL: the UPDATE that fixed the typo, the DELETE that removed the test rows, the ALTER that added BMI — each in a dated script (<code>cleaning_2026-10-08.sql</code>). Your future self, your supervisor, and your reviewers can then replay the entire cleaning pipeline from raw extract to analysis-ready tables. "We corrected 3 data-entry errors" becomes a verifiable claim, not a memory. And the backup-table habit (<code>_backup</code> suffix, dated) means no cleaning step is ever irreversible.</p>
+<h3 id="key-takeaways_10">Key takeaways</h3>
+<ul>
+<li>INSERT adds rows (name your columns); UPDATE changes rows; DELETE removes rows.</li>
+<li><strong>SELECT first, then modify</strong> — verify the exact affected rows before running UPDATE/DELETE.</li>
+<li>An UPDATE/DELETE without WHERE hits the whole table. There is no undo outside a transaction.</li>
+<li>Use transactions (BEGIN → verify → COMMIT/ROLLBACK) and backup tables before destructive work.</li>
+<li>Foreign keys block deletes that would orphan child rows — that protection is a feature.</li>
+</ul>
+<hr />
+<h2 id="chapter-12-sql-for-research-reproducible-analysis-queries-and-query-documentation">Chapter 12: SQL for Research — Reproducible Analysis Queries and Query Documentation</h2>
+<h3 id="from-queries-to-evidence">From queries to evidence</h3>
+<p>You now know SQL. This chapter is about using it the way science demands: so that <strong>every number in your paper can be regenerated, by someone else, from the raw data, using only your saved queries.</strong> That property — reproducibility — is what separates a research query from a casual query.</p>
+<p>The uncomfortable truth: most published numbers cannot be regenerated, because the analysis lived in mouse clicks, undocumented spreadsheet formulas, or a Python notebook run out of order. SQL has a structural advantage here — queries are text, text can be saved, saved text can be rerun. This chapter turns that advantage into a practice.</p>
+<h3 id="the-query-file-convention">The query file convention</h3>
+<p>Keep one <code>.sql</code> file per analysis question, named for the question it answers:</p>
+<pre><code>study/
+├── 00_schema.sql            # CREATE TABLE statements (Chapter 2)
+├── 01_load_data.sql         # INSERT statements or COPY commands
+├── 02_cleaning.sql          # UPDATE/DELETE corrections, each commented
+├── 10_table1_baseline.sql   # Table 1: baseline characteristics by group
+├── 11_fig2_trajectories.sql # Figure 2: weight trajectories over visits
+├── 12_primary_outcome.sql   # Primary outcome: mean weight change by group
+└── README.md                # What each file does, in what order to run
+</code></pre>
+<p>Each file starts with a header comment — the <strong>query documentation block</strong>:</p>
+<pre><code class="language-sql">-- =====================================================================
+-- File: 12_primary_outcome.sql
+-- Question: What is the mean (SD) weight change from baseline to week 12,
+--           by treatment group?
+-- Author: A. Rahman, 2026-10-08
+-- Database: PostgreSQL 16, database 'wellness'
+-- Depends on: 00_schema.sql, 01_load_data.sql, 02_cleaning.sql
+-- Paper: Table 2, primary outcome row
+-- Notes: P004 excluded (no visit-3 measurement); intention-to-treat
+--        sensitivity analysis in 13_sensitivity_itt.sql
+-- =====================================================================
+
+WITH baseline AS (
+    SELECT part_id, weight_kg AS w0
+    FROM measurements WHERE visit_no = 0
+),
+final AS (
+    SELECT part_id, weight_kg AS w3
+    FROM measurements WHERE visit_no = 3
+),
+change AS (
+    SELECT b.part_id, (f.w3 - b.w0) AS change_kg
+    FROM baseline b JOIN final f USING (part_id)
+)
+SELECT g.group_name,
+       COUNT(*) AS n,
+       ROUND(AVG(c.change_kg)::numeric, 1) AS mean_change,
+       ROUND(STDDEV(c.change_kg)::numeric, 1) AS sd_change
+FROM change c
+JOIN assignments a ON a.part_id = c.part_id
+JOIN treatment_groups g ON g.group_id = a.group_id
+GROUP BY g.group_name
+ORDER BY mean_change;
+</code></pre>
+<p>(<code>STDDEV</code> computes the standard deviation — PostgreSQL/MySQL/SQL Server; SQLite needs an extension. The <code>::numeric</code> cast is PostgreSQL; use <code>CAST(x AS DECIMAL)</code> portably.)</p>
+<p>A reviewer reading this file knows: the exact question, the exact code, the exclusions, and where the number appears in the paper. That is documentation that <em>executes</em>.</p>
+<h3 id="commenting-inside-queries">Commenting inside queries</h3>
+<p>Comments are the cheapest reproducibility tool. Three places they pay off:</p>
+<ol>
+<li><strong>Cohort definitions</strong> (Chapter 4's rule): <code>-- Eligible: age 30-65, baseline sys &gt;= 130, complete follow-up</code></li>
+<li><strong>Magic numbers</strong>: <code>WHERE visit_no = 3  -- week-12 final visit</code> (not everyone knows your coding)</li>
+<li><strong>Deliberate choices</strong>: <code>-- LEFT JOIN keeps dropouts visible as NULL (see attrition analysis)</code></li>
+</ol>
+<p>Comment the <em>why</em>, not the <em>what</em> — <code>SELECT age -- selects age</code> helps nobody; <code>HAVING COUNT(*) &gt;= 30 -- minimum n per journal's reporting guideline</code> helps everybody.</p>
+<h3 id="versioning-your-analysis">Versioning your analysis</h3>
+<p>When the analysis changes — and it will, after supervisor feedback — do not edit <code>12_primary_outcome.sql</code> in place and lose the old version. Either:</p>
+<ul>
+<li>Use <strong>Git</strong> (recommended): <code>git commit</code> after each meaningful change; the history shows exactly what changed and when.</li>
+<li>Or version the filenames: <code>12_primary_outcome_v1.sql</code>, <code>12_primary_outcome_v2.sql</code>, with a note on what changed.</li>
+</ul>
+<p>Either way, the number in the submitted manuscript must be traceable to exactly one committed query version. "Which query produced Table 2?" should have a one-line answer.</p>
+<h3 id="the-reproducibility-checklist">The reproducibility checklist</h3>
+<p>Before you submit a paper, run this audit on every SQL-derived number:</p>
+<ul>
+<li>[ ] Every table/figure number traces to a saved <code>.sql</code> file (no "I computed it interactively and wrote it down").</li>
+<li>[ ] Each file has the documentation header: question, author, date, dependencies, paper location.</li>
+<li>[ ] Files run in order from raw data to final numbers without errors (test on a fresh database!).</li>
+<li>[ ] Cohort definitions (<code>WHERE</code> clauses) match the Methods text exactly.</li>
+<li>[ ] Rounding is done in the query (<code>ROUND</code>), not by hand during transcription.</li>
+<li>[ ] Exclusions are explicit (who was dropped, why, and where the sensitivity analysis lives).</li>
+<li>[ ] A second person (or future you, in 6 months) can reproduce the numbers from the files alone.</li>
+</ul>
+<p>The fresh-database test is the gold standard: create an empty database, run files 00→12 in order, and confirm the output matches the manuscript. If it does, your analysis is genuinely reproducible.</p>
+<h3 id="exporting-results-for-the-paper">Exporting results for the paper</h3>
+<p>Queries produce tables; papers need formatted tables. Export cleanly instead of copy-pasting from a terminal:</p>
+<pre><code class="language-sql">-- PostgreSQL: CSV export for Excel/Word table building
+\copy (SELECT * FROM ...) TO 'table2.csv' WITH CSV HEADER
+
+-- SQLite: 
+-- .headers on
+-- .mode csv
+-- .output table2.csv
+-- (run your query)
+</code></pre>
+<p>Name exports after their destination: <code>table2_primary_outcome.csv</code>. Copy-paste from these files into the manuscript — never retype numbers. Retyping is where 4.5 becomes 5.4.</p>
+<h3 id="sql-statistics-tools-the-handoff">SQL + statistics tools: the handoff</h3>
+<p>SQL takes you to the analysis-ready dataset; it does not do p-values. The standard research pipeline:</p>
+<ol>
+<li><strong>SQL</strong> — extract, clean, join, aggregate to the analysis dataset (one row per participant with baseline, final, change, group).</li>
+<li><strong>Export</strong> — CSV of exactly that dataset.</li>
+<li><strong>R / Python / SPSS / Stata</strong> — hypothesis tests, regression, plots.</li>
+<li><strong>SQL again</strong> — descriptive tables (Table 1) straight from the database.</li>
+</ol>
+<p>Keep the handoff file too (<code>analysis_dataset.csv</code> generation query saved as <code>09_analysis_dataset.sql</code>). If a statistician asks "how was this variable derived?", the answer is a query, not a memory.</p>
+<h3 id="the-data-dictionary-documenting-what-columns-mean">The data dictionary: documenting what columns mean</h3>
+<p>A query file says <em>how</em> you computed; a <strong>data dictionary</strong> says <em>what the data means</em>. Keep a <code>DATA_DICTIONARY.md</code> (or a <code>data_dictionary</code> table) alongside your SQL:</p>
+<table>
+<thead>
+<tr>
+<th>Column</th>
+<th>Table</th>
+<th>Type</th>
+<th>Definition</th>
+<th>Coding</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>part_id</td>
+<td>participants</td>
+<td>TEXT</td>
+<td>Unique participant identifier</td>
+<td>P001–P012</td>
+</tr>
+<tr>
+<td>systolic</td>
+<td>measurements</td>
+<td>INTEGER</td>
+<td>Systolic BP, mmHg, seated after 5 min rest</td>
+<td>90–200 valid</td>
+</tr>
+<tr>
+<td>visit_no</td>
+<td>measurements</td>
+<td>INTEGER</td>
+<td>Study visit</td>
+<td>0=baseline, 1=wk4, 2=wk8, 3=wk12</td>
+</tr>
+<tr>
+<td>steps</td>
+<td>measurements</td>
+<td>INTEGER</td>
+<td>Mean daily steps, 7-day recall</td>
+<td>NULL = not recorded</td>
+</tr>
+</tbody>
+</table>
+<p>Every "what does this column mean?" question a collaborator will ever ask is answered once, here. Reviewers love data dictionaries; they signal a careful study. Generate the skeleton from <code>information_schema.columns</code> (Chapter 2) and fill in the definitions by hand.</p>
+<h3 id="readme-template-for-the-analysis-folder">README template for the analysis folder</h3>
+<pre><code># Karachi Wellness Study — Analysis Queries
+Database: PostgreSQL 16, db 'wellness'. Snapshot: data_2026-10-08.csv
+
+Run order:
+  00_schema.sql ......... create tables
+  01_load_data.sql ...... import CSVs into staging, then main tables
+  02_cleaning.sql ....... 3 documented corrections (see header)
+  10_table1_baseline.sql  Table 1: baseline characteristics by group
+  12_primary_outcome.sql  Table 2: mean weight change by group (primary)
+
+Reproduce: createdb wellness_clean &amp;&amp; psql wellness_clean &lt; 00_schema.sql ...
+Contact: A. Rahman &lt;a.rahman@university.edu&gt;
+</code></pre>
+<p>A new team member (or you, in two years) reproduces the entire analysis from this file alone. That is the bar.</p>
+<h3 id="citing-data-and-code-in-your-paper">Citing data and code in your paper</h3>
+<p>Journals increasingly require data-availability statements. Write yours from the artifacts above:</p>
+<blockquote>
+<p>"The analysis dataset and all SQL queries generating the reported results are archived at [repository link] (query files 00–13, run order in README.md). Table 1 was generated by 10_table1_baseline.sql; the primary outcome (Table 2) by 12_primary_outcome.sql. The database snapshot used for the submitted manuscript is data_2026-10-08.csv (SHA-256: …)."</p>
+</blockquote>
+<p>A hash of the data file (compute with <code>sha256sum</code>) pins the exact snapshot — no ambiguity about "which version of the data."</p>
+<h3 id="archiving-for-the-long-term">Archiving for the long term</h3>
+<p>When the project ends, dump the whole database — schema plus data — into one file:</p>
+<pre><code class="language-sql">-- PostgreSQL:  pg_dump wellness &gt; wellness_2026-10-08.sql
+-- SQLite:      sqlite3 wellness.db .dump &gt; wellness_2026-10-08.sql
+-- MySQL:       mysqldump wellness &gt; wellness_2026-10-08.sql
+</code></pre>
+<p>Store the dump with the query files and the paper manuscript. Ten years from now, anyone can rebuild the entire study database and re-run every number. That is what "reproducible research" actually means — not a vague aspiration, but a folder with a dump, dated queries, and a README.</p>
+<h3 id="common-errors-and-fixes_11">Common errors and fixes</h3>
+<table>
+<thead>
+<tr>
+<th>Error</th>
+<th>What happened</th>
+<th>Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Manuscript number doesn't match re-run</td>
+<td>Query was edited after the number was copied</td>
+<td>Version queries; re-run everything before submission</td>
+</tr>
+<tr>
+<td>"It works on my machine"</td>
+<td>Undocumented database state, manual tweaks</td>
+<td>Fresh-database test: rebuild from scripts</td>
+</tr>
+<tr>
+<td>Collaborator gets different results</td>
+<td>Different data snapshot, no version stamp</td>
+<td>Stamp exports with date/query version; share the .sql files</td>
+</tr>
+<tr>
+<td>Lost which query made Figure 3</td>
+<td>Files named query1.sql, final2.sql</td>
+<td>Name files for the question; keep the README index</td>
+</tr>
+</tbody>
+</table>
+<h3 id="for-your-research_11">For your research</h3>
+<p>Start this practice with your <em>current</em> project, not a future one. Today: create the folder, save the schema and the three most important queries with documentation headers, and write the README. It takes an hour and it is the highest-leverage hour in this book — it converts everything you learned from "skills I have" into "evidence I can defend." When your supervisor asks "are you sure about that number?", you will re-run a file instead of re-doing an afternoon.</p>
+<h3 id="key-takeaways_11">Key takeaways</h3>
+<ul>
+<li>One <code>.sql</code> file per analysis question, named for the question, with a documentation header (question, author, date, dependencies, paper location).</li>
+<li>Comment the <em>why</em>: cohort definitions, magic numbers, deliberate join/filter choices.</li>
+<li>Version queries (Git or v1/v2 filenames); the manuscript number must trace to one version.</li>
+<li>Fresh-database rebuild test is the reproducibility gold standard.</li>
+<li>Export via CSV named for its destination; never retype numbers into the manuscript.</li>
+</ul>
+<hr />
+<h2 id="learning-dashboard">Learning Dashboard</h2>
+<p><img alt="Analyst learning dashboard — laptop with database tables and charts, database icons and notes" src="/learn/images/book-22-dashboard.webp" /></p>
+<p>This dashboard compresses the book's essential knowledge into reference tables. When you're writing a query and hesitate — "can WHERE see my alias?", "which join keeps the dropouts?", "how do I spell the date function in MySQL?" — come here first. These seven tables answer the questions analysts ask most often, and together they cover roughly 90% of day-to-day analysis SQL. Print them, bookmark them, or copy them into your project's README.</p>
+<h3 id="table-d1-logical-order-of-execution-not-the-written-order">Table D1: Logical order of execution (not the written order!)</h3>
+<table>
+<thead>
+<tr>
+<th>Step</th>
+<th>Clause</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><code>FROM</code> / <code>JOIN</code></td>
+<td>Gather tables and combine them</td>
+</tr>
+<tr>
+<td>2</td>
+<td><code>WHERE</code></td>
+<td>Keep rows satisfying row-level conditions</td>
+</tr>
+<tr>
+<td>3</td>
+<td><code>GROUP BY</code></td>
+<td>Split surviving rows into groups</td>
+</tr>
+<tr>
+<td>4</td>
+<td><code>HAVING</code></td>
+<td>Keep groups satisfying aggregate conditions</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Window functions</td>
+<td>Compute across row windows (ROW_NUMBER, LAG, running SUM)</td>
+</tr>
+<tr>
+<td>6</td>
+<td><code>SELECT</code></td>
+<td>Compute output columns, aliases, DISTINCT</td>
+</tr>
+<tr>
+<td>7</td>
+<td><code>ORDER BY</code></td>
+<td>Sort the final rows</td>
+</tr>
+<tr>
+<td>8</td>
+<td><code>LIMIT</code> / <code>OFFSET</code></td>
+<td>Cap / page the final rows</td>
+</tr>
+</tbody>
+</table>
+<p>Why this table matters: it explains <em>every</em> "why can't I do X here?" in SQL — aliases invisible to WHERE (step 6 after step 2), aggregates illegal in WHERE (no groups yet at step 2), window functions illegal in WHE

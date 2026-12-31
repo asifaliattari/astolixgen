@@ -1,0 +1,1090 @@
+<h2 id="sql-for-data-analysis">SQL for Data Analysis</h2>
+<p><strong>Book 22 of 51 — AstolixGen Learning Series</strong>
+<em>For researcher and publication students</em></p>
+<p><img alt="Book cover — a database table, magnifying glass, and analysis chart in a modern flat illustration" src="/learn/images/book-22-cover.webp" /></p>
+<hr />
+<h2 id="about-this-book">About This Book</h2>
+<p>Most research lives in tables. Your survey responses are a table. Your sensor readings are a table. Your experiment results are a table. Before you can analyze any of them — in Python, in SPSS, in a paper — you have to <em>get the right rows and the right summaries out of the data store</em>. That is what SQL is for.</p>
+<p>SQL (Structured Query Language) is the universal language of structured data. It was invented in the 1970s, it is used by every major database on Earth, and unlike most technology from the 1970s, it has not been replaced — it has only grown more important. If your research touches a database, a spreadsheet bigger than Excel can handle, an electronic health record system, a sensor network, an institutional research repository, or a public dataset portal, SQL is the skill that lets you ask precise questions and get exact answers.</p>
+<p>This book teaches SQL specifically for <strong>data analysis</strong>, not for database administration. You will not be setting up servers or tuning performance indexes (though you will learn what they are). Instead you will learn to <em>read</em> data with surgical precision: filter, sort, group, join, and summarize — the five verbs of almost every analysis query you will ever write.</p>
+<p>Every chapter follows the same shape:</p>
+<ul>
+<li><strong>Deep explanation</strong> of the concept in plain language</li>
+<li><strong>Real SQL examples</strong> you can run, with sample tables and expected results</li>
+<li><strong>Common errors and fixes</strong> — the mistakes every beginner makes, so you can recognize them fast</li>
+<li><strong>For your research</strong> — a box connecting the chapter to publication-quality work</li>
+<li><strong>Key takeaways</strong> — the essentials to remember</li>
+</ul>
+<p>A single running example ties the whole book together: the <strong>Karachi Wellness Study</strong>, a fictional-but-realistic research dataset about a 12-week health intervention trial. The same four tables appear in every chapter, growing more meaningful as your skills grow. By the end, you will write queries that answer questions like a real paper's results section — "Did the exercise group lose more weight than the control group? By how much? Is the difference statistically suggestive?" — and you will know how to document every query so another researcher can reproduce your numbers exactly.</p>
+<p>You do not need prior programming experience. You need a computer, a free database (Chapter 2 shows you the five-minute setup), and the patience to run every example yourself. Type them by hand. Reading SQL is passive; writing SQL is the skill.</p>
+<h3 id="how-to-use-this-book">How to use this book</h3>
+<p>Chapters 1–2 build your foundation and your practice database — do them in order, at the keyboard. Chapters 3–7 are the daily toolkit (reading, filtering, sorting, summarizing, grouping); each ends with a "For your research" box showing where the technique lands in a paper. Chapters 8–10 are the power tools (joins, subqueries, windows) — the chapters that separate someone who "knows some SQL" from someone who can answer any data question. Chapters 11–12 cover changing data safely and the reproducibility practices that make your work defensible.</p>
+<p>Suggested pace: one chapter per sitting, running every query yourself against the Karachi Wellness Study database. Do the exercises as you go — especially Exercises 9 and 10, which build the documented-query habit on your own data. If you're preparing for a specific analysis, the Learning Dashboard at the end is your quick-reference: clause order, join comparison, function lookup, and query recipes on two pages. Keep this book open beside you during your first real project; by the second, you won't need it.</p>
+<hr />
+<h2 id="learning-objectives">Learning Objectives</h2>
+<p>By the end of this book, you will be able to:</p>
+<ol>
+<li>Explain what a relational database is — tables, rows, columns, keys, and relationships — and why researchers use databases instead of spreadsheets for serious analysis.</li>
+<li>Install a free SQL environment and create your own database with realistic research tables.</li>
+<li>Write <code>SELECT</code> queries that retrieve exactly the columns and rows you need, with clear aliases.</li>
+<li>Filter data with <code>WHERE</code> using comparison operators, <code>AND</code>/<code>OR</code>/<code>NOT</code>, <code>LIKE</code>, <code>IN</code>, <code>BETWEEN</code>, and correct <code>NULL</code> handling.</li>
+<li>Sort with <code>ORDER BY</code>, remove duplicates with <code>DISTINCT</code>, and cap results with <code>LIMIT</code> for exploration.</li>
+<li>Summarize data with aggregate functions (<code>COUNT</code>, <code>SUM</code>, <code>AVG</code>, <code>MIN</code>, <code>MAX</code>) and explain how aggregates handle missing values.</li>
+<li>Group data with <code>GROUP BY</code> and filter groups with <code>HAVING</code> — including the famous <code>WHERE</code>-vs-<code>HAVING</code> distinction.</li>
+<li>Combine tables with all five <code>JOIN</code> types (INNER, LEFT, RIGHT, FULL OUTER, SELF) and diagnose join problems.</li>
+<li>Write subqueries and Common Table Expressions (<code>WITH</code> clauses) to break hard problems into readable steps.</li>
+<li>Use window functions (<code>ROW_NUMBER</code>, <code>RANK</code>, <code>LAG</code>/<code>LEAD</code>, running totals) for analysis that aggregates cannot express — rankings, before/after comparisons, cumulative trends.</li>
+</ol>
+<hr />
+<h2 id="the-running-example-the-karachi-wellness-study">The Running Example: The Karachi Wellness Study</h2>
+<p>Almost every example in this book uses one small dataset so you can focus on the SQL instead of learning new data each time. Here is the study design (fictional, but modeled on real intervention trials):</p>
+<ul>
+<li><strong>Participants</strong> enroll in a 12-week wellness program and are assigned to one of three groups: <code>control</code>, <code>diet</code>, or <code>exercise</code>.</li>
+<li><strong>Measurements</strong> (blood pressure, weight, daily steps) are taken at up to 4 visits: week 0 (baseline), week 4, week 8, week 12.</li>
+<li><strong>Surveys</strong> (satisfaction scores 1–10) are collected at the end.</li>
+</ul>
+<p>Four tables hold everything:</p>
+<table>
+<thead>
+<tr>
+<th>Table</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>participants</code></td>
+<td>Who is in the study: ID, name, age, gender, city, enrollment date</td>
+</tr>
+<tr>
+<td><code>treatment_groups</code></td>
+<td>The three study arms: ID, group name, intervention description</td>
+</tr>
+<tr>
+<td><code>assignments</code></td>
+<td>Which participant is in which group (many-to-one)</td>
+</tr>
+<tr>
+<td><code>measurements</code></td>
+<td>One row per participant per visit: vitals, weight, steps</td>
+</tr>
+</tbody>
+</table>
+<p>Chapter 2 shows you exactly how to create and fill these tables. Every later chapter reuses them.</p>
+<hr />
+<h2 id="chapter-1-databases-and-sql-the-big-picture">Chapter 1: Databases and SQL — The Big Picture</h2>
+<h3 id="why-databases-exist">Why databases exist</h3>
+<p>A spreadsheet holds data. So why do researchers need databases? The answer is three words: <strong>size, sharing, and safety</strong>.</p>
+<ul>
+<li><strong>Size.</strong> A survey with 50,000 respondents and 200 columns will make Excel crawl. A database answers a question about those 50,000 rows in a fraction of a second, without loading everything into memory.</li>
+<li><strong>Sharing.</strong> Five researchers editing one spreadsheet is chaos. A database lets hundreds of users read and write simultaneously, and it resolves conflicts for them.</li>
+<li><strong>Safety.</strong> Spreadsheets have no memory of "who changed what, when." A database enforces rules — <em>this column must always be a date; this ID must be unique; you cannot delete a participant who still has measurements</em> — and it can roll back a mistake.</li>
+</ul>
+<p>The <strong>relational database</strong> is the dominant design: data lives in <strong>tables</strong> (also called relations). A table is a grid: each <strong>row</strong> (record) is one observation, each <strong>column</strong> (field) is one attribute of that observation.</p>
+<pre><code>participants
++--------+------------+-----+--------+------------+-----------------+
+| part_id| name       | age | gender | city       | enrolled        |
++--------+------------+-----+--------+------------+-----------------+
+| P001   | Ayesha R.  | 34  | F      | Karachi    | 2026-01-12      |
+| P002   | Bilal K.   | 41  | M      | Karachi    | 2026-01-15      |
+| P003   | Chen W.    | 29  | F      | Lahore     | 2026-01-19      |
++--------+------------+-----+--------+------------+-----------------+
+</code></pre>
+<p>That is the entire mental model. A database is a collection of tables; SQL is the language you use to ask tables questions.</p>
+<h3 id="tables-keys-and-relationships">Tables, keys, and relationships</h3>
+<p>Three terms carry the whole relational idea:</p>
+<ul>
+<li><strong>Primary key.</strong> The column (or columns) that uniquely identifies each row. In <code>participants</code>, <code>part_id</code> is the primary key: no two participants share one, and it is never empty. A primary key is how the database tells Ayesha R. apart from another Ayesha R.</li>
+<li><strong>Foreign key.</strong> A column that <em>points to</em> the primary key of another table. In <code>assignments</code>, the column <code>part_id</code> is a foreign key pointing at <code>participants(part_id)</code>. It is the glue between tables.</li>
+<li><strong>Relationship.</strong> A foreign key creates a relationship. One participant has many measurements (one-to-many). One group has many participants (one-to-many). Participants and surveys can relate through the participant ID.</li>
+</ul>
+<p>Why should a data analyst care? Because almost every analysis joins tables along these key relationships. If you understand which key points to which table, you can combine any tables correctly — Chapter 8 is entirely about this.</p>
+<h3 id="where-sql-sits-in-the-data-world">Where SQL sits in the data world</h3>
+<p>You will hear several database names. For <em>analysis</em>, this is what matters:</p>
+<ul>
+<li><strong>PostgreSQL</strong> — free, open-source, the research world's favorite. Excellent for analysis, supports every feature in this book.</li>
+<li><strong>MySQL</strong> — free, open-source, the web's favorite. Very close to PostgreSQL for basic analysis.</li>
+<li><strong>SQLite</strong> — free, tiny, lives inside a single file. No server to install. Perfect for learning and for small research datasets.</li>
+<li><strong>SQL Server, Oracle</strong> — commercial, common in hospitals, universities, and government. Same core language, slightly different dialect details.</li>
+<li><strong>BigQuery, Snowflake, Redshift</strong> — cloud "data warehouses" for very large data. Same SQL with extras.</li>
+</ul>
+<p><strong>Dialects differ in details, not in ideas.</strong> About 90% of the SQL in this book runs unchanged in all of them. Where dialects differ (date functions, string functions, limiting rows), this book shows the PostgreSQL/MySQL/SQLite versions side by side and flags the difference. For a researcher, that coverage is enough.</p>
+<h3 id="sql-vs-spreadsheets-vs-python-vs-spss">SQL vs. spreadsheets vs. Python vs. SPSS</h3>
+<p>A fair question: if you already know Excel or Python, why learn SQL?</p>
+<ul>
+<li><strong>SQL vs. Excel.</strong> Excel is interactive and visual, but it cannot reliably handle millions of rows, it has no real query language, and every analysis is a sequence of manual clicks that cannot be reproduced exactly. SQL queries are text: you save them, rerun them, and share them. Reproducibility — the heart of research — is where SQL wins outright.</li>
+<li><strong>SQL vs. Python (pandas).</strong> Python is more flexible and does statistics SQL cannot. But the data usually <em>starts</em> in a database. Pulling 10 million rows into Python to compute one average is slow and wasteful; computing the average <em>inside the database</em> with SQL and pulling back one number is instant. Professional workflow: SQL gets the data, Python analyzes it.</li>
+<li><strong>SQL vs. SPSS/Stata.</strong> Statistical packages are excellent at modeling. They are poor at data extraction and joining. SQL is the extraction layer; the statistics package is the modeling layer.</li>
+</ul>
+<p>The honest summary: <strong>SQL is the front door to research data.</strong> Even if your final analysis happens elsewhere, the query that produces the analysis dataset is SQL.</p>
+<h3 id="what-sql-can-and-cannot-do">What SQL can and cannot do</h3>
+<p>SQL is a <strong>declarative</strong> language: you describe <em>what</em> you want, not <em>how</em> to compute it. <code>SELECT AVG(weight) FROM measurements</code> says "give me the average weight" — the database decides how to scan the table. This is different from Python, where you write the steps. Declarative code is shorter, and the database can optimize it far better than hand-written loops.</p>
+<p>What SQL does brilliantly: filtering, joining, grouping, summarizing, ordering, and transforming tabular data.</p>
+<p>What SQL does poorly: complex statistics (regression, hypothesis tests), machine learning, plotting, and anything iterative. For those, hand the query results to Python, R, or SPSS.</p>
+<h3 id="how-a-query-travels-from-text-to-answer">How a query travels: from text to answer</h3>
+<p>When you press Enter on a query, four stages happen inside the database:</p>
+<ol>
+<li><strong>Parsing.</strong> The database checks your syntax and turns the text into a structured plan ("scan measurements, filter visit_no = 0, compute average of weight_kg").</li>
+<li><strong>Optimization.</strong> The <strong>query optimizer</strong> rewrites that plan into the fastest equivalent version — choosing which table to read first in a join, whether to use an index, how to order operations. This is the payoff of declarative SQL: you describe <em>what</em>, and a very sophisticated program figures out the best <em>how</em>. A hand-written Python loop cannot do this.</li>
+<li><strong>Execution.</strong> The engine carries out the plan, reading data pages from disk or memory.</li>
+<li><strong>Return.</strong> Results stream back as a table.</li>
+</ol>
+<p>Why should an analyst know this? Two reasons. First, it explains why two queries that "say the same thing" can run at wildly different speeds — the optimizer can only optimize what you expressed clearly (e.g., a sargable <code>WHERE enrolled &gt;= '2026-02-01'</code> beats <code>WHERE strftime('%m', enrolled) = '02'</code> because the first can use an index). Second, it tells you where to look when a query is slow: the database can show you the plan (<code>EXPLAIN</code> in PostgreSQL/MySQL/SQLite — try <code>EXPLAIN SELECT ...</code> sometime and marvel).</p>
+<h3 id="thinking-in-sets-not-loops">Thinking in sets, not loops</h3>
+<p>The hardest mental shift from spreadsheets or Python is this: <strong>SQL operates on whole sets of rows at once.</strong> There are no loops, no "for each row, do…". Compare:</p>
+<ul>
+<li>Spreadsheet mindset: "go down the weight column; if the value dropped from the cell above, mark it."</li>
+<li>SQL mindset: "the set of rows where weight is less than the previous visit's weight" (Chapter 10's <code>LAG</code>).</li>
+</ul>
+<p>Beginners sometimes try to force row-by-row thinking with cursors (a SQL feature that loops). Resist it. If you find yourself wanting a loop, there is almost always a set-based formulation — a join, a window function, or a grouped aggregate — that is shorter, faster, and clearer. When you catch yourself thinking "for each participant…", translate it to "for the <em>set of</em> participants, partitioned by…" and you are thinking in SQL.</p>
+<h3 id="the-sql-standard-and-its-dialects">The SQL standard and its dialects</h3>
+<p>SQL is standardized (ISO/IEC 9075), evolving from SQL-86 to SQL:2023. The standard defines the core you are learning: SELECT, WHERE, GROUP BY, JOIN, subqueries, window functions. Vendors then add extensions: PostgreSQL's <code>RETURNING</code>, MySQL's <code>LIMIT</code>, SQL Server's <code>TOP</code>, SQLite's pragmas.</p>
+<p>Practical consequences for a researcher:</p>
+<ul>
+<li><strong>Learn the standard core first</strong> — this book teaches exactly that. It transfers everywhere.</li>
+<li><strong>Isolate dialect-specific bits</strong> (date functions, string concatenation, row limiting) in one place in your queries, with comments, so porting is mechanical.</li>
+<li><strong>Never rely on undocumented behavior.</strong> If MySQL's lenient GROUP BY "works" on your laptop, it is still wrong — write standard SQL and it works on every system your collaborators use.</li>
+</ul>
+<h3 id="data-warehouses-and-lakes-where-big-research-data-lives">Data warehouses and lakes: where big research data lives</h3>
+<p>Beyond traditional databases, you'll meet two more terms. A <strong>data warehouse</strong> (BigQuery, Snowflake, Redshift) stores huge, cleaned, historical datasets optimized for analytical queries — think national health registries or multi-year sensor archives. A <strong>data lake</strong> stores raw files (CSV, JSON, images) cheaply at massive scale. The modern pattern — the <strong>lakehouse</strong> — queries lake files with SQL directly. For you as an analyst, the practical point is encouraging: <em>the interface is still SQL</em>. Whether the data sits in a SQLite file on your laptop or a petabyte-scale warehouse, Chapters 3–10 apply unchanged; only connection details and a few function names differ.</p>
+<h3 id="common-errors-and-fixes">Common errors and fixes</h3>
+<table>
+<thead>
+<tr>
+<th>Error</th>
+<th>What happened</th>
+<th>Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>relation "Participants" does not exist</code></td>
+<td>Table names are usually case-sensitive in some databases; you created <code>participants</code> but queried <code>Participants</code></td>
+<td>Match the exact case used at creation; prefer lowercase names always</td>
+</tr>
+<tr>
+<td><code>column "weight" does not exist</code></td>
+<td>Column name misspelled or from the wrong table</td>
+<td>Check the table definition (<code>\d tablename</code> in PostgreSQL, <code>DESCRIBE</code> in MySQL)</td>
+</tr>
+<tr>
+<td>Thinking in "rows" when the answer is a table</td>
+<td>Beginners expect SQL to "print" one value; every query returns a table (even a 1×1 table)</td>
+<td>Accept the table mindset: SELECT always returns rows and columns</td>
+</tr>
+</tbody>
+</table>
+<h3 id="for-your-research">For your research</h3>
+<p>Your Methods section will eventually say something like "data were extracted from the institutional database using SQL." Reviewers increasingly ask <em>how</em> the extraction was done. A researcher who can say "here is the exact query, and here is the schema it ran against" is already ahead of one who says "we downloaded the Excel file." Treat every query in this book as a future Methods paragraph.</p>
+<h3 id="key-takeaways">Key takeaways</h3>
+<ul>
+<li>A relational database is a set of tables linked by keys; a primary key uniquely identifies rows, a foreign key links tables.</li>
+<li>SQL is declarative: you state what you want, the database figures out how.</li>
+<li>SQL is the extraction and summarization layer; Python/R/SPSS are the modeling layer.</li>
+<li>Dialect differences (PostgreSQL, MySQL, SQLite) are minor for analysis work.</li>
+</ul>
+<hr />
+<h2 id="chapter-2-setting-up-your-first-database-and-sample-tables">Chapter 2: Setting Up — Your First Database and Sample Tables</h2>
+<h3 id="choosing-your-environment">Choosing your environment</h3>
+<p>For this book, use <strong>SQLite</strong> if you want zero setup, or <strong>PostgreSQL</strong> if you want the industry-standard research tool. Both are free.</p>
+<p><strong>Option A — SQLite (5 minutes, no install on most systems):</strong></p>
+<p>SQLite is often already on your machine. Open a terminal and type:</p>
+<pre><code class="language-sql">sqlite3 wellness.db
+</code></pre>
+<p>That creates a file called <code>wellness.db</code> and opens the SQLite prompt. Every command below runs there. When you are done, the database is that single file — email it to a collaborator and they have your whole database.</p>
+<p><strong>Option B — PostgreSQL (30 minutes, worth it):</strong></p>
+<ol>
+<li>Download PostgreSQL from postgresql.org and install it.</li>
+<li>Open the <code>psql</code> terminal and create a database:
+   <code>sql
+   CREATE DATABASE wellness;
+   \c wellness</code></li>
+<li>Paste all the commands below.</li>
+</ol>
+<p><strong>Option C — DB Browser for SQLite (visual, beginner-friendly):</strong></p>
+<p>Install "DB Browser for SQLite" (free, Windows/Mac/Linux). It gives you a point-and-click window over a SQLite file, plus a tab where you type SQL. Many students learn fastest this way.</p>
+<blockquote>
+<p>Whichever you choose, the SQL in this book is the same. Pick one and stay with it until you finish the book.</p>
+</blockquote>
+<h3 id="data-types-the-columns-rules">Data types: the columns' rules</h3>
+<p>When you create a table, every column gets a <strong>data type</strong> — the kind of value it may hold. The five you will use constantly:</p>
+<table>
+<thead>
+<tr>
+<th>Type</th>
+<th>Holds</th>
+<th>Example</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>INTEGER</code></td>
+<td>Whole numbers</td>
+<td><code>41</code></td>
+<td>Ages, counts, IDs</td>
+</tr>
+<tr>
+<td><code>REAL</code> / <code>DECIMAL</code></td>
+<td>Numbers with decimals</td>
+<td><code>72.5</code></td>
+<td>Use <code>DECIMAL(5,2)</code> for money/measurements in PostgreSQL</td>
+</tr>
+<tr>
+<td><code>TEXT</code> / <code>VARCHAR(n)</code></td>
+<td>Text</td>
+<td><code>'Karachi'</code></td>
+<td><code>VARCHAR(50)</code> limits length; <code>TEXT</code> is unlimited</td>
+</tr>
+<tr>
+<td><code>DATE</code></td>
+<td>Calendar dates</td>
+<td><code>'2026-01-12'</code></td>
+<td>Always write as <code>'YYYY-MM-DD'</code></td>
+</tr>
+<tr>
+<td><code>BOOLEAN</code></td>
+<td>True/false</td>
+<td><code>TRUE</code></td>
+<td>Not supported in old MySQL versions (use <code>TINYINT</code>)</td>
+</tr>
+</tbody>
+</table>
+<p>Two special values to know early: <code>NULL</code> means "no value / unknown" — it is <em>not</em> zero and <em>not</em> an empty string. Chapter 4 is devoted to its traps. And <code>PRIMARY KEY</code> on a column means unique and never NULL.</p>
+<h3 id="creating-the-study-tables">Creating the study tables</h3>
+<p>Here is the full schema for our running example. Run each <code>CREATE TABLE</code> in your database now — you will use these tables for the rest of the book.</p>
+<pre><code class="language-sql">-- 1. The three study arms
+CREATE TABLE treatment_groups (
+    group_id   INTEGER PRIMARY KEY,
+    group_name TEXT NOT NULL,
+    intervention TEXT
+);
+
+-- 2. Who is in the study
+CREATE TABLE participants (
+    part_id    TEXT PRIMARY KEY,
+    full_name  TEXT NOT NULL,
+    age        INTEGER CHECK (age &gt; 0 AND age &lt; 120),
+    gender     TEXT CHECK (gender IN ('F', 'M')),
+    city       TEXT,
+    enrolled   DATE
+);
+
+-- 3. Which participant is in which group (many-to-one)
+CREATE TABLE assignments (
+    part_id  TEXT PRIMARY KEY REFERENCES participants(part_id),
+    group_id INTEGER REFERENCES treatment_groups(group_id)
+);
+
+-- 4. Repeated measurements: one row per participant per visit
+CREATE TABLE measurements (
+    measure_id INTEGER PRIMARY KEY,
+    part_id    TEXT REFERENCES participants(part_id),
+    visit_no   INTEGER CHECK (visit_no BETWEEN 0 AND 3),
+    visit_date DATE,
+    systolic   INTEGER,
+    diastolic  INTEGER,
+    weight_kg  REAL,
+    steps      INTEGER
+);
+</code></pre>
+<p>Read the foreign keys: <code>assignments.part_id</code> → <code>participants.part_id</code>; <code>measurements.part_id</code> → <code>participants.part_id</code>. The <code>REFERENCES</code> keyword tells the database "this column must match a real primary key over there" — try inserting a measurement for participant <code>P999</code> and the database will refuse. That is <strong>referential integrity</strong>, and it is the reason databases beat spreadsheets for research data: impossible data cannot be entered.</p>
+<h3 id="loading-the-sample-data">Loading the sample data</h3>
+<p>Now insert the study data. (Twelve participants, three groups, measurements at up to four visits.)</p>
+<pre><code class="language-sql">INSERT INTO treatment_groups VALUES
+  (1, 'control',  'General health advice only'),
+  (2, 'diet',     'Calorie-controlled meal plan'),
+  (3, 'exercise', 'Supervised exercise 3x per week');
+
+INSERT INTO participants VALUES
+  ('P001','Ayesha Rahman',34,'F','Karachi','2026-01-12'),
+  ('P002','Bilal Khan',41,'M','Karachi','2026-01-15'),
+  ('P003','Chen Wei',29,'F','Lahore','2026-01-19'),
+  ('P004','Danish Ali',52,'M','Karachi','2026-01-20'),
+  ('P005','Elena Petrova',38,'F','Islamabad','2026-01-22'),
+  ('P006','Faisal Ahmed',45,'M','Lahore','2026-01-25'),
+  ('P007','Gul Naz',31,'F','Karachi','2026-01-27'),
+  ('P008','Hassan Raza',47,'M','Islamabad','2026-02-01'),
+  ('P009','Iqra Sheikh',26,'F','Karachi','2026-02-03'),
+  ('P010','Junaid Tariq',55,'M','Lahore','2026-02-05'),
+  ('P011','Kiran Malik',36,'F','Karachi','2026-02-08'),
+  ('P012','Liam Osei',43,'M','Islamabad','2026-02-10');
+
+INSERT INTO assignments VALUES
+  ('P001',1),('P002',1),('P003',1),('P004',1),
+  ('P005',2),('P006',2),('P007',2),('P008',2),
+  ('P009',3),('P010',3),('P011',3),('P012',3);
+</code></pre>
+<p>The measurements table is the largest — baseline plus three follow-ups. A few participants missed visits (realistic!), and a few readings are missing (<code>NULL</code>):</p>
+<pre><code class="language-sql">INSERT INTO measurements
+  (part_id, visit_no, visit_date, systolic, diastolic, weight_kg, steps) VALUES
+  -- P001 (control)
+  ('P001',0,'2026-01-12',132,84,78.5,4200),
+  ('P001',1,'2026-02-09',130,82,78.0,4500),
+  ('P001',2,'2026-03-09',131,83,77.8,4300),
+  ('P001',3,'2026-04-06',129,81,77.5,4600),
+  -- P002 (control)
+  ('P002',0,'2026-01-15',145,92,91.0,2800),
+  ('P002',1,'2026-02-12',144,90,90.5,3000),
+  ('P002',3,'2026-04-09',143,89,90.0,3100),   -- missed visit 2
+  -- P003 (control)
+  ('P003',0,'2026-01-19',118,76,62.0,8000),
+  ('P003',1,'2026-02-16',117,75,61.8,8200),
+  ('P003',2,'2026-03-16',118,76,61.5,8100),
+  ('P003',3,'2026-04-13',116,74,61.2,8400),
+  -- P004 (control)
+  ('P004',0,'2026-01-20',150,95,88.0,2200),
+  ('P004',2,'2026-03-17',148,93,87.0,2500),   -- missed visits 1 and 3
+  -- P005 (diet)
+  ('P005',0,'2026-01-22',138,86,85.0,3500),
+  ('P005',1,'2026-02-19',135,84,83.2,3800),
+  ('P005',2,'2026-03-19',133,83,81.5,4000),
+  ('P005',3,'2026-04-16',131,82,80.0,4200),
+  -- P006 (diet)
+  ('P006',0,'2026-01-25',142,90,95.0,2600),
+  ('P006',1,'2026-02-22',140,88,93.0,2900),
+  ('P006',2,'2026-03-22',139,87,91.5,NULL),   -- steps not recorded
+  ('P006',3,'2026-04-19',137,86,90.0,3200),
+  -- P007 (diet)
+  ('P007',0,'2026-01-27',125,80,70.0,5500),
+  ('P007',1,'2026-02-24',124,79,68.5,6000),
+  ('P007',3,'2026-04-21',122,78,67.0,6500),   -- missed visit 2
+  -- P008 (diet)
+  ('P008',0,'2026-02-01',136,88,82.0,4000),
+  ('P008',1,'2026-03-01',134,86,80.8,4300),
+  ('P008',2,'2026-03-29',133,85,79.5,4500),
+  ('P008',3,'2026-04-26',132,84,78.0,4700),
+  -- P009 (exercise)
+  ('P009',0,'2026-02-03',128,82,68.0,6000),
+  ('P009',1,'2026-03-03',126,80,66.8,7500),
+  ('P009',2,'2026-03-31',124,79,65.5,8200),
+  ('P009',3,'2026-04-28',123,78,64.0,9000),
+  -- P010 (exercise)
+  ('P010',0,'2026-02-05',152,96,98.0,1800),
+  ('P010',1,'2026-03-05',149,94,96.0,3500),
+  ('P010',2,'2026-04-02',147,92,94.5,5000),
+  ('P010',3,'2026-04-30',145,90,93.0,6200),
+  -- P011 (exercise)
+  ('P011',0,'2026-02-08',131,85,74.0,4800),
+  ('P011',1,'2026-03-08',129,83,72.5,6800),
+  ('P011',2,'2026-04-05',128,82,71.0,7300),
+  ('P011',3,'2026-05-03',126,81,69.5,7800),
+  -- P012 (exercise)
+  ('P012',0,'2026-02-10',140,89,86.0,3200),
+  ('P012',1,'2026-03-10',138,87,84.5,5200),
+  ('P012',2,'2026-04-07',136,86,83.0,6100),
+  ('P012',3,'2026-05-05',135,85,81.5,6800);
+</code></pre>
+<p>That is 12 participants and 44 measurement rows. Verify it loaded:</p>
+<pre><code class="language-sql">SELECT COUNT(*) AS participants FROM participants;
+-- Expected: 12
+
+SELECT COUNT(*) AS measurements FROM measurements;
+-- Expected: 44
+</code></pre>
+<p><code>SELECT COUNT(*)</code> counts rows — you will use it constantly as a sanity check. Any time you load or transform data, count before and after. If the count surprises you (expect 12 participants and 44 measurements here), stop and investigate before continuing.</p>
+<h3 id="your-first-select">Your first SELECT</h3>
+<p>Try reading the data back:</p>
+<pre><code class="language-sql">SELECT * FROM participants;
+</code></pre>
+<p><code>*</code> means "all columns." It returns all 12 rows. Never use <code>SELECT *</code> in a final analysis query (Chapter 3 explains why), but it is perfect for exploring.</p>
+<h3 id="constraints-deep-dive-rules-that-protect-your-science">Constraints deep dive: rules that protect your science</h3>
+<p>Chapter 2 used <code>PRIMARY KEY</code>, <code>REFERENCES</code>, and <code>CHECK</code> briefly. Here is the full defensive toolkit — every one of these is a data-quality rule the database enforces so your analysis never has to doubt the input:</p>
+<pre><code class="language-sql">CREATE TABLE survey_responses (
+    response_id INTEGER PRIMARY KEY,
+    part_id     TEXT NOT NULL REFERENCES participants(part_id),
+    question_no INTEGER NOT NULL,
+    score       INTEGER NOT NULL CHECK (score BETWEEN 1 AND 10),
+    comments    TEXT DEFAULT 'no comment',
+    UNIQUE (part_id, question_no)   -- one response per participant per question
+);
+</code></pre>
+<ul>
+<li><code>NOT NULL</code> — the column must always have a value. Use it for anything your analysis requires (IDs, group assignments, primary outcomes).</li>
+<li><code>UNIQUE</code> — no duplicates. The composite <code>UNIQUE (part_id, question_no)</code> prevents double-entry of the same survey — a classic fieldwork error.</li>
+<li><code>DEFAULT</code> — fills a value when none is given. <code>DEFAULT CURRENT_DATE</code> timestamps every insert automatically.</li>
+<li><code>CHECK</code> — arbitrary rules: <code>CHECK (systolic &gt; diastolic)</code> encodes a physiological fact; impossible data is rejected at entry.</li>
+</ul>
+<p>Design principle: <strong>push every rule you can state into the schema.</strong> Each constraint is one fewer data-cleaning step, one fewer footnote in your paper ("three impossible values were excluded"), and one fewer way for a collaborator's spreadsheet edit to corrupt the dataset.</p>
+<h3 id="real-vs-numeric-numbers-you-can-trust">REAL vs NUMERIC: numbers you can trust</h3>
+<p><code>REAL</code> (floating point) is approximate: <code>0.1 + 0.2</code> may give <code>0.30000000000000004</code>. For sensor readings and weights this is harmless — the noise dwarfs the error. But for anything counted or financial (doses, payments, sample counts), use exact types: <code>INTEGER</code> for counts, <code>DECIMAL</code>/<code>NUMERIC</code> for exact decimals (PostgreSQL, MySQL). Rule: <strong>measurements → REAL, money/counts → INTEGER or DECIMAL.</strong> And never compare REALs for exact equality (<code>WHERE weight_kg = 78.5</code> may miss due to representation); compare with a tolerance or round first.</p>
+<h3 id="loading-real-data-csv-imports">Loading real data: CSV imports</h3>
+<p>Real projects don't hand-type INSERTs. Each database has a bulk loader:</p>
+<pre><code class="language-sql">-- SQLite (in the sqlite3 shell):
+-- .mode csv
+-- .import measurements.csv measurements
+
+-- PostgreSQL:
+-- COPY measurements(part_id, visit_no, visit_date, systolic, diastolic, weight_kg, steps)
+-- FROM '/data/measurements.csv' WITH (FORMAT csv, HEADER true);
+
+-- MySQL:
+-- LOAD DATA INFILE '/data/measurements.csv'
+-- INTO TABLE measurements FIELDS TERMINATED BY ',' IGNORE 1 LINES;
+</code></pre>
+<p>Workflow that prevents disasters: import into a <em>staging</em> table first (<code>measurements_raw</code>), run Chapter 5's exploration queries against it (counts, ranges, distinct values), <em>then</em> <code>INSERT INTO measurements SELECT ... FROM measurements_raw</code> with cleaning. The raw file stays untouched — your audit trail from field to database.</p>
+<h3 id="inspecting-your-database">Inspecting your database</h3>
+<p>Forgot a column name? Every database can describe itself:</p>
+<pre><code class="language-sql">-- PostgreSQL:  \d measurements        (in psql)
+-- MySQL:       DESCRIBE measurements;
+-- SQLite:      .schema measurements    (in the shell)
+-- Standard SQL (all three):
+SELECT column_name, data_type
+FROM information_schema.columns
+WHERE table_name = 'measurements';
+</code></pre>
+<p><code>information_schema</code> is part of the SQL standard — a set of read-only views describing the database itself. "What tables exist? What columns does each have?" is always one query away.</p>
+<h3 id="natural-vs-surrogate-keys-choosing-primary-keys">Natural vs surrogate keys: choosing primary keys</h3>
+<p>Our study uses <code>part_id</code> values like 'P001' — a <strong>natural key</strong> (meaningful to humans). The alternative is a <strong>surrogate key</strong>: a meaningless auto-generated number (<code>1, 2, 3…</code>). Which should you use?</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Natural key ('P001')</th>
+<th>Surrogate key (1, 2, 3…)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Readable in query results</td>
+<td>✅ 'P009' tells you it's a participant</td>
+<td>❌ 9 could be anything</td>
+</tr>
+<tr>
+<td>Stable over time</td>
+<td>⚠️ numbering schemes change</td>
+<td>✅ never changes meaning</td>
+</tr>
+<tr>
+<td>Safe to expose</td>
+<td>⚠️ may encode info (enrollment order)</td>
+<td>✅ meaningless = safe</td>
+</tr>
+<tr>
+<td>Joins</td>
+<td>Slightly wider, still fast</td>
+<td>Narrow, fastest</td>
+</tr>
+</tbody>
+</table>
+<p>Research guidance: use surrogate integer keys for <em>linking</em> tables (fast, stable joins), and keep human-readable codes like 'P001' as a separate <code>UNIQUE</code> column for display and de-identification mapping. Never use names, emails, or national ID numbers as primary keys — names change and collide, and IDs are sensitive. And keep a <strong>separate, access-controlled mapping table</strong> linking study codes to real identities; that's the de-identification practice ethics boards expect.</p>
+<h3 id="common-errors-and-fixes_1">Common errors and fixes</h3>
+<table>
+<thead>
+<tr>
+<th>Error</th>
+<th>What happened</th>
+<th>Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>syntax error near "VALUES"</code></td>
+<td>Forgot the closing parenthesis or a comma in the <code>INSERT</code> list</td>
+<td>Count your parentheses; each row needs <code>(...)</code> and rows are comma-separated</td>
+</tr>
+<tr>
+<td><code>FOREIGN KEY constraint failed</code></td>
+<td>Inserted a measurement for a <code>part_id</code> that does not exist in <code>participants</code></td>
+<td>Insert parent rows (participants) before child rows (measurements)</td>
+</tr>
+<tr>
+<td><code>CHECK constraint failed: age</code></td>
+<td>Inserted an age outside 0–120</td>
+<td>Constraints are doing their job — check your data, not the database</td>
+</tr>
+<tr>
+<td>Date shows as a number or fails</td>
+<td>Wrote the date as <code>2026-01-12</code> without quotes (the database computes 2026 minus 1 minus 12)</td>
+<td>Always quote dates: <code>'2026-01-12'</code></td>
+</tr>
+<tr>
+<td><code>table measurements already exists</code></td>
+<td>Ran the <code>CREATE TABLE</code> twice</td>
+<td>Drop it first (<code>DROP TABLE measurements;</code>) or use <code>CREATE TABLE IF NOT EXISTS</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="for-your-research_1">For your research</h3>
+<p>Save every <code>CREATE TABLE</code> and <code>INSERT</code> script as a <code>.sql</code> file in your project folder (e.g., <code>schema.sql</code>, <code>load_data.sql</code>). When a reviewer or collaborator asks "what exactly was the dataset?", you send the file — not a screenshot, not a description. Version-control it with Git if you know how. This is the first habit of reproducible research, and Chapter 12 builds the full practice on it.</p>
+<h3 id="key-takeaways_1">Key takeaways</h3>
+<ul>
+<li>SQLite needs no installation; PostgreSQL is the research standard; both run this book's SQL.</li>
+<li>Declare data types and constraints (<code>PRIMARY KEY</code>, <code>FOREIGN KEY</code>, <code>CHECK</code>) when creating tables — the database then guards your data quality.</li>
+<li><code>NULL</code> means unknown, not zero.</li>
+<li>Always <code>COUNT(*)</code> after loading data to verify what you have.</li>
+</ul>
+<hr />
+<h2 id="chapter-3-select-reading-data">Chapter 3: SELECT — Reading Data</h2>
+<h3 id="the-anatomy-of-a-query">The anatomy of a query</h3>
+<p>Almost every analysis query has the same skeleton:</p>
+<pre><code class="language-sql">SELECT &lt;columns&gt;      -- WHAT you want to see
+FROM &lt;table&gt;          -- WHERE it lives
+WHERE &lt;conditions&gt;    -- WHICH rows (Chapter 4)
+ORDER BY &lt;columns&gt;;   -- IN WHAT ORDER (Chapter 5)
+</code></pre>
+<p><code>SELECT</code> and <code>FROM</code> are mandatory; the rest are optional. Read it as a sentence: "SELECT these columns FROM this table." That is the whole secret of SQL's readability.</p>
+<h3 id="choosing-columns">Choosing columns</h3>
+<p>Name exactly the columns you need:</p>
+<pre><code class="language-sql">SELECT full_name, age, city
+FROM participants;
+</code></pre>
+<p>Expected result (first 3 of 12 rows):</p>
+<table>
+<thead>
+<tr>
+<th>full_name</th>
+<th>age</th>
+<th>city</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Ayesha Rahman</td>
+<td>34</td>
+<td>Karachi</td>
+</tr>
+<tr>
+<td>Bilal Khan</td>
+<td>41</td>
+<td>Karachi</td>
+</tr>
+<tr>
+<td>Chen Wei</td>
+<td>29</td>
+<td>Lahore</td>
+</tr>
+</tbody>
+</table>
+<p>Three reasons to name columns instead of <code>SELECT *</code>:</p>
+<ol>
+<li><strong>Clarity.</strong> A reader of your query sees exactly what the analysis uses.</li>
+<li><strong>Stability.</strong> If someone adds a column to the table later, your query does not suddenly change shape.</li>
+<li><strong>Performance.</strong> On big tables, fetching 3 columns instead of 50 is dramatically faster.</li>
+</ol>
+<p>Rule of thumb: <code>SELECT *</code> is for <em>exploring</em> at your keyboard; named columns are for <em>queries you keep</em>.</p>
+<h3 id="aliases-renaming-for-humans">Aliases: renaming for humans</h3>
+<p>Column names in databases are often ugly (<code>systolic</code>, <code>visit_no</code>). The <code>AS</code> keyword gives a result column a readable name:</p>
+<pre><code class="language-sql">SELECT full_name AS participant,
+       age AS age_years,
+       systolic AS systolic_bp
+FROM participants;
+</code></pre>
+<p>Wait — <code>systolic</code> is not in <code>participants</code>. That query fails, and the failure is instructive: <strong>aliases do not create data; they only rename what is selected.</strong> Here is a correct one:</p>
+<pre><code class="language-sql">SELECT full_name AS participant,
+       age AS age_years
+FROM participants;
+</code></pre>
+<p>Aliases matter most for computed columns (below) — a column called <code>weight_kg - 70</code> in your results is useless; <code>weight_above_70</code> is documentation. You can also alias tables (<code>FROM participants p</code>), which becomes essential with joins in Chapter 8.</p>
+<blockquote>
+<p>Dialect note: <code>AS</code> is optional (<code>SELECT full_name participant</code>), but always write it. Explicit <code>AS</code> prevents a whole class of typos from becoming silent bugs.</p>
+</blockquote>
+<h3 id="expressions-computing-new-columns">Expressions: computing new columns</h3>
+<p><code>SELECT</code> can calculate. Each row's values flow through your expression:</p>
+<pre><code class="language-sql">SELECT full_name,
+       weight_kg,
+       weight_kg * 2.20462 AS weight_lb
+FROM measurements
+WHERE part_id = 'P001' AND visit_no = 0;
+</code></pre>
+<p>Expected:</p>
+<table>
+<thead>
+<tr>
+<th>full_name</th>
+<th>weight_kg</th>
+<th>weight_lb</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>(no name — measurements has no name column)</td>
+<td>78.5</td>
+<td>173.062...</td>
+</tr>
+</tbody>
+</table>
+<p>Actually, since <code>measurements</code> has no <code>full_name</code>, the correct query is:</p>
+<pre><code class="language-sql">SELECT part_id,
+       weight_kg,
+       ROUND(weight_kg * 2.20462, 1) AS weight_lb
+FROM measurements
+WHERE part_id = 'P001' AND visit_no = 0;
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>part_id</th>
+<th>weight_kg</th>
+<th>weight_lb</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>P001</td>
+<td>78.5</td>
+<td>173.1</td>
+</tr>
+</tbody>
+</table>
+<p><code>ROUND(x, 1)</code> rounds to one decimal — a function you will use in every results table you publish. Common row-level expressions:</p>
+<ul>
+<li>Arithmetic: <code>+ - * /</code> and <code>%</code> (remainder)</li>
+<li><code>systolic - diastolic AS pulse_pressure</code></li>
+<li>String: <code>'Dr. ' || full_name</code> (PostgreSQL/SQLite) or <code>CONCAT('Dr. ', full_name)</code> (MySQL) — dialect differs here!</li>
+<li>Date: <code>visit_date + 28</code> adds days in SQLite; PostgreSQL uses <code>visit_date + INTERVAL '28 days'</code></li>
+</ul>
+<h3 id="case-logic-inside-a-query">CASE: logic inside a query</h3>
+<p><code>CASE</code> is SQL's if-then-else. It creates categories from raw values — the single most useful analysis trick in this chapter:</p>
+<pre><code class="language-sql">SELECT part_id,
+       systolic,
+       CASE
+           WHEN systolic &gt;= 140 THEN 'hypertensive'
+           WHEN systolic &gt;= 120 THEN 'elevated'
+           ELSE 'normal'
+       END AS bp_category
+FROM measurements
+WHERE visit_no = 0;
+</code></pre>
+<p>Expected (first 4 rows):</p>
+<table>
+<thead>
+<tr>
+<th>part_id</th>
+<th>systolic</th>
+<th>bp_category</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>P001</td>
+<td>132</td>
+<td>elevated</td>
+</tr>
+<tr>
+<td>P002</td>
+<td>145</td>
+<td>hypertensive</td>
+</tr>
+<tr>
+<td>P003</td>
+<td>118</td>
+<td>normal</td>
+</tr>
+<tr>
+<td>P004</td>
+<td>150</td>
+<td>hypertensive</td>
+</tr>
+</tbody>
+</table>
+<p><code>CASE</code> evaluates top to bottom and takes the first match — order your <code>WHEN</code>s from most specific to least. Always include an <code>ELSE</code> (even <code>ELSE 'other'</code>) so unexpected values are visible instead of silently becoming <code>NULL</code>.</p>
+<p>A compact form exists for equality checks:</p>
+<pre><code class="language-sql">SELECT gender,
+       CASE gender WHEN 'F' THEN 'Female' WHEN 'M' THEN 'Male' END AS gender_label
+FROM participants;
+</code></pre>
+<h3 id="literals-adding-constants">Literals: adding constants</h3>
+<p>Sometimes the result needs a value that is not in the table — a study label, a version tag:</p>
+<pre><code class="language-sql">SELECT part_id, visit_no, systolic,
+       'Karachi Wellness Study' AS study,
+       2026 AS study_year
+FROM measurements
+WHERE visit_no = 0;
+</code></pre>
+<p>Every row gets the same constant. This is how you stamp an export with its provenance.</p>
+<h3 id="string-functions-youll-use-weekly">String functions you'll use weekly</h3>
+<p>Research data is full of messy text — inconsistent capitalization, extra spaces, combined fields. These functions clean it inside the query:</p>
+<pre><code class="language-sql">SELECT full_name,
+       UPPER(city) AS city_upper,          -- 'KARACHI'
+       LENGTH(TRIM(full_name)) AS name_len,
+       SUBSTRING(full_name, 1, 6) AS first6,  -- 'Ayesha' (1-based!)
+       REPLACE(city, 'Karachi', 'KHI') AS city_code
+FROM participants
+WHERE part_id IN ('P001','P002');
+</code></pre>
+<p>Expected:</p>
+<table>
+<thead>
+<tr>
+<th>full_name</th>
+<th>city_upper</th>
+<th>name_len</th>
+<th>first6</th>
+<th>city_code</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Ayesha Rahman</td>
+<td>KARACHI</td>
+<td>13</td>
+<td>Ayesha</td>
+<td>KHI</td>
+</tr>
+<tr>
+<td>Bilal Khan</td>
+<td>KARACHI</td>
+<td>10</td>
+<td>Bilal</td>
+<td>KHI</td>
+</tr>
+</tbody>
+</table>
+<p>Notes: <code>SUBSTRING</code> is 1-based in SQL (not 0-based like Python) — a perennial off-by-one for newcomers. <code>TRIM</code> removes surrounding spaces (use <code>LTRIM</code>/<code>RTRIM</code> for one side). For splitting combined fields, PostgreSQL has <code>SPLIT_PART('a,b,c', ',', 2)</code> → <code>'b'</code>; MySQL has <code>SUBSTRING_INDEX</code>. Pattern extraction with regular expressions exists too (<code>REGEXP_LIKE</code>, <code>regexp_match</code>) but varies by dialect — reach for it only when LIKE can't express the pattern.</p>
+<h3 id="date-arithmetic-across-dialects">Date arithmetic across dialects</h3>
+<p>Dates are the one area where dialects diverge most. The concept is identical; the spelling differs:</p>
+<table>
+<thead>
+<tr>
+<th>Task</th>
+<th>PostgreSQL</th>
+<th>MySQL</th>
+<th>SQLite</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Today</td>
+<td><code>CURRENT_DATE</code></td>
+<td><code>CURDATE()</code></td>
+<td><code>date('now')</code></td>
+</tr>
+<tr>
+<td>Add 28 days</td>
+<td><code>d + INTERVAL '28 days'</code></td>
+<td><code>DATE_ADD(d, INTERVAL 28 DAY)</code></td>
+<td><code>date(d, '+28 days')</code></td>
+</tr>
+<tr>
+<td>Days between</td>
+<td><code>d2 - d1</code></td>
+<td><code>DATEDIFF(d2, d1)</code></td>
+<td><code>julianday(d2) - julianday(d1)</code></td>
+</tr>
+<tr>
+<td>Extract year</td>
+<td><code>EXTRACT(YEAR FROM d)</code></td>
+<td><code>YEAR(d)</code></td>
+<td><code>strftime('%Y', d)</code></td>
+</tr>
+<tr>
+<td>Age in years</td>
+<td><code>AGE(d2, d1)</code></td>
+<td><code>TIMESTAMPDIFF(YEAR, d1, d2)</code></td>
+<td><code>strftime('%Y',d2)-strftime('%Y',d1)</code></td>
+</tr>
+</tbody>
+</table>
+<p>Example — age at enrollment computed from a birth date (portable pattern: extract years and adjust):</p>
+<pre><code class="language-sql">-- PostgreSQL
+SELECT full_name,
+       EXTRACT(YEAR FROM AGE(enrolled, '1990-05-01'::date)) AS age_at_enrollment
+FROM participants;
+</code></pre>
+<p>Because date syntax varies, <strong>compute ages and intervals once, in a documented query, and reuse the result</strong> — don't scatter dialect-specific date math through twenty queries. And store dates as DATE, never as text: <code>'2026-02-01'</code> sorts and compares correctly only when the database knows it's a date.</p>
+<h3 id="null-propagation-in-expressions">NULL propagation in expressions</h3>
+<p>One more NULL rule, and it's merciless: <strong>any arithmetic or string operation involving NULL yields NULL.</strong> <code>weight_kg * 2.20462</code> is NULL when weight is missing; <code>'Dr. ' || NULL</code> is NULL; <code>score + NULL</code> is NULL. Missing data doesn't just sit there — it <em>spreads</em> through your computed columns. That's why <code>COALESCE</code> (Chapter 6) matters: <code>COALESCE(weight_kg, 0) * 2.20462</code> decides explicitly what a missing weight means (here: treat as 0 — think hard about whether that's valid for your analysis; often it isn't, and leaving NULL is the honest choice).</p>
+<h3 id="select-without-from-the-calculator">SELECT without FROM: the calculator</h3>
+<p>A SELECT doesn't need a table — useful for testing expressions before embedding them:</p>
+<pre><code class="language-sql">SELECT 78.5 * 2.20462 AS kg_to_lb,
+       ROUND(136.42, 1) AS rounded,
+       LOWER('KaRaChI') AS normalized;
+-- 173.06... | 136.4 | karachi
+</code></pre>
+<p>Use this to prototype a tricky expression (date math, nested CASE) in isolation, verify the output, then paste the working version into the real query. It also settles dialect questions fast: "does my database's ROUND do banker's rounding?" — test in one line.</p>
+<h3 id="column-order-and-naming-conventions">Column order and naming conventions</h3>
+<p>Put the most important columns first in your SELECT list — the grain identifiers (who, when), then the measures. And adopt a naming convention for aliases: <code>snake_case</code> matching the tables (<code>mean_weight_kg</code>, <code>n_participants</code>). Future-you will thank present-you when a 40-column results table reads like a glossary instead of a puzzle. Avoid reserved words as aliases (<code>select</code>, <code>order</code>, <code>group</code>, <code>user</code>) — they parse-fail in some dialects and confuse in all of them.</p>
+<h3 id="putting-it-together-your-first-real-analysis-query">Putting it together: your first real analysis query</h3>
+<p>Everything in this chapter combines into queries that already look like research output:</p>
+<pre><code class="language-sql">SELECT p.part_id AS id,
+       p.full_name AS participant,
+       m.systolic AS sys_mmhg,
+       m.diastolic AS dia_mmhg,
+       CASE
+           WHEN m.systolic &gt;= 140 OR m.diastolic &gt;= 90 THEN 'hypertensive'
+           WHEN m.systolic &gt;= 120 THEN 'elevated'
+           ELSE 'normal'
+       END AS bp_category,
+       'baseline' AS visit_label
+FROM participants p
+JOIN measurements m ON m.part_id = p.part_id
+WHERE m.visit_no = 0
+ORDER BY m.systolic DESC;
+</code></pre>
+<p>Aliases for humans, expressions for derived variables, CASE for clinical categories, a literal stamping the visit, a join bringing the name alongside the reading (Chapter 8), a filter isolating baseline (Chapter 4), an ordering for readability (Chapter 5). Every technique in Chapters 3–8 exists to serve queries shaped exactly like this one — and every results table in your future papers will be a GROUP BY away (Chapter 7) from a query shaped exactly like this one.</p>
+<h3 id="common-errors-and-fixes_2">Common errors and fixes</h3>
+<table>
+<thead>
+<tr>
+<th>Error</th>
+<th>What happened</th>
+<th>Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>no such column: fullname</code></td>
+<td>Misspelled column or wrong table</td>
+<td>Verify with <code>SELECT * FROM table LIMIT 1</code> first</td>
+</tr>
+<tr>
+<td>Alias used in WHERE: <code>WHERE weight_lb &gt; 170</code></td>
+<td>Aliases are not visible to <code>WHERE</code> (execution order — see Chapter 7's dashboard)</td>
+<td>Repeat the expression in <code>WHERE</code>, or use a subquery/CTE (Chapter 9)</td>
+</tr>
+<tr>
+<td><code>ambiguous column name: part_id</code></td>
+<td>Two joined tables both have <code>part_id</code></td>
+<td>Qualify: <code>measurements.part_id</code></td>
+</tr>
+<tr>
+<td>String quotes: <code>WHERE city = "Karachi"</code></td>
+<td>Double quotes mean identifiers in standard SQL, not strings</td>
+<td>Use single quotes for text: <code>'Karachi'</code></td>
+</tr>
+<tr>
+<td>Integer division surprise: <code>5/2 = 2</code></td>
+<td>In some dialects, integer/integer = integer</td>
+<td>Force decimals: <code>5.0/2</code> or <code>CAST(5 AS REAL)/2</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="for-your-research_2">For your research</h3>
+<p>The <code>SELECT</code> list <em>is</em> your variable definition. When your paper says "we analyzed systolic blood pressure (mmHg) and categorized participants as hypertensive (≥140 mmHg)," the matching query should contain exactly <code>systolic</code> and that <code>CASE</code> expression — nothing hidden in a spreadsheet formula. A reviewer can audit a query; they cannot audit your mouse clicks. Keep every analysis query that feeds a table or figure in your paper.</p>
+<h3 id="key-takeaways_2">Key takeaways</h3>
+<ul>
+<li><code>SELECT</code> chooses columns; <code>FROM</code> chooses the table. Name columns explicitly in any query you keep.</li>
+<li><code>AS</code> renames output columns — essential for computed columns.</li>
+<li>Expressions and <code>CASE</code> let you derive new variables (units conversion, clinical categories) transparently inside the query.</li>
+<li>Single quotes for text; double quotes are for identifiers. <code>NULL</code> is never equal to anything — Chapter 4 shows you how to test for it.</li>
+</ul>
+<hr />
+<h2 id="chapter-4-filtering-with-where-finding-your-rows">Chapter 4: Filtering with WHERE — Finding Your Rows</h2>
+<h3 id="the-where-clause">The WHERE clause</h3>
+<p><code>WHERE</code> keeps only the rows that satisfy a condition. Everything else in this book — grouping, joining, window functions — operates on the rows <code>WHERE</code> lets through, so precision here decides the correctness of everything downstream.</p>
+<pre><code class="language-sql">SELECT part_id, visit_no, systolic
+FROM measurements
+WHERE visit_no = 0;
+</code></pre>
+<p>Expected: 12 rows (one baseline row per participant), e.g.:</p>
+<table>
+<thead>
+<tr>
+<th>part_id</th>
+<th>visit_no</th>
+<th>systolic</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>P001</td>
+<td>0</td>
+<td>132</td>
+</tr>
+<tr>
+<td>P002</td>
+<td>0</td>
+<td>145</td>
+</tr>
+<tr>
+<td>…</td>
+<td>…</td>
+<td>…</td>
+</tr>
+</tbody>
+</table>
+<h3 id="comparison-operators">Comparison operators</h3>
+<table>
+<thead>
+<tr>
+<th>Operator</th>
+<th>Meaning</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>=</code></td>
+<td>equal</td>
+<td><code>visit_no = 0</code></td>
+</tr>
+<tr>
+<td><code>&lt;&gt;</code> or <code>!=</code></td>
+<td>not equal</td>
+<td><code>city &lt;&gt; 'Karachi'</code></td>
+</tr>
+<tr>
+<td><code>&lt;</code>, <code>&gt;</code>, <code>&lt;=</code>, <code>&gt;=</code></td>
+<td>comparisons</td>
+<td><code>age &gt;= 40</code></td>
+</tr>
+<tr>
+<td><code>BETWEEN</code></td>
+<td>inclusive range</td>
+<td><code>age BETWEEN 30 AND 45</code></td>
+</tr>
+<tr>
+<td><code>IN</code></td>
+<td>in a list</td>
+<td><code>city IN ('Karachi','Lahore')</code></td>
+</tr>
+<tr>
+<td><code>LIKE</code></td>
+<td>pattern match</td>
+<td><code>full_name LIKE 'A%'</code></td>
+</tr>
+<tr>
+<td><code>IS NULL</code> / <code>IS NOT NULL</code></td>
+<td>missing value test</td>
+<td><code>steps IS NULL</code></td>
+</tr>
+</tbody>
+</table>
+<p>Note <code>=</code> for comparison (not <code>==</code> as in Python). <code>BETWEEN 30 AND 45</code> includes both endpoints — a classic off-by-one source when you meant "under 45". And <code>&lt;&gt;</code> is the standard "not equal"; <code>!=</code> works in most dialects but <code>&lt;&gt;</code> is portable.</p>
+<h3 id="and-or-not-and-the-parentheses-rule">AND, OR, NOT — and the parentheses rule</h3>
+<p>Combine conditions:</p>
+<pre><code class="language-sql">-- Women over 35
+SELECT full_name, age, gender
+FROM participants
+WHERE gender = 'F' AND age &gt; 35;
+</code></pre>
+<p>Expected:</p>
+<table>
+<thead>
+<tr>
+<th>full_name</th>
+<th>age</th>
+<th>gender</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Elena Petrova</td>
+<td>38</td>
+<td>F</td>
+</tr>
+<tr>
+<td>Kiran Malik</td>
+<td>36</td>
+<td>F</td>
+</tr>
+</tbody>
+</table>
+<p><code>AND</code> narrows (both must be true); <code>OR</code> widens (either may be true); <code>NOT</code> flips. The trap is <strong>operator precedence</strong>: <code>AND</code> binds tighter than <code>OR</code>, exactly like multiplication binds tighter than addition. This query is a famous bug:</p>
+<pre><code class="language-sql">-- WRONG: returns all men regardless of city!
+SELECT full_name, gender, city
+FROM participants
+WHERE gender = 'F' OR city = 'Karachi' AND age &gt; 40;
+</code></pre>
+<p>The database reads it as <code>gender = 'F' OR (city = 'Karachi' AND age &gt; 40)</code> — all women plus older Karachi men. If you meant "women, but only older ones from Karachi," you must write:</p>
+<pre><code class="language-sql">-- RIGHT: parentheses make intent explicit
+SELECT full_name, gender, city
+FROM participants
+WHERE gender = 'F' AND (city = 'Karachi' AND age &gt; 40);
+</code></pre>
+<p><strong>Rule: when you mix <code>AND</code> and <code>OR</code>, parenthesize.</strong> Even when you know the precedence. The parentheses cost nothing and they protect the next person (often future you) who reads the query. As a "For your research" pattern: decide the cohort definition in words first ("women aged 35–60 from Karachi with complete baseline data"), then translate it into parenthesized conditions. Put the words in a comment above the query.</p>
+<pre><code>
+### LIKE: pattern matching
+
+`LIKE` matches text against a pattern with two wildcards: `%` (any number of characters) and `_` (exactly one character).
+
+```sql
+-- Names starting with 'A'
+SELECT full_name FROM participants WHERE full_name LIKE 'A%';
+-- Expected: Ayesha Rahman
+
+-- Names with 'ah' anywhere (case depends on dialect/collation!)
+SELECT full_name FROM participants WHERE full_name LIKE '%ah%';
+
+-- Second letter 'a', at least 3 letters: _ a %
+SELECT full_name FROM participants WHERE full_name LIKE '_a%';
+</code></pre>
+<p>Two warnings. First, <strong>case sensitivity varies</strong>: in PostgreSQL, <code>LIKE</code> is case-sensitive (<code>'A%'</code> won't match <code>'ayesha'</code>); use <code>ILIKE</code> for case-insensitive matching. In MySQL and SQLite, <code>LIKE</code> is usually case-insensitive for ASCII. When it matters, normalize: <code>WHERE LOWER(full_name) LIKE 'a%'</code>. Second, if your pattern itself contains <code>%</code> or <code>_</code>, escape it: <code>LIKE '100\%%' ESCAPE '\'</code>.</p>
+<h3 id="in-and-between">IN and BETWEEN</h3>
+<p><code>IN</code> tests membership in a list — far more readable than a chain of <code>OR</code>s:</p>
+<pre><code class="language-sql">SELECT full_name, city
+FROM participants
+WHERE city IN ('Karachi', 'Islamabad');
+-- Expected: 9 rows (everyone except the 3 from Lahore)
+</code></pre>
+<p><code>IN</code> also accepts a subquery (<code>WHERE part_id IN (SELECT ...)</code> — Chapter 9). <code>BETWEEN</code> is an inclusive range, and it works on dates too:</p>
+<pre><code class="language-sql">-- Enrolled in January 2026
+SELECT full_name, enrolled
+FROM participants
+WHERE enrolled BETWEEN '2026-01-01' AND '2026-01-31';
+-- Expected: P001..P007 (7 rows)
+</code></pre>
+<p>Caution with <code>BETWEEN</code> on timestamps: <code>BETWEEN '2026-01-01' AND '2026-01-31'</code> misses anything on Jan 31 after midnight if the column holds times. Researchers analyzing timestamped sensor data should prefer <code>&gt;= start AND &lt; next_start</code>.</p>
+<h3 id="null-the-three-valued-logic-trap">NULL: the three-valued logic trap</h3>
+<p>This is the most important section of the chapter. <code>NULL</code> means "unknown" — and unknown compared to anything is <strong>unknown</strong>, not true, not false. SQL therefore has three truth values: TRUE, FALSE, and UNKNOWN. A <code>WHERE</code> clause keeps only rows where the condition is TRUE; UNKNOWN rows are silently dropped.</p>
+<p>Consequences that bite every beginner:</p>
+<pre><code class="language-sql">-- Find measurements where steps were not recorded
+SELECT part_id, visit_no FROM measurements WHERE steps = NULL;
+-- Expected: 0 rows! Always. This is NEVER correct.
+</code></pre>
+<p><code>= NULL</code> is UNKNOWN for every row, so nothing is returned — no error, just wrong silence. The correct test:</p>
+<pre><code class="language-sql">SELECT part_id, visit_no FROM measurements WHERE steps IS NULL;
+-- Expected: 1 row (P006, visit 2)
+</code></pre>
+<p>More traps:</p>
+<pre><code class="language-sql">-- Participants NOT from Karachi — does this include people with unknown city?
+SELECT full_name, city FROM participants WHERE city &lt;&gt; 'Karachi';
+-- If a city were NULL, that row would VANISH (UNKNOWN is not TRUE).
+</code></pre>
+<p>And the nastiest one, with <code>NOT IN</code>:</p>
+<pre><code class="language-sql">-- Suppose some assignment group_id were NULL; then this returns NOTHING:
+SELECT full_name FROM participants
+WHERE part_id NOT IN (SELECT part_id FROM assignments WHERE group_id = 99);
+-- If the subquery returns even one NULL, every NOT IN comparison becomes UNKNOWN.
+</code></pre>
+<p><strong>Defensive habits:</strong> (1) Always use <code>IS NULL</code> / <code>IS NOT NULL</code>, never <code>= NULL</code>. (2) Before a <code>NOT IN</code> with a subquery, ensure the subquery cannot return NULL (<code>WHERE col IS NOT NULL</code> inside it) — or use <code>NOT EXISTS</code> (Chapter 9). (3) When filtering with <code>&lt;&gt;</code>, ask yourself "what happens to the NULLs?" and add <code>OR col IS NULL</code> if they belong in the answer.</p>
+<h3 id="truth-tables-andornot-with-null">Truth tables: AND/OR/NOT with NULL</h3>
+<p>Three-valued logic follows strict tables. Memorize the surprising cells:</p>
+<table>
+<thead>
+<tr>
+<th>AND</th>
+<th>TRUE</th>
+<th>FALSE</th>
+<th>UNKNOWN</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>TRUE</td>
+<td>TRUE</td>
+<td>FALSE</td>
+<td>UNKNOWN</td>
+</tr>
+<tr>
+<td>FALSE</td>
+<td>FALSE</td>
+<td>FALSE</td>
+<td>FALSE</td>
+</tr>
+<tr>
+<td>UNKNOWN</td>
+<td>UNKNOWN</td>
+<td>FALSE</td>
+<td>UNKNOWN</td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>OR</th>
+<th>TRUE</th>
+<th>FALSE</th>
+<th>UNKNOWN</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>TRUE</td>
+<td>TRUE</td>
+<td>TRUE</td>
+<td>TRUE</td>
+</tr>
+<tr

@@ -1,0 +1,157 @@
+the folds?</strong> Pipelines, not pre-split computation.</li>
+<li><strong>Are the splits appropriate to the data?</strong> Grouped by patient/farm/device; time-ordered for temporal data.</li>
+<li><strong>Is there an out-of-distribution check?</strong> New source, new time period — at least discussed.</li>
+<li><strong>Do the defenses match the data size?</strong> A huge network on 400 samples with no regularization is a flag; so is a trivial model that "beats" deep baselines without explanation.</li>
+<li><strong>Are uncertainty and ablations reported?</strong> Mean ± std across folds/seeds; each component justified.</li>
+<li><strong>Does the claim respect the noise floor?</strong> Accuracy near 100% on noisy real-world labels invites disbelief.</li>
+<li><strong>Is the limitation section honest?</strong> "Performance may degrade on data from unseen hospitals" is a strength, not a weakness.</li>
+</ol>
+<p>A paper that passes all ten is rare — and that rarity is exactly why it gets accepted.</p>
+<h3 id="worked-example-pre-submission-audit">Worked example: pre-submission audit</h3>
+<p>You are about to submit the wheat-disease paper. Audit:</p>
+<ul>
+<li>Train/val/test: 91.2 / 89.6 / 89.1 — gap small, all reported. ✓</li>
+<li>λ, dropout, patience tuned on validation; test set locked in a separate file until final week. ✓</li>
+<li>Normalization statistics from training folds only; augmentation on training folds only. ✓</li>
+<li>Images grouped by farm in splits (GroupKFold) — no farm in both train and validation. ✓</li>
+<li>Out-of-distribution: new farm scored 81%; reported and discussed. ✓</li>
+<li>5-fold CV: 89.6 ± 1.8; ablation table for each defense. ✓</li>
+<li>Limitations paragraph written. ✓</li>
+</ul>
+<p>You submit knowing the reviewer's checklist is already satisfied. Whatever they criticize, it will not be the experimental hygiene.</p>
+<h3 id="case-6-the-target-derived-feature">Case 6: The target-derived feature</h3>
+<p>A credit-risk team built a loan-default predictor with an impressive AUC of 0.97. During audit, someone asked what the top feature was: "days_since_last_missed_payment." The problem: for loans that never defaulted, this field was filled with a placeholder computed <em>at the end of the observation window</em> — a value that implicitly encoded "this loan survived." The feature was derived from the outcome it was predicting. Removing it dropped AUC to 0.78 — the honest number.</p>
+<p><strong>Failure:</strong> target leakage through feature engineering (Chapter 8's leakage family — the subtlest member, because the split was clean and the CV was correct; the poison was in the features themselves). <strong>Prevention:</strong> the "time-travel test" — for every feature, ask: "Would this value have been <em>knowable</em> at prediction time for a genuinely new case?" Any feature computed using information from after the prediction moment is leakage. Timestamp every feature's knowledge cutoff during data construction. <strong>Reviewer lesson:</strong> reviewers in applied ML now routinely ask for the feature list with definitions. A feature whose definition mentions the outcome or the future is an instant rejection. Write the time-travel justification for each non-obvious feature in your appendix or supplementary material.</p>
+<h3 id="the-meta-lesson-of-all-six-cases">The meta-lesson of all six cases</h3>
+<p>Notice the pattern: in every case, the researchers were competent, the code ran, and the numbers looked great. Overfitting failures are not stupidity failures — they are <em>design</em> failures, invisible from inside the experiment and obvious from outside it. That is why the defenses in this book are structural (locked test sets, pipelines inside folds, grouped splits, OOD evaluation) rather than advisory ("be careful"). Structure beats willpower. And the cheapest structural defense of all is a second pair of eyes: none of these six failures would have survived a colleague asking "show me the gap" before submission. Build the structure in Chapter 12's workflow, and these six cases become stories about other people.</p>
+<blockquote>
+<p><strong>For your research:</strong> Before every submission, perform this audit literally — print the ten-point checklist and tick it against your manuscript. Better: ask a colleague to audit your paper <em>as a hostile reviewer</em> whose job is to find the overfitting. Every flaw they find before submission is a rejection you avoided. And when you review others' papers, apply the same checklist generously but firmly: the community's quality depends on reviewers who check the gap, not just the headline number.</p>
+</blockquote>
+<p><strong>Key takeaways</strong>
+- The classic failures: spurious correlation, test-set tuning, pre-split feature selection, non-representative validation, over-defense.
+- Reviewers pattern-match your paper against these failures — preempt them with explicit methods text.
+- Report train/val/test, use pipelines inside folds, group and time-order splits appropriately, evaluate out-of-distribution.
+- An honest limitations section is a strength.
+- Audit your own paper with the ten-point checklist before submission.</p>
+<hr />
+<h2 id="chapter-12-checklist-an-overfitting-proof-experimental-workflow">Chapter 12: Checklist: An Overfitting-Proof Experimental Workflow</h2>
+<h3 id="from-knowledge-to-habit">From knowledge to habit</h3>
+<p>You now know the theory (Chapters 1–2), the diagnostics (Chapter 3), the defenses (Chapters 4–7), the measurement discipline (Chapter 8), the deep-learning special cases (Chapter 9), the mirror problem (Chapter 10), and the failure modes (Chapter 11). This final chapter compresses everything into a single workflow — a checklist you follow for <em>every</em> experiment, from coursework to thesis to publication. Print it. Tape it to your wall. Overfitting is defeated by habit, not by brilliance.</p>
+<h3 id="phase-1-before-you-train-design">Phase 1: Before you train (design)</h3>
+<ul>
+<li>[ ] <strong>Define the deployment distribution.</strong> Where will this model actually run? New hospitals? Next season? Write it down — it determines your validation design.</li>
+<li>[ ] <strong>Audit the dataset.</strong> Size, class balance, label quality (spot-check 50–100 labels by hand), duplicates, and diversity of sources. Document all of it.</li>
+<li>[ ] <strong>Fix the splits first.</strong> Train/validation/test ratios; stratification; grouping by patient/farm/device/time; time-ordering if temporal. Create the splits with a fixed random seed and <em>save the split indices</em> so every experiment uses identical splits.</li>
+<li>[ ] <strong>Lock the test set.</strong> Separate file or directory. No loading, no peeking, no "just checking." Decide now: it is opened once, at the end.</li>
+<li>[ ] <strong>Choose the simplest credible baseline.</strong> Linear/logistic regression or equivalent. You will compare everything against it.</li>
+<li>[ ] <strong>Plan the validation protocol.</strong> Single split, K-fold, or nested CV — chosen by dataset size and tuning needs (Chapter 8). Write the protocol in your lab notebook before running anything.</li>
+</ul>
+<h3 id="phase-2-first-experiments-diagnose">Phase 2: First experiments (diagnose)</h3>
+<ul>
+<li>[ ] <strong>Train the baseline; record train, validation, and test-placeholder metrics.</strong> (Test stays locked — record the <em>intention</em> to evaluate later.)</li>
+<li>[ ] <strong>Plot learning curves.</strong> Diagnose your regime: overfit (big gap), underfit (high flat errors), or healthy.</li>
+<li>[ ] <strong>Sanity-check capacity.</strong> For neural nets: overfit 50 samples with defenses off. If it cannot, debug the model or pipeline before anything else.</li>
+<li>[ ] <strong>Run the one-question leakage audit:</strong> did any number, statistic, or decision come from evaluation data? Fix preprocessing, selection, and augmentation placement now.</li>
+</ul>
+<h3 id="phase-3-improve-defend-one-step-at-a-time">Phase 3: Improve (defend, one step at a time)</h3>
+<ul>
+<li>[ ] <strong>More and better data first.</strong> Can you collect or augment? Diversity over raw size; hard cases over easy ones.</li>
+<li>[ ] <strong>Simplify before complicating.</strong> Prune useless features (with domain justification); try the smaller model; check the validation curve for each complexity knob.</li>
+<li>[ ] <strong>Regularize deliberately.</strong> L2 as default; L1 for feature selection; elastic net for correlated features. Sweep λ on validation, plot the curve, report the choice.</li>
+<li>[ ] <strong>Add training-time defenses one at a time.</strong> Dropout, early stopping (with patience + best-checkpoint restore), label smoothing. Ablate each: keep only what the validation gap justifies.</li>
+<li>[ ] <strong>After every change, re-check the curves.</strong> Confirm you moved toward the bottom of the U — not past it into underfitting.</li>
+</ul>
+<h3 id="phase-4-validate-honestly-measure">Phase 4: Validate honestly (measure)</h3>
+<ul>
+<li>[ ] <strong>Select the final configuration using validation only.</strong> The test set is still locked.</li>
+<li>[ ] <strong>Run the full validation protocol</strong> (K-fold / nested CV as planned). Record mean ± std across folds and seeds.</li>
+<li>[ ] <strong>Out-of-distribution check.</strong> Evaluate on a new source or time period if at all possible; report it next to the in-distribution number.</li>
+<li>[ ] <strong>Unlock the test set — once.</strong> Evaluate the final model. This number goes in the paper. If it surprises you (much better or worse than validation), investigate <em>without</em> tuning further on it; report what you found.</li>
+</ul>
+<h3 id="phase-5-report-publish">Phase 5: Report (publish)</h3>
+<ul>
+<li>[ ] <strong>Results table as a complexity ladder</strong> (Chapter 5): baseline → improvements → final, with validation metrics at each rung.</li>
+<li>[ ] <strong>Ablation table</strong> for every defense (Chapter 7): each row proves a component earned its place.</li>
+<li>[ ] <strong>Curve figures:</strong> learning curve and/or validation curve showing your diagnosis and hyperparameter choice (Chapter 3).</li>
+<li>[ ] <strong>Methods paragraph on validation strategy</strong> (Chapter 8): splits, K, stratification, grouping, what was tuned where, and the explicit "test set used once" statement.</li>
+<li>[ ] <strong>Defense specifications:</strong> exact λ, dropout rates and placement, patience, augmentation list (Chapters 6–7).</li>
+<li>[ ] <strong>Limitations paragraph:</strong> name the generalization limits honestly (Chapter 11).</li>
+<li>[ ] <strong>Ten-point reviewer audit</strong> (Chapter 11) — tick every box before submission.</li>
+</ul>
+<h3 id="worked-example-the-full-workflow-on-the-rent-model">Worked example: the full workflow on the rent model</h3>
+<p>A student applies the checklist to the Karachi rent project:</p>
+<ol>
+<li><strong>Design:</strong> deployment = new listings next quarter (time-ordered split: train on Q1–Q2, validate Q3, test Q4). Baseline: linear regression. Protocol: 5-fold CV on train+validation for tuning.</li>
+<li><strong>Diagnose:</strong> baseline learning curves show mild overfitting with engineered polynomial features — gap Rs 3,400.</li>
+<li><strong>Defend:</strong> drops two junk features (domain: listing ID, duplicate ratio); L2 sweep picks λ=1 (validation curve figure saved); gap falls to Rs 150.</li>
+<li><strong>Measure:</strong> 5-fold CV 8,950 ± 320; Q4 test set unlocked once: Rs 9,100 — consistent with validation, no surprise.</li>
+<li><strong>Report:</strong> ladder table (baseline → +features → +L2), λ curve figure, validation-strategy paragraph, limitations ("single city; test on Lahore data pending").</li>
+</ol>
+<p>Total experiments: under 30, every one logged with curves. The paper writes itself because the workflow generated the evidence as it went.</p>
+<h3 id="the-lab-notebook-habit">The lab-notebook habit</h3>
+<p>The checklist works only if it leaves a paper trail. For every experiment, log: date, data split seed, model configuration, all defense settings, train/val metrics, the curve plot file, and one line of interpretation ("gap widened — overfitting; try dropout 0.3 next"). Six months later, when a reviewer asks "why did you choose λ=1?", your notebook answers in ten seconds. Researchers who log survive review; researchers who rely on memory do not.</p>
+<h3 id="what-overfitting-proof-really-means">What "overfitting-proof" really means</h3>
+<p>No workflow makes overfitting impossible — a sufficiently determined researcher can always leak, peek, or fool themselves. "Overfitting-proof" means <em>the workflow makes cheating difficult and honesty easy</em>: the test set is locked by procedure, the curves force you to look at the gap, the ablations force you to justify each choice, and the audit forces you to face the reviewer before the reviewer faces you. Follow it, and your numbers will be numbers you can defend — in review, in your thesis defense, and in deployment.</p>
+<blockquote>
+<p><strong>For your research:</strong> Adopt this checklist as your lab's standard operating procedure — share it with your supervisor and co-authors. When your supervisor asks "are these results solid?", walk them through the five phases. That conversation, more than any single accuracy number, is what builds the trust that gets your name on papers and your thesis through defense. And keep the checklist evolving: every time a reviewer catches something, add a box. Your checklist is your accumulated wisdom.</p>
+</blockquote>
+<p><strong>Key takeaways</strong>
+- Follow five phases for every experiment: design, diagnose, defend, measure, report.
+- Lock the test set first; split with grouping and time-awareness; save split indices.
+- Defend incrementally with ablations; re-check curves after every change.
+- Report the ladder table, ablation table, curve figures, validation protocol, and limitations.
+- Log every experiment — your notebook is your defense in review.</p>
+<hr />
+<h2 id="references">References</h2>
+<p>[1] T. Hastie, R. Tibshirani, and J. Friedman, <em>The Elements of Statistical Learning</em>, 2nd ed. New York, NY, USA: Springer, 2009.
+[2] C. M. Bishop, <em>Pattern Recognition and Machine Learning</em>. New York, NY, USA: Springer, 2006.
+[3] I. Goodfellow, Y. Bengio, and A. Courville, <em>Deep Learning</em>. Cambridge, MA, USA: MIT Press, 2016.
+[4] T. M. Mitchell, <em>Machine Learning</em>. New York, NY, USA: McGraw-Hill, 1997.
+[5] K. P. Murphy, <em>Probabilistic Machine Learning: An Introduction</em>. Cambridge, MA, USA: MIT Press, 2022.
+[6] A. Géron, <em>Hands-On Machine Learning with Scikit-Learn, Keras, and TensorFlow</em>, 2nd ed. Sebastopol, CA, USA: O'Reilly Media, 2019.
+[7] F. Chollet, <em>Deep Learning with Python</em>, 2nd ed. Shelter Island, NY, USA: Manning, 2021.</p>
+<hr />
+<h2 id="glossary">Glossary</h2>
+<ul>
+<li><strong>Overfitting</strong> — A model learning training-set noise as if it were signal, performing well on training data but poorly on new data.</li>
+<li><strong>Underfitting</strong> — A model too simple or too constrained to capture even the training pattern; high error on both training and new data.</li>
+<li><strong>Bias</strong> — Error arising from a model's wrong assumptions about the true pattern; consistent, systematic error.</li>
+<li><strong>Variance</strong> — Error arising from a model's sensitivity to fluctuations in the training sample.</li>
+<li><strong>Generalization</strong> — A model's ability to perform well on new, unseen data; the true goal of learning.</li>
+<li><strong>Training set</strong> — The data used to fit model parameters.</li>
+<li><strong>Validation set</strong> — Held-out data used to make modeling decisions (hyperparameters, early stopping, model choice).</li>
+<li><strong>Test set</strong> — Held-out data used exactly once, at the end, to report final performance.</li>
+<li><strong>Learning curve</strong> — Plot of training and validation error versus training-set size, used to diagnose overfitting or underfitting.</li>
+<li><strong>Validation curve</strong> — Plot of training and validation error versus a hyperparameter value, used to select model complexity.</li>
+<li><strong>Regularization</strong> — Any technique that discourages overly complex models, usually by penalizing large weights.</li>
+<li><strong>L1 regularization (Lasso)</strong> — Penalty proportional to the sum of absolute weight values; drives useless weights to exactly zero.</li>
+<li><strong>L2 regularization (Ridge)</strong> — Penalty proportional to the sum of squared weight values; shrinks all weights smoothly.</li>
+<li><strong>Elastic net</strong> — Combined L1 and L2 penalty; selects groups of correlated features while zeroing irrelevant ones.</li>
+<li><strong>Weight decay</strong> — L2 regularization as applied in neural network training.</li>
+<li><strong>Dropout</strong> — Randomly deactivating neurons during training to prevent co-adaptation; disabled at test time.</li>
+<li><strong>Early stopping</strong> — Halting training when validation error stops improving; the best checkpoint is restored.</li>
+<li><strong>Data augmentation</strong> — Creating new training examples by label-preserving transformations of existing ones.</li>
+<li><strong>Cross-validation</strong> — Rotating train/validation splits across folds and averaging results for robust performance estimates.</li>
+<li><strong>Nested cross-validation</strong> — Cross-validation inside cross-validation, so hyperparameter tuning does not bias the reported score.</li>
+<li><strong>Information leakage</strong> — Test or validation information accidentally influencing training, producing optimistic, invalid results.</li>
+<li><strong>Memorization</strong> — A high-capacity model fitting individual training examples (including noise) rather than patterns.</li>
+<li><strong>Double descent</strong> — The phenomenon where test error falls again as model size grows far past the interpolation point.</li>
+<li><strong>Spurious correlation</strong> — A non-causal pattern in the training data (e.g., scanner watermarks) that a model learns instead of the true signal.</li>
+<li><strong>Occam's razor</strong> — The principle of preferring the simplest model that explains the data.</li>
+</ul>
+<hr />
+<h2 id="practice-exercises">Practice Exercises</h2>
+<ol>
+<li>Explain overfitting to a non-technical friend using your own everyday analogy (not the exam-student or tailor ones). Write it in under 150 words.</li>
+<li>You train a classifier: train accuracy 99%, validation accuracy 71%. Name the problem, state which bias–variance component dominates, and list three fixes in order of priority.</li>
+<li>Sketch (by hand or in code) learning curves for a model that is underfitting. Label both curves and explain what the plot tells you to do next.</li>
+<li>Using any small tabular dataset, plot a validation curve over decision-tree max depth (1–20). Identify the bottom of the U and the width of the flat region. What depth do you choose, and why?</li>
+<li>Take a linear regression on a dataset with 30 features. Apply L1 regularization with increasing λ and record which features survive at each level. Write a one-paragraph interpretation of the survivors.</li>
+<li>Train a small neural network on a subset of an image dataset with no defenses, then add dropout, early stopping, and augmentation one at a time. Build the ablation table from Chapter 7 and report the train–validation gap at each row.</li>
+<li>Deliberately commit leakage: normalize a dataset using full-data statistics, then redo it correctly with statistics from training folds only. Compare the validation scores and write up the difference as a warning to your lab.</li>
+<li>Implement 5-fold cross-validation (stratified) for a classifier, then implement nested cross-validation with hyperparameter tuning in the inner loop. Compare the naive best-fold score with the nested estimate and explain the gap.</li>
+<li>Find a published paper in your field reporting very high accuracy on a small dataset. Apply the ten-point reviewer checklist from Chapter 11 and write a 300-word audit: what would you ask the authors?</li>
+<li>Take one of your own past experiments (or a course project) and run it through the full five-phase workflow of Chapter 12. Write the methods paragraph, the ablation or ladder table, and the limitations paragraph as if for submission.</li>
+</ol>
+<hr />
+<p><em>End of Book 6. Next: Book 7 — Introduction to Neural Networks.</em></p>

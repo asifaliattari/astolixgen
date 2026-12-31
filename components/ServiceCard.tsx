@@ -47,6 +47,12 @@ export default function ServiceCard({ service }: { service: Service }) {
       <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-accent/15 to-viol/15 text-accent transition-colors group-hover:text-white">
         <ServiceIcon slug={service.slug} />
       </div>
+      {service.image && (
+        <>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={service.image} alt={service.name} className="mt-4 aspect-[16/9] w-full rounded-xl object-cover" loading="lazy" />
+        </>
+      )}
       <h3 className="mt-4 font-display text-lg font-semibold text-white">{service.name}</h3>
       <p className="mt-2 flex-1 text-sm leading-relaxed text-slate-400">{service.short}</p>
       <span className="mt-4 inline-flex items-center text-sm font-medium text-accent">

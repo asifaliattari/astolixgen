@@ -1,4 +1,5 @@
 import Link from "next/link";
+import CookieSettingsLink from "@/components/CookieSettingsLink";
 import { company, services, team } from "@/lib/data";
 
 /** Site footer: sitemap, services, contact and socials. */
@@ -7,7 +8,7 @@ export default function Footer() {
 
   return (
     <footer className="border-t border-white/10 bg-[#04060b]">
-      <div className="mx-auto grid max-w-6xl gap-10 px-4 py-14 sm:px-6 md:grid-cols-5">
+      <div className="mx-auto grid max-w-6xl gap-10 px-4 py-14 sm:px-6 md:grid-cols-6">
         {/* Brand */}
         <div>
           <p className="font-display text-lg font-bold text-white">
@@ -15,7 +16,7 @@ export default function Footer() {
           </p>
           <p className="mt-3 text-sm leading-relaxed text-slate-400">{company.tagline}.</p>
           <p className="mt-3 max-w-xs text-sm leading-relaxed text-slate-500">
-            Intelligent digital systems connecting AI, automation, software and the physical world.
+            Using technology, AI, research and innovation to understand environmental challenges and build practical solutions.
           </p>
           <div className="mt-5 flex gap-3">
             <SocialLink href={company.socials.linkedin} label="LinkedIn" icon={<LinkedInIcon />} />
@@ -29,16 +30,37 @@ export default function Footer() {
           title="Company"
           links={[
             { href: "/about", label: "About" },
+            { href: "/tools", label: "Career Tools" },
+            { href: "/daily-tools", label: "Daily Tools" },
+            { href: "/resume-builder", label: "Resume by Country" },
             { href: "/projects", label: "Projects" },
+            { href: "/marine-pollution", label: "Maritime Sea — Marine Pollution" },
+            { href: "/learn/maritime-climate-awareness", label: "Maritime Climate Awareness — Book" },
             { href: "/blog", label: "Blog" },
+            { href: "/editorial-policy", label: "Editorial Policy" },
+            { href: "/disclaimer", label: "Disclaimer" },
             { href: "/contact", label: "Contact" },
+          ]}
+        />
+
+        {/* Climate & Environment */}
+        <FooterCol
+          title="Climate & Environment"
+          links={[
+            { href: "/climate", label: "Learning Centre" },
+            { href: "/blueguard", label: "BlueGuard AI" },
+            { href: "/research", label: "Student Research" },
+            { href: "/solutions", label: "Solutions & Innovation" },
+            { href: "/climate/pakistan", label: "Pakistan Challenges" },
+            { href: "/marine-pollution", label: "Marine Pollution" },
+            { href: "/maritime-daily", label: "Maritime Daily" },
           ]}
         />
 
         {/* Services */}
         <FooterCol
           title="Services"
-          links={services.slice(0, 5).map((s) => ({
+          links={services.map((s) => ({
             href: `/services/${s.slug}`,
             label: s.name,
           }))}
@@ -58,8 +80,18 @@ export default function Footer() {
           <p className="text-sm font-semibold uppercase tracking-wider text-slate-300">Contact</p>
           <ul className="mt-4 space-y-2.5 text-sm text-slate-400">
             <li>
-              <a href={`tel:${company.phone.replace(/\s/g, "")}`} className="transition-colors hover:text-accent">
-                {company.phone}
+              <a href="tel:+923492223336" className="transition-colors hover:text-accent">
+                +92 349 2223336
+              </a>
+            </li>
+            <li>
+              <a href="tel:+12148968568" className="transition-colors hover:text-accent">
+                +1 (214) 896-8568
+              </a>
+            </li>
+            <li>
+              <a href="tel:+18054242130" className="transition-colors hover:text-accent">
+                +1 (805) 424-2130
               </a>
             </li>
             <li>
@@ -68,6 +100,9 @@ export default function Footer() {
               </a>
             </li>
             <li className="text-slate-500">{company.location}</li>
+            <li className="text-slate-500">
+              US office: 26136 Veva Way, Calabasas, California 91302, USA
+            </li>
           </ul>
         </div>
       </div>
@@ -75,7 +110,21 @@ export default function Footer() {
       <div className="border-t border-white/5">
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-2 px-4 py-5 text-xs text-slate-600 sm:flex-row sm:px-6">
           <p>© {year} {company.name}. All rights reserved.</p>
-          <p>Built with Next.js — fast, secure, maintainable.</p>
+          <p className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
+            <Link href="/privacy" className="transition-colors hover:text-accent">
+              Privacy Policy
+            </Link>
+            <Link href="/terms" className="transition-colors hover:text-accent">
+              Terms of Service
+            </Link>
+            <Link href="/editorial-policy" className="transition-colors hover:text-accent">
+              Editorial Policy
+            </Link>
+            <Link href="/disclaimer" className="transition-colors hover:text-accent">
+              Disclaimer
+            </Link>
+            <CookieSettingsLink />
+          </p>
         </div>
       </div>
     </footer>

@@ -3,7 +3,9 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import Reveal from "@/components/Reveal";
 import VideoEmbed from "@/components/VideoEmbed";
-import { team } from "@/lib/data";
+import { posts, team } from "@/lib/data";
+import { postsByAuthor } from "@/lib/authors";
+import { readTimeOf } from "@/components/BlogList";
 
 export function generateStaticParams() {
   return team.map((m) => ({ slug: m.slug }));
@@ -13,6 +15,7 @@ export function generateMetadata({ params }: { params: { slug: string } }): Meta
   const member = team.find((m) => m.slug === params.slug);
   if (!member) return { title: "Team member not found" };
   return {
+    alternates: { canonical: `https://astolixgen.com/team/${member.slug}` },
     title: member.name,
     description: `${member.name} — ${member.role} at AstolixGen.`,
     openGraph: {
@@ -20,6 +23,11 @@ export function generateMetadata({ params }: { params: { slug: string } }): Meta
       description: `${member.name} — ${member.role}.`,
       url: `https://astolixgen.com/team/${member.slug}`,
       type: "profile",
+    },
+    twitter: {
+      card: "summary",
+      title: `${member.name} | AstolixGen`,
+      description: `${member.name} — ${member.role}.`,
     },
   };
 }
@@ -29,6 +37,7 @@ export default function TeamMemberPage({ params }: { params: { slug: string } })
   if (!member) notFound();
 
   const others = team.filter((m) => m.slug !== member.slug);
+  const articles = postsByAuthor(posts, member.slug);
 
   return (
     <>
@@ -40,9 +49,17 @@ export default function TeamMemberPage({ params }: { params: { slug: string } })
               ← Our team
             </Link>
             <div className="mt-8 flex items-center gap-5">
-              <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-accent/30 to-viol/30 font-display text-2xl font-bold text-white">
-                {member.initials}
-              </div>
+              {"photo" in member && member.photo ? (
+                <img
+                  src={member.photo}
+                  alt={member.name}
+                  className="h-20 w-20 shrink-0 rounded-2xl object-cover"
+                />
+              ) : (
+                <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-accent/30 to-viol/30 font-display text-2xl font-bold text-white">
+                  {member.initials}
+                </div>
+              )}
               <div>
                 <h1 className="font-display text-3xl font-bold tracking-tight text-white sm:text-4xl">
                   {member.name}
@@ -144,6 +161,7 @@ export default function TeamMemberPage({ params }: { params: { slug: string } })
 
         <Reveal delay={150}>
           <div className="mt-10 flex flex-wrap gap-3">
+            {"linkedin" in member && member.linkedin && (
             <a
               href={member.linkedin}
               target="_blank"
@@ -155,6 +173,7 @@ export default function TeamMemberPage({ params }: { params: { slug: string } })
               </svg>
               Connect on LinkedIn
             </a>
+            )}
             {"whatsapp" in member && member.whatsapp && (
               <a
                 href={member.whatsapp}
@@ -178,6 +197,37 @@ export default function TeamMemberPage({ params }: { params: { slug: string } })
         </Reveal>
       </section>
 
+      {/* Articles by this author */}
+      {articles.length > 0 && (
+        <section className="border-t border-white/5">
+          <div className="mx-auto max-w-3xl px-4 py-14 sm:px-6">
+            <Reveal>
+              <h2 className="font-display text-2xl font-bold text-white">
+                Articles by {member.name}
+              </h2>
+              <div className="mt-6 grid gap-4">
+                {articles.map((post) => (
+                  <Link
+                    key={post.slug}
+                    href={`/blog/${post.slug}`}
+                    className="card-border group block rounded-2xl p-5 transition-all hover:-translate-y-0.5 hover:border-accent/40"
+                  >
+                    <p className="text-xs text-slate-500">
+                      {post.category ? `${post.category} · ` : ""}
+                      {post.date} · {readTimeOf(post)}
+                    </p>
+                    <h3 className="mt-1.5 font-display text-base font-semibold text-white transition-colors group-hover:text-accent">
+                      {post.title}
+                    </h3>
+                    <p className="mt-1.5 text-sm leading-relaxed text-slate-400">{post.excerpt}</p>
+                  </Link>
+                ))}
+              </div>
+            </Reveal>
+          </div>
+        </section>
+      )}
+
       {/* Other members */}
       <section className="border-t border-white/5">
         <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6">
@@ -191,9 +241,17 @@ export default function TeamMemberPage({ params }: { params: { slug: string } })
                   href={`/team/${m.slug}`}
                   className="group flex items-center gap-4 rounded-xl border border-white/10 bg-white/[0.02] p-4 transition-colors hover:border-accent/50"
                 >
-                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-accent/30 to-viol/30 font-display text-sm font-bold text-white">
-                    {m.initials}
-                  </div>
+                  {"photo" in m && m.photo ? (
+                    <img
+                      src={m.photo}
+                      alt={m.name}
+                      className="h-12 w-12 shrink-0 rounded-xl object-cover"
+                    />
+                  ) : (
+                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-accent/30 to-viol/30 font-display text-sm font-bold text-white">
+                      {m.initials}
+                    </div>
+                  )}
                   <div>
                     <p className="font-semibold text-white group-hover:text-accent">{m.name}</p>
                     <p className="text-xs text-slate-500">{m.role}</p>

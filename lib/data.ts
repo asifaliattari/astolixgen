@@ -8,7 +8,7 @@ export const SITE_URL = "https://astolixgen.com";
 
 export const company = {
   name: "AstolixGen",
-  tagline: "AI, Automation & Digital Solutions",
+  tagline: "AI for Cleaner Seas and a Cooler Climate",
   heroHeadline: "AI. Automation. Software. IoT.",
   heroSubhead:
     "We build intelligent digital systems that connect AI, automation, software and the physical world.",
@@ -31,20 +31,19 @@ export const founder = {
   bio: [
     "Asif Ali is the Founder & CEO of AstolixGen and co-founder of BlackInkMotion. With 22+ years in IT and technical operations — including service in high-responsibility, mission-critical environments — he brings a rare mix of disciplined operations experience and hands-on modern technology skills.",
     "His work spans AI solutions, business automation, software development, data analytics and IoT concepts. At AstolixGen he focuses on practical, working systems: AI assistants that answer from your own documents, automations that remove repetitive work, dashboards that turn raw data into decisions, and IoT concepts that connect software to the physical world.",
-    "Asif is a Karachi City Hackathon winner and a recipient of the Tamgha-i-Khidmat, a distinguished service medal awarded by the Government of Pakistan.",
+    "Asif is a Karachi City Hackathon winner (2021) and a recipient of the Tamgha-e-Khidmat (Class III) (14 August 2025), a distinguished service medal awarded by the President of Pakistan.",
   ],
   certifications: [
     "Google Data Analytics",
     "Agentic AI Developer",
-    "Google Build With AI",
     "Cisco Networking Academy",
   ],
   achievements: [
-    "Tamgha-i-Khidmat — Distinguished Service Medal, Government of Pakistan",
-    "Karachi City Hackathon — Winner",
+    "Tamgha-e-Khidmat (Class III) — Distinguished Service Medal, awarded by the President of Pakistan (14 August 2025)",
+    "Karachi City Hackathon — Winner (2021)",
     "Google Local Guide — Level 7",
   ],
-  cofounders: ["Taha Ahmed", "Ishtiaq Khan", "Sharmeen Asif"],
+  cofounders: ["Taha Ahmed", "Ishtiaq Khan", "Sharmeen Asif", "Abdul Latif"],
 };
 
 /* ------------------------------- Services ------------------------------- */
@@ -56,11 +55,19 @@ export interface Service {
   description: string[]; // detail-page paragraphs
   offerings: string[];
   useCases: { title: string; detail: string }[];
+  process?: string[]; // ordered working steps (M4 improvement, 2026-11-03)
+  deliverables?: string[];
+  example?: { title: string; detail: string }; // illustrative example, never a past client
+  limitations?: string[];
+  image?: string;
+  imageCredit?: string;
 }
 
 export const services: Service[] = [
   {
     slug: "ai-solutions",
+    image: "/images/batch-b/services-ai-solutions.jpg",
+    imageCredit: "Photo: Sergei Magel/HNF (CC BY-SA 4.0)",
     name: "AI Solutions",
     short: "Practical AI systems — assistants, knowledge search and computer vision.",
     description: [
@@ -85,9 +92,33 @@ export const services: Service[] = [
           "Camera-based counting or presence detection for operations, safety or retail analytics — validated as a prototype before any hardware investment.",
       },
     ],
+    process: [
+      "Start with the problem, not the model: we map the decision or question the AI must serve, and what a good answer looks like.",
+      "Prototype on a small slice of your real documents or images, so you see real behaviour before committing to a full build.",
+      "Test against the cases you care about, including the ones where a wrong answer costs something, and document where the system is unreliable.",
+      "Ship with a human in the loop for anything irreversible, plus logs you can actually read.",
+    ],
+    deliverables: [
+      "A working prototype on your own documents or images",
+      "A short test report: what it got right, what it got wrong, and where it should not be trusted",
+      "Documentation of the setup, so any developer can extend it",
+      "A clear recommendation: build further, change scope, or stop",
+    ],
+    example: {
+      title: "Illustrative example — document Q&A, not a past client",
+      detail:
+        "A company with 200 pages of product manuals wants staff to find answers without reading whole documents. The prototype covers 20 pages first: staff ask questions in plain language and get answers with the source passage shown, so a wrong answer is visible instead of confident. Only if the prototype answers well does the full manual set follow.",
+    },
+    limitations: [
+      "AI answers can be wrong with confidence; we design for verification (sources shown, human approval) rather than pretending otherwise.",
+      "We do not build systems that make irreversible decisions without a human check.",
+      "Results depend on the quality of your documents or images; messy inputs need cleanup first, which is scoped honestly before we start.",
+    ],
   },
   {
     slug: "ai-automation-agents",
+    image: "/images/batch-b/services-ai-automation-agents.jpg",
+    imageCredit: "Photo: Nicolò Bertuccioli (CC BY-SA 4.0)",
     name: "AI Automation & Agents",
     short: "AI agents and workflow automation that remove repetitive work.",
     description: [
@@ -112,9 +143,33 @@ export const services: Service[] = [
           "Invoices, reports and notifications generated automatically from the data you already collect, using n8n pipelines you can inspect and extend.",
       },
     ],
+    process: [
+      "Map the workflow as it runs today, including the exceptions and the person who handles them.",
+      "Automate the data movement first — the form, the sheet, the notification — before adding any AI.",
+      "Add AI only where judgment or conversation is needed, with approval before anything irreversible.",
+      "Measure the outcome agreed at the start (hours saved, response time, missed leads) and hand over a workflow you can inspect and extend.",
+    ],
+    deliverables: [
+      "A mapped workflow with the automated steps and the human handoffs marked",
+      "Working n8n pipelines or agent setups you can inspect, not black boxes",
+      "A measurement baseline and a first-month check on the agreed outcome",
+      "Simple documentation: what runs, when, and who to call when it stops",
+    ],
+    example: {
+      title: "Illustrative example — lead handling, not a past client",
+      detail:
+        "A small business receives inquiries on WhatsApp at all hours. New inquiries get an instant reply, are qualified with a few questions, and land in a shared sheet — the same pattern as the use case on this page. The automation is judged on countable numbers: inquiries answered outside office hours, and how many reached a human the next morning — not on how clever the replies sound.",
+    },
+    limitations: [
+      "Automation cannot fix a broken process; if two people record the same sale differently, the workflow will faithfully reproduce the disagreement — cleanup comes first.",
+      "AI replies need oversight: we do not let an agent promise prices, refunds, or bookings without a rule or a human check.",
+      "WhatsApp and other platforms change their rules; automations built on them need occasional maintenance, which we state upfront.",
+    ],
   },
   {
     slug: "software-web-development",
+    image: "/images/batch-b/services-software-web-development.jpg",
+    imageCredit: "Photo: Markus Spiske (CC0)",
     name: "Software & Web Development",
     short: "Fast, modern websites and web applications built with Next.js.",
     description: [
@@ -139,9 +194,33 @@ export const services: Service[] = [
           "A single live view of sales, inventory or service tickets — replacing scattered spreadsheets and manual reports.",
       },
     ],
+    process: [
+      "Define the pages and the job each page must do, before any design work.",
+      "Build with Next.js and TypeScript in the open, so you can watch progress and any developer can extend the code.",
+      "Test on real phones and slow connections, not only on a fast office machine.",
+      "Launch with search basics in place (titles, descriptions, sitemap) and a handover note on how to update content.",
+    ],
+    deliverables: [
+      "A responsive, production-ready website or web application",
+      "Clean source code with no page-builder lock-in",
+      "Search foundations: titles, descriptions, sitemap, and mobile-first layout",
+      "A short handover: how to edit content and where everything lives",
+    ],
+    example: {
+      title: "Illustrative example — company website rebuild, not a past client",
+      detail:
+        "A business with a slow template site wants a site that loads fast on phones and ranks for its own name and services. The rebuild keeps the same pages and content, rebuilds them in Next.js, and is judged on load time on a mid-range phone and on whether contact inquiries arrive — not on design awards.",
+    },
+    limitations: [
+      "We do not promise search rankings or traffic numbers; SEO foundations help, but rankings depend on competition and content over time.",
+      "A website does not fix weak content: if the offer or the wording is unclear, a faster site only shows that faster.",
+      "Ongoing content updates and hosting costs are yours after launch unless a maintenance arrangement is agreed.",
+    ],
   },
   {
     slug: "data-analytics",
+    image: "/images/batch-b/services-data-analytics.jpg",
+    imageCredit: "Photo: Growthlakes (CC BY-SA 4.0)",
     name: "Data & Analytics",
     short: "From messy spreadsheets to Power BI dashboards and reporting systems.",
     description: [
@@ -167,9 +246,33 @@ export const services: Service[] = [
           "Keep entering data in the Sheets your team knows; we pipe it into live charts and alerts automatically.",
       },
     ],
+    process: [
+      "Start from the decision: which number, for whom, how often.",
+      "Clean one source of truth per dataset first — consistent formats, one header row, no hand-typed totals in the middle of tables.",
+      "Build the dashboard on the clean data, then automate the refresh so the numbers stay current without manual rebuilding.",
+      "Check the dashboard against the source data together with you, so you trust it before you rely on it.",
+    ],
+    deliverables: [
+      "Cleaned, structured datasets with one source of truth each",
+      "A live dashboard (Power BI or Sheets-based) with automated refresh",
+      "A short guide: where each number comes from and how to update it",
+      "An automated reporting routine (for example, a Monday-morning summary) where agreed",
+    ],
+    example: {
+      title: "Illustrative example — weekly reporting, not a past client",
+      detail:
+        "A small team rebuilds the same sales report every Monday from scattered sheets. The fix keeps data entry in the sheets the team already knows, pipes them into one dashboard, and sends a Monday summary automatically. You can feel the same idea right on this page with the Instant Dashboard demo: drop in your own spreadsheet and it builds KPIs and charts in your browser, without uploading anything to us.",
+    },
+    limitations: [
+      "A dashboard cannot fix disagreements in the underlying data: if two departments record the same sale differently, it will display the disagreement — cleanup comes first.",
+      "We do not promise specific savings or growth figures; the value is time saved and decisions made on current numbers, which we measure with you.",
+      "Power BI refresh has platform rules (for example, local workbooks need a gateway or a move to OneDrive or SharePoint); we state those before building, not after.",
+    ],
   },
   {
     slug: "iot-solutions",
+    image: "/images/batch-b/services-iot-solutions.jpg",
+    imageCredit: "Photo: U.S. Department of Agriculture (Public domain)",
     name: "IoT Solutions",
     short: "Sensor-based monitoring that connects software to the physical world.",
     description: [
@@ -194,9 +297,33 @@ export const services: Service[] = [
           "Continuous tracking of key air-quality indicators in offices or classrooms, with alerts when thresholds are crossed.",
       },
     ],
+    process: [
+      "Start smaller than you think: one location, three measurements, one alert that reaches a person who can act.",
+      "Prototype with widely available parts (for example, an ESP32-class microcontroller and the sensors the job needs) and prove it survives real weather, dust, and power cuts.",
+      "Stream readings over MQTT into a dashboard with alerts, and log the data so routines can be judged on evidence.",
+      "Review the pilot on decisions changed, not charts produced, before expanding to a second location.",
+    ],
+    deliverables: [
+      "A monitoring pilot at one location, with named measurements and one working alert",
+      "A dashboard with live readings, thresholds, and logged history",
+      "A pilot review: what stayed online, what alerts fired, what decisions changed",
+      "An honest recommendation: expand, change, or stop",
+    ],
+    example: {
+      title: "Illustrative example — classroom air quality, not a past deployment",
+      detail:
+        "A classroom gets a monitor showing CO2 and particulate readings, so opening windows at break time becomes a routine instead of a guess, and the logged data shows whether the routine works. The same pattern fits a cold-storage room protecting medicine or a fish farm watching oxygen: measure, make it visible, alert early. These are pilot concepts at R&D stage, not deployed production systems.",
+    },
+    limitations: [
+      "Our IoT work is at R&D and pilot-concept stage: we scope and build pilots you can evaluate; we do not claim deployed production systems.",
+      "Sensors need power, connectivity, and calibration; a pilot in one room does not prove a system across a farm or a building.",
+      "The value is in acting on the data; if alerts reach nobody who can act, more sensors will not help, and we will say so.",
+    ],
   },
   {
     slug: "ai-creative-studio",
+    image: "/images/batch-b/services-ai-creative-studio.jpg",
+    imageCredit: "Photo: Ntchi (CC BY 4.0)",
     name: "AI Creative Studio",
     short: "AI-assisted video, animation and brand content.",
     description: [
@@ -221,9 +348,33 @@ export const services: Service[] = [
           "A repeatable monthly workflow that turns your updates and offers into polished short-form video content.",
       },
     ],
+    process: [
+      "Agree the script and the message first; visuals serve the message, not the other way round.",
+      "Produce a short draft early so direction can be corrected cheaply, before full production.",
+      "Direct and edit with human judgment: AI generates material, a human chooses, cuts, and checks it.",
+      "Deliver in the formats each platform needs, with the project files organised for reuse.",
+    ],
+    deliverables: [
+      "A finished video or animation in the agreed length and formats",
+      "Script and voiceover as approved by you",
+      "Source project files and assets, organised for future edits",
+      "A reuse plan: which pieces can be cut into shorter social versions",
+    ],
+    example: {
+      title: "Illustrative example — product explainer, not a past client",
+      detail:
+        "A business wants a 60–90 second video showing what its product does. The script states one problem, one solution, and one next step; the visuals demonstrate the product rather than describing it in abstract terms; the voiceover is approved before the final edit. The result is judged on whether a viewer understands the product after one watch, not on how many effects it contains.",
+    },
+    limitations: [
+      "AI-generated media can look polished while getting details wrong (hands, text, logos); we check outputs frame by frame for anything that must be exact.",
+      "We do not claim broadcast quality or cinema production; the offer is professional short-form content at a lower cost and time than traditional production.",
+      "Music, voice, and footage rights are confirmed before delivery; anything we cannot license, we do not ship.",
+    ],
   },
   {
     slug: "ai-education-training",
+    image: "/images/batch-b/services-ai-education-training.jpg",
+    imageCredit: "Photo: Adebukola3ee (CC BY-SA 4.0)",
     name: "AI Education & Training",
     short: "Practical AI workshops for teams, companies and schools.",
     description: [
@@ -248,6 +399,28 @@ export const services: Service[] = [
           "Practical sessions helping educators use AI for lesson planning, assessment support and classroom administration.",
       },
     ],
+    process: [
+      "Start from what participants actually do day to day, not from a generic syllabus.",
+      "Teach with real tools and real workflows: participants practise on their own tasks during the session.",
+      "Cover limits honestly alongside capabilities — including verification, privacy, and where AI answers must be checked.",
+      "Leave behind exercises and a short guide so the learning survives after the workshop ends.",
+    ],
+    deliverables: [
+      "A workshop matched to the participants' real work (foundations to applied)",
+      "Hands-on exercises using the tools participants will actually use",
+      "A take-home guide: what to use, what to check, and what not to hand to AI",
+      "A short feedback summary: what landed, what needs a follow-up session",
+    ],
+    example: {
+      title: "Illustrative example — team onboarding, not a past client",
+      detail:
+        "A non-technical team wants to use AI in daily work without guessing. A one- or two-day workshop walks them through their own tasks — drafting, summarising, checking AI output — and ends with each person having used the tools on a real piece of their own work, plus a guide for what to verify before trusting an answer.",
+    },
+    limitations: [
+      "A workshop does not make anyone an AI expert; it builds confident, careful use of specific tools for specific tasks.",
+      "We teach verification as a core skill, because AI output — including arithmetic and references — must be checked before it is trusted.",
+      "Training does not replace policy: organisations still need their own rules on what data may go into AI tools, and we help draft the questions, not impose the answers.",
+    ],
   },
 ];
 
@@ -261,11 +434,15 @@ export interface Project {
   body: string[];
   tags: string[];
   highlights: string[];
+  image?: string;
+  imageCredit?: string;
 }
 
 export const projects: Project[] = [
   {
     slug: "agrisense-iot-concept",
+    image: "/images/batch-b/projects-agrisense-iot-concept.jpg",
+    imageCredit: "Photo: U.S. Department of Agriculture (Public domain)",
     title: "AgriSense IoT Concept",
     status: "R&D Concept",
     summary:
@@ -285,13 +462,15 @@ export const projects: Project[] = [
   },
   {
     slug: "whatsapp-business-automation",
+    image: "/images/batch-b/projects-whatsapp-business-automation.jpg",
+    imageCredit: "Photo: Nenad Stojkovic (CC BY 2.0)",
     title: "WhatsApp Business Automation",
-    status: "Prototype",
+    status: "Concept",
     summary:
-      "A working prototype: AI + WhatsApp + automation + Google Sheets for instant lead handling, day or night.",
+      "A concept in development: AI + WhatsApp + automation + Google Sheets for instant lead handling, day or night.",
     body: [
-      "This prototype demonstrates an end-to-end automated lead pipeline. When a customer messages on WhatsApp, an AI agent responds instantly, asks a few qualifying questions, and records the structured lead in Google Sheets — ready for the sales team each morning.",
-      "Built with conversational AI and workflow automation (n8n-style pipelines), the prototype is designed to be adapted to real businesses: appointment booking, FAQ handling, order intake and follow-up reminders are all natural extensions.",
+      "This concept describes an end-to-end automated lead pipeline. When a customer messages on WhatsApp, an AI agent responds instantly, asks a few qualifying questions, and records the structured lead in Google Sheets — ready for the sales team each morning.",
+      "Planned with conversational AI and workflow automation (n8n-style pipelines), the concept is designed to be adapted to real businesses: appointment booking, FAQ handling, order intake and follow-up reminders are all natural extensions.",
       "We're developing this into a deployable service for small businesses that live on WhatsApp. Talk to us if you want it adapted for your business.",
     ],
     tags: ["AI Agents", "WhatsApp", "n8n", "Google Sheets"],
@@ -304,6 +483,8 @@ export const projects: Project[] = [
   },
   {
     slug: "ai-creative-production",
+    image: "/images/batch-b/projects-ai-creative-production.jpg",
+    imageCredit: "Photo: Patrick Roque (CC BY-SA 4.0)",
     title: "AI Creative Production",
     status: "Concept",
     summary:
@@ -325,59 +506,8 @@ export const projects: Project[] = [
 
 /* --------------------------------- Blog --------------------------------- */
 
-export interface BlogPost {
-  slug: string;
-  title: string;
-  excerpt: string;
-  date: string;
-  readTime: string;
-  body: string[];
-}
-
-export const posts: BlogPost[] = [
-  {
-    slug: "automate-first-ai-second",
-    title: "Why Small Businesses Should Automate First, AI Second",
-    excerpt:
-      "AI gets the headlines, but automation pays the bills. Here's the order of operations we'd recommend to any small business.",
-    date: "2026-09-20",
-    readTime: "4 min read",
-    body: [
-      "Every week a new AI tool promises to transform your business. But walk into most small companies and you'll find the real bottleneck isn't a lack of intelligence — it's repetitive manual work. Copying data between apps. Chasing invoices. Answering the same five questions on WhatsApp fifty times a day.",
-      "That's why we recommend automating first. Workflow automation — connecting the tools you already use so data moves itself — delivers measurable returns in weeks, not quarters. An automated lead pipeline or a self-updating report is unglamorous, but it frees hours every single week.",
-      "AI comes second, layered on top of clean automated workflows. An AI agent that replies to customers is ten times more useful when it can actually look up orders, book appointments and log data — and all of that is automation, not AI.",
-      "The practical sequence: map your most repetitive weekly tasks, automate the data movement, then add AI where judgment or conversation is needed. Businesses that do it in this order get faster wins and spend less — because they're not paying for AI to do work that a simple workflow could have done for free.",
-    ],
-  },
-  {
-    slug: "ai-iot-monitoring-physical-world",
-    title: "AI + IoT: Monitoring the Physical World",
-    excerpt:
-      "Software ate the office. Now sensors and AI are coming for the field, the factory floor and the classroom.",
-    date: "2026-09-05",
-    readTime: "5 min read",
-    body: [
-      "For thirty years, software lived on screens. IoT changes that: cheap sensors now measure temperature, humidity, soil moisture, air quality and machine vibration continuously — and AI turns that stream of numbers into decisions.",
-      "The pattern is always the same: sense, stream, alert, learn. Sensors collect data, a pipeline streams it to a dashboard, thresholds trigger alerts, and over time AI models learn what's normal — so they can flag what's not, before a human would notice.",
-      "Two areas we're actively exploring illustrate the range. In smart agriculture, soil and environment sensors can guide irrigation timing and catch crop stress early — meaningful for water-scarce regions. Indoors, continuous air-quality monitoring in offices and classrooms turns an invisible health factor into a visible, manageable metric.",
-      "The honest caveat: IoT is still harder than software. Sensors need power, connectivity and calibration; data needs cleaning. That's why we prototype first and scale later. But the direction is clear — the businesses that instrument their physical world will out-decide the ones that don't.",
-    ],
-  },
-  {
-    slug: "spreadsheets-to-dashboards",
-    title: "From Spreadsheets to Dashboards: A Practical Path",
-    excerpt:
-      "You don't need to abandon Excel to get real analytics. Here's how to evolve without breaking what works.",
-    date: "2026-08-18",
-    readTime: "4 min read",
-    body: [
-      "Almost every small business runs on spreadsheets, and that's fine — spreadsheets are the most successful data tool in history. The problem isn't Excel; it's the manual work around it: copying, reconciling, rebuilding the same weekly report by hand.",
-      "The practical path has three stages. First, clean up: one source of truth per dataset, consistent formats, no merged-cell chaos. Second, automate the plumbing: scheduled imports, scripted transformations, self-updating summary sheets. Third, visualize: connect the clean data to a live dashboard so the numbers are always current.",
-      "Notice what's missing from that list: a big-bang migration to expensive software. Most teams should keep entering data in the Sheets they know and let automation do the rest. A dashboard that reads from your existing sheets beats a fancy platform nobody updates.",
-      "When do you outgrow this? When you need multiple people editing safely, audit trails, or real-time data from many sources. Until then, the spreadsheet-to-dashboard path gives you 80% of the value at a fraction of the cost — and it keeps your team productive the whole way.",
-    ],
-  },
-];
+export { posts } from "./posts";
+export type { BlogPost } from "./posts";
 
 /* ------------------------------ Process steps ---------------------------- */
 
@@ -460,7 +590,7 @@ export const impactStories = [
     kicker: "ITCN Asia 2026 · Karachi",
     title: "Pakistan's Biggest Tech & AI Exhibition",
     description:
-      "AstolixGen at ITCN Asia 2026 in Karachi — Pakistan's biggest technology and AI exhibition — connecting with the country's tech community, including a visit with Rehan Allahwala.",
+      "AstolixGen at ITCN Asia 2026 in Karachi — one of Pakistan's largest technology and AI exhibitions — connecting with the country's tech community, including a visit with Rehan Allahwala.",
     youtubeId: "31ureB0omfc",
   },
   {
@@ -492,11 +622,11 @@ export const team = [
     bio: [
       "Asif Ali is the Founder & CEO of AstolixGen and co-founder of BlackInkMotion. With 22+ years in IT and technical operations — including service in the Pakistan Navy in high-responsibility, mission-critical environments — he brings a rare mix of disciplined operations experience and hands-on modern technology skills.",
       "His work spans AI solutions, business automation, software development, data analytics and IoT concepts. At AstolixGen he focuses on practical, working systems: AI assistants that answer from your own documents, automations that remove repetitive work, dashboards that turn raw data into decisions, and technology that reaches underserved communities.",
-      "Asif is a Karachi City Hackathon winner and a recipient of the Tamgha-i-Khidmat, a distinguished service medal awarded by the Government of Pakistan. He is also a Google Local Guide (Level 7) and holds certifications in Google Data Analytics, Agentic AI Development, Google Build With AI, and Cisco Networking Academy.",
+      "Asif is a Karachi City Hackathon winner (2021) and a recipient of the Tamgha-e-Khidmat (Class III) (14 August 2025), a distinguished service medal awarded by the President of Pakistan. He is also a Google Local Guide (Level 7) and holds certifications in Google Data Analytics, Agentic AI Development, and Cisco Networking Academy.",
     ],
     highlights: [
-      "Tamgha-i-Khidmat — Distinguished Service Medal, Government of Pakistan",
-      "Karachi City Hackathon — Winner",
+      "Tamgha-e-Khidmat (Class III) — Distinguished Service Medal, awarded by the President of Pakistan (14 August 2025)",
+      "Karachi City Hackathon — Winner (2021)",
       "22+ years in IT & technical operations",
     ],
   },
@@ -540,7 +670,7 @@ export const team = [
     initials: "SA",
     spotlight: {
       kicker: "Research desk",
-      title: "From curious student to published researcher",
+      title: "From curious student to AI researcher",
       intro:
         "Sharmeen's corner of AstolixGen is research: asking sharp questions, testing ideas properly, and publishing so others can build on the work. This is her field guide for anyone who wants to follow that path — students especially.",
       sections: [
@@ -598,12 +728,12 @@ export const team = [
     },
     bio: [
       "Sharmeen Asif is a co-founder of AstolixGen, bringing academic depth in artificial intelligence to the team's practical work.",
-      "She is pursuing her MS in Artificial Intelligence at Bahria University, Karachi, and is actively engaged in research and publications — keeping AstolixGen's solutions grounded in current science, not just current hype.",
+      "She is pursuing her MS in Artificial Intelligence at Bahria University, Karachi, and is actively engaged in research — keeping AstolixGen's solutions grounded in current science, not just current hype.",
       "Her research perspective shapes how AstolixGen evaluates new AI techniques and translates them into systems that work reliably for real clients and real communities.",
     ],
     highlights: [
       "MS Artificial Intelligence — Bahria University, Karachi",
-      "Active in AI research & publications",
+      "Active in AI research",
     ],
   },
   {
@@ -618,5 +748,48 @@ export const team = [
       "He shares AstolixGen's founding mission: honest, working technology — and carrying AI and IT education to the communities that need it most.",
     ],
     highlights: ["Co-founder & HR Manager, AstolixGen", "Thalassemia awareness volunteer"],
+  },
+  {
+    slug: "abdul-latif",
+    name: "Abdul Latif",
+    role: "Co-Founder & Director of International Operations, AstolixGen",
+    initials: "AL",
+    bio: [
+      "Abdul Latif is the Co-Founder and Director of International Operations at AstolixGen, bringing approximately 30 years of business experience in business operations, Business Process Outsourcing (BPO), e-commerce, business strategy, client relationship management, and professional meeting coordination.",
+      "With extensive practical knowledge of business development and operational management, Abdul plays an important role in supporting AstolixGen's international growth, building strategic partnerships, and identifying new business opportunities across the United States and global markets.",
+      "His responsibilities include developing relationships with international clients and business partners, coordinating meetings and business negotiations, exploring e-commerce opportunities, identifying outsourcing partnerships, and supporting strategies for sustainable business expansion.",
+      "Abdul also helps bridge the gap between business requirements and technology solutions by connecting organizations with AstolixGen's capabilities in Artificial Intelligence (AI), IT services, software development, automation, Internet of Things (IoT), and digital transformation. His goal is to help build lasting partnerships and support the company's growth across the United States and other international markets.",
+      "USA & International Operations — Phone: +1 (805) 424-2130 · Office: 26136 Veva Way, Calabasas, California 91302, USA.",
+    ],
+    highlights: [
+      "International Business Operations",
+      "Business Development and Strategic Partnerships",
+      "BPO and Outsourcing Opportunities",
+      "E-commerce Business Strategy",
+      "Client Relationship Management",
+      "Business Meetings and Negotiations",
+      "International Market Expansion",
+      "Commercial Strategy and Growth Opportunities",
+      "Technology Business Partnerships",
+      "Digital Transformation and AI Business Opportunities",
+    ],
+  },
+  {
+    slug: "muhammad-arib",
+    name: "Muhammad Arib",
+    role: "GenZ Leader · Video Animator · Company Tool Promoter, AstolixGen",
+    initials: "MA",
+    photo: "/team/muhammad-arib.jpg",
+    bio: [
+      "Muhammad Arib is a creative and energetic member of the AstolixGen team, bringing fresh ideas, creativity, and a Gen Z perspective to the company. As a GenZ Leader, he helps connect young talent with innovative ideas and digital opportunities.",
+      "With his skills in video animation, he contributes to creating engaging visual content that communicates ideas effectively. He also promotes AstolixGen's digital tools and solutions, helping people discover how technology and AI-powered innovations can make their work easier and more productive.",
+      "At AstolixGen, Muhammad Arib represents the creativity, energy, and innovative mindset of the next generation.",
+      "Connect with innovation. Create with creativity. Grow with AstolixGen.",
+    ],
+    highlights: [
+      "GenZ Leader — connecting young talent with digital opportunities",
+      "Video animation — engaging visual content",
+      "Promoting AstolixGen's digital tools and AI-powered solutions",
+    ],
   },
 ];

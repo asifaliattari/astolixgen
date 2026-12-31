@@ -1,0 +1,411 @@
+trained with bipartite matching loss. Performance matched Faster R-CNN with a dramatically simpler pipeline. DETR matters for this book because it shows the <em>decoder</em> (Chapter 6) working outside language: queries attending to image features via cross-attention is exactly translation's cross-attention, pointed at pixels. When your domain has "find all instances of X," DETR-style query decoding is a baseline worth knowing.</p>
+<h3 id="video-and-audio-the-same-trick-new-tokenizers">Video and audio: the same trick, new tokenizers</h3>
+<p><strong>Video (TimeSformer, Bertasius et al., 2021):</strong> cut video into space-time patches (tubes spanning a few frames), embed each as a token, and run divided attention — spatial attention within frames plus temporal attention across frames. The divided design keeps cost manageable while letting the model track motion. Conceptually it's ViT plus a time axis — another instance of "tokenize everything."</p>
+<p><strong>Audio:</strong> convert sound to a spectrogram (time × frequency image) and patch it like ViT — the <strong>Audio Spectrogram Transformer</strong> does exactly this for sound classification. Or tokenize raw waveforms into frames. Speech recognition's transformer models (e.g., wav2vec 2.0's transformer layers over learned audio features) follow the same pattern: find the right tokenization, then attention does the rest. If your domain has a signal with time and frequency structure, spectrogram-patching is the first baseline to try.</p>
+<h3 id="cls-token-vs-global-average-pooling-a-design-choice">[CLS] token vs. global average pooling: a design choice</h3>
+<p>ViT classifies from the [CLS] token, but an alternative is <strong>global average pooling</strong> — averaging all patch representations. Which is better? Studies find them close, with small edges depending on the task: [CLS] gives the model a dedicated "summary slot" with its own learned behavior (its attention pattern often highlights foreground objects), while average pooling is simpler and has no extra parameters. Some modern variants drop [CLS] entirely in favor of pooling plus a small attention-based aggregator. The takeaway for your projects: the aggregation choice is a legitimate ablation — try both, report both, and don't treat the original paper's choice as sacred.</p>
+<p><strong>For your research:</strong> ViT makes vision research accessible without CNN expertise. If your field has images (medical scans, crop photos, satellite tiles, industrial defects), the fastest path to a result is: take a pretrained ViT, fine-tune on your labeled images, and compare against the previous best method. That's a baseline paper. The <em>interesting</em> paper asks what the patches should be: for satellite imagery, should patches respect geographic scale? For medical scans, should the [CLS] token be replaced by region-aware pooling? Tokenization choices are domain knowledge meeting architecture — exactly where student contributions live.</p>
+<p><strong>Key takeaways:</strong>
+- ViT splits images into patches, embeds each as a token, and runs a standard transformer encoder.
+- A [CLS] token's final state serves as the image representation for classification.
+- ViT needs large data (or pretraining) because it must learn locality that CNNs assume; with enough data it matches or beats CNNs.
+- Attention heads rediscover local-to-global processing emergently.
+- The "tokenize anything" principle extends transformers to audio, video, time series, proteins, and multimodal data.</p>
+<hr />
+<h2 id="chapter-9-efficient-variants-taming-quadratic-attention">Chapter 9: Efficient Variants — Taming Quadratic Attention</h2>
+<p>Standard self-attention costs O(n²): with n tokens, the attention matrix has n² entries. For n = 512, that's 262,144 — trivial. For n = 32,768 (a long document, a high-resolution image, a genome snippet), it's over a billion — impossible. This chapter surveys the main ideas for making attention cheaper. Concept level only: you should understand <em>what each method sacrifices and keeps</em>, not their proofs.</p>
+<h3 id="why-n2-hurts-time-and-memory">Why n² hurts: time and memory</h3>
+<p>Two costs grow quadratically:
+- <strong>Compute:</strong> the QK^T multiplication does n²·d operations.
+- <strong>Memory:</strong> storing the n×n weight matrix (per head, per layer) for the backward pass.</p>
+<p>For long sequences, memory usually breaks first. Every method below attacks one or both.</p>
+<h3 id="idea-1-low-rank-approximation-linformer">Idea 1: low-rank approximation — Linformer</h3>
+<p><strong>Observation:</strong> the n×n attention matrix is often effectively low-rank — its information can be captured with far fewer than n dimensions. <strong>Linformer</strong> (Wang et al., 2020) projects the keys and values from length n down to a smaller length k (e.g., k = 256) with learned linear projections, <em>before</em> attention. The attention matrix becomes n×k instead of n×n: cost O(n·k), linear in n.</p>
+<ul>
+<li><strong>Keeps:</strong> exact softmax attention, just on compressed keys/values.</li>
+<li><strong>Sacrifices:</strong> the projection is learned per task; very long-range fine detail can blur.</li>
+<li><strong>Best for:</strong> long documents where approximate global context suffices.</li>
+</ul>
+<h3 id="idea-2-kernel-approximation-performer">Idea 2: kernel approximation — Performer</h3>
+<p><strong>Observation:</strong> softmax attention can be rewritten using a kernel trick: softmax(QK^T) = φ(Q)·φ(K)^T for a suitable (infinite-dimensional) feature map φ. <strong>Performer</strong> (Choromanski et al., 2021) approximates φ with random features (<strong>FAVOR+</strong>), computing attention in O(n) without ever forming the n×n matrix — it multiplies in a different order: (φ(Q)·(φ(K)^T·V)).</p>
+<ul>
+<li><strong>Keeps:</strong> unbiased approximation of full attention; linear time <em>and</em> memory.</li>
+<li><strong>Sacrifices:</strong> randomness introduces variance; needs enough random features for quality.</li>
+<li><strong>Best for:</strong> very long sequences where you need the full attention pattern approximately.</li>
+</ul>
+<h3 id="idea-3-exact-attention-smarter-memory-flashattention">Idea 3: exact attention, smarter memory — FlashAttention</h3>
+<p><strong>Observation:</strong> the n² matrix doesn't need to be <em>stored</em> — it can be recomputed in blocks. GPUs have small, blazing-fast on-chip memory (SRAM) and large, slower memory (HBM). Standard attention writes the whole n×n matrix to slow memory. <strong>FlashAttention</strong> (Dao et al., 2022) tiles the computation: it loads blocks of Q, K, V into fast memory, computes partial softmax with running statistics (a numerically careful online softmax), and never materializes the full matrix.</p>
+<ul>
+<li><strong>Keeps:</strong> <em>exact</em> attention — bit-identical results to standard, no approximation at all.</li>
+<li><strong>Sacrifices:</strong> nothing in quality; it's purely an engineering win (though implementation is intricate).</li>
+<li><strong>Best for:</strong> everything — it became the default in modern training within a year.</li>
+</ul>
+<p>FlashAttention's lesson is profound: sometimes the bottleneck isn't the math, it's the <em>memory hierarchy</em>. An algorithms-plus-systems view beats a pure-math view.</p>
+<h3 id="idea-4-sparsity-attend-to-less">Idea 4: sparsity — attend to less</h3>
+<p><strong>Observation:</strong> most attention weights are near zero anyway — why compute them? Sparse methods restrict each token to attend to a subset: local windows (neighbors), strided patterns (every k-th token), or learned clusters. Longformer-style models combine local windows with a few global tokens that everyone attends to.</p>
+<ul>
+<li><strong>Keeps:</strong> exact computation on the chosen pattern.</li>
+<li><strong>Sacrifices:</strong> patterns are hand-designed or learned; a token can't reach an unexpected distant token outside its pattern.</li>
+<li><strong>Best for:</strong> long documents with natural local structure plus a few global anchors.</li>
+</ul>
+<h3 id="idea-5-recurrence-strikes-back-state-space-models-briefly">Idea 5: recurrence strikes back — state-space models (briefly)</h3>
+<p>A newer family (state-space models like Mamba) returns to recurrence but with a parallelizable formulation: compress the past into a fixed-size state updated by a learned linear recurrence, computable in O(n) with a parallel scan. They trade attention's direct long-range links for linear scaling. Whether they displace transformers is open — but knowing they exist keeps your literature review honest.</p>
+<h3 id="how-to-choose-practical-map">How to choose (practical map)</h3>
+<table>
+<thead>
+<tr>
+<th>Situation</th>
+<th>Consider</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Training long-context models today</td>
+<td>FlashAttention (exact, default choice)</td>
+</tr>
+<tr>
+<td>Extremely long sequences, approximation OK</td>
+<td>Performer / Linformer-style</td>
+</tr>
+<tr>
+<td>Long documents with local structure</td>
+<td>Sparse / windowed attention</td>
+</tr>
+<tr>
+<td>Limited GPU memory at inference</td>
+<td>KV-cache quantization, FlashAttention</td>
+</tr>
+<tr>
+<td>Research novelty</td>
+<td>Combine ideas: sparse + low-rank hybrids are still being explored</td>
+</tr>
+</tbody>
+</table>
+<h3 id="the-memory-math-that-motivates-everything">The memory math that motivates everything</h3>
+<p>Attention memory for one head, one layer, float32 (4 bytes per number), storing the n×n weight matrix:</p>
+<table>
+<thead>
+<tr>
+<th>n (tokens)</th>
+<th>n² entries</th>
+<th>Memory</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>512</td>
+<td>262K</td>
+<td>~1 MB</td>
+</tr>
+<tr>
+<td>4,096</td>
+<td>16.8M</td>
+<td>~67 MB</td>
+</tr>
+<tr>
+<td>16,384</td>
+<td>268M</td>
+<td>~1.1 GB</td>
+</tr>
+<tr>
+<td>32,768</td>
+<td>1.07B</td>
+<td>~4.3 GB</td>
+</tr>
+<tr>
+<td>131,072</td>
+<td>17.2B</td>
+<td>~69 GB</td>
+</tr>
+</tbody>
+</table>
+<p>Multiply by heads × layers (e.g., 12 heads × 12 layers = 144×) and add gradients, and you see why 32k-context training needs either serious hardware or FlashAttention's tiling (which avoids storing the matrix at all). Keep this table in mind whenever someone proposes "just use longer context" — context length is a <em>systems</em> problem as much as a modeling one.</p>
+<h3 id="sparse-patterns-longformer-style-detail">Sparse patterns: Longformer-style detail</h3>
+<p>The most successful sparse recipe combines two patterns:</p>
+<ul>
+<li><strong>Sliding window:</strong> each token attends to w neighbors on each side (w = 512 typical). Cost O(n·w) — linear. Captures local structure, which dominates in documents.</li>
+<li><strong>Global tokens:</strong> a few special tokens (like [CLS], or task-chosen ones such as question tokens in QA) attend to <em>everything</em> and are attended by everything. They act as information hubs: local windows feed them, they broadcast globally.</li>
+</ul>
+<p>This combination preserves O(n) scaling while keeping a global communication channel — most of attention's practical power with a fraction of its cost. The design lesson: you don't need every pair; you need <em>local detail plus global hubs</em>.</p>
+<h3 id="benchmarking-efficiency-honestly-mini-guide">Benchmarking efficiency honestly (mini-guide)</h3>
+<p>If you evaluate an efficient method, report all four numbers or reviewers will (rightly) complain:</p>
+<ol>
+<li><strong>Quality</strong> on the real task (perplexity, BLEU, accuracy) — not just attention-matrix reconstruction error.</li>
+<li><strong>Peak memory</strong> during training <em>and</em> inference (they differ — inference can use the KV cache tricks).</li>
+<li><strong>Wall-clock time</strong> per step / per generated token on named hardware.</li>
+<li><strong>Maximum sequence length</strong> that fits on that hardware.</li>
+</ol>
+<p>And always include two baselines: standard attention (the quality ceiling) and FlashAttention (the exact-but-fast challenger). A method that beats standard attention's memory but loses to FlashAttention's speed is a partial win — say so plainly.</p>
+<h3 id="state-space-models-the-challenger-concretely">State-space models: the challenger, concretely</h3>
+<p>Models like Mamba replace attention with a <strong>selective state-space recurrence</strong>: a hidden state h_t = A·h_{t−1} + B·x_t, where A, B (and the selectivity) are input-dependent and learned. Because the recurrence is linear, it can be computed with a parallel scan in O(n) — no n² matrix. The "selective" part lets the model decide what to remember or forget per token, recovering some of attention's content-awareness. Trade-off: the state is fixed-size (a compression bottleneck, echoing Chapter 1's RNN limits), while attention keeps the full history. Current status: competitive on long sequences, not yet dominant. For students, they're a healthy reminder that the architecture search isn't over — and a great "related work" section addition showing you know the frontier.</p>
+<h3 id="choosing-under-constraints-three-scenarios">Choosing under constraints: three scenarios</h3>
+<ul>
+<li><strong>You have one 24GB GPU and 8k-token documents:</strong> FlashAttention + gradient accumulation. Exact, simple, no quality risk.</li>
+<li><strong>You have 100k-token genomes and approximation is acceptable:</strong> Performer or Linformer-style; validate quality loss on your metric before committing.</li>
+<li><strong>You're deploying on a phone:</strong> distilled small model + sparse attention + quantized KV cache. Stack the wins.</li>
+</ul>
+<h3 id="linformer-detail-the-projection-idea">Linformer detail: the projection idea</h3>
+<p>Linformer's core claim is empirical: the n×n attention matrix is effectively <strong>low-rank</strong> — its rows live near a k-dimensional subspace with k ≪ n (k=256 works for n=4096 in their experiments). So project keys and values down before attention: K' = E·K and V' = F·V, where E, F are learned k×n matrices. Attention becomes softmax(QK'^T/√d)·V' with an n×k score matrix — O(n·k) time and memory. The projections are learned per layer (sometimes shared across heads). Caveat for your benchmarks: the low-rank assumption holds well for <em>trained</em> models on natural data but can break for synthetic tasks with deliberately high-rank structure — which is exactly the kind of "where approximations break" finding (Chapter 9's research box) that makes a good paper.</p>
+<h3 id="performer-detail-the-favor-intuition">Performer detail: the FAVOR+ intuition</h3>
+<p>Softmax attention can be written as a kernel: softmax(q·k) relates to φ(q)·φ(k) for a feature map φ. The Performer approximates φ with <strong>random features</strong> — random projections followed by a nonlinearity — so that E[φ(q)·φ(k)] equals the true softmax kernel (<strong>unbiased</strong> approximation). Then attention regroups: instead of forming (QK^T)V, compute Q'(K'^T V) — multiply K'^T·V first (d×d-ish), then by Q'. No n×n matrix ever exists: O(n) time and memory. More random features = lower variance = closer to exact. The price is randomness itself: two runs differ slightly, and quality needs enough features. It's the classic approximation trade — error bars included.</p>
+<h3 id="flashattention-23-and-pytorch-sdpa-what-to-actually-use">FlashAttention 2/3 and PyTorch SDPA: what to actually use</h3>
+<p>FlashAttention 2 (Dao, 2023) refined the tiling for newer GPUs (better parallelism, ~2× faster than v1); v3 targets Hopper-architecture specifics. You don't need to track versions — <strong>PyTorch's <code>scaled_dot_product_attention</code> (SDPA)</strong> and Hugging Face's <code>attn_implementation="sdpa"</code> automatically dispatch to the best available backend (FlashAttention, memory-efficient attention, or math fallback) for your GPU. Practical rule: write standard attention code, enable SDPA, and let the library choose. Only reach for explicit efficient-attention <em>research</em> code when your sequences exceed what SDPA handles — which, with FlashAttention under the hood, is now very long indeed.</p>
+<h3 id="training-vs-inference-where-n2-bites-differently">Training vs. inference: where n² bites differently</h3>
+<p><strong>Training</strong> must store activations for backprop — the n² matrix per head per layer is the memory wall (Chapter 9's table). <strong>Inference</strong> is kinder: with the KV cache, each generated token attends over cached keys in O(n) memory per step — but the <em>compute</em> per step still grows with n, so generating token 10,000 costs 10,000× the attention work of token 1. Long-context serving is therefore compute-bound at generation time and memory-bound (KV cache) at rest. This split explains the two optimization industries: FlashAttention-style kernels for training, KV-cache quantization and eviction policies for serving. Know which bottleneck your project faces before picking tools.</p>
+<h3 id="picking-k-and-the-number-of-features-practical-guidance">Picking k and the number of features: practical guidance</h3>
+<p>Approximation methods have knobs — here's how practitioners set them:</p>
+<ul>
+<li><strong>Linformer's k:</strong> start at 256 for sequences up to ~4k tokens; scale k slowly with n (the theory suggests k grows logarithmically-ish with n for fixed error). Validate on your task metric, not on matrix reconstruction error — a method can approximate the matrix poorly yet score well if the lost detail was noise.</li>
+<li><strong>Performer's random features:</strong> more features = less variance. Start with d·log(d)-ish features (a few hundred) and increase until validation quality plateaus. Fix the random seed for reproducibility, and report it — two seeds can give slightly different numbers, which reviewers will notice if your error bars are missing.</li>
+<li><strong>When approximation error matters most:</strong> tasks needing <em>precise</em> long-range retrieval (find the one relevant sentence in 100k tokens) punish approximations hardest — the exact needle gets blurred. Tasks needing <em>gist</em> (document topic, overall sentiment) tolerate them well. Match the method to the task's precision needs, and say so in your paper's limitations.</li>
+</ul>
+<p><strong>For your research:</strong> Efficiency papers are student-friendly because evaluation is crisp: same quality, less memory/time (or: longer context, same budget). You don't need a giant model to contribute — take a niche long-sequence problem in your domain (long Urdu documents, multi-day sensor streams, full-page document images), implement two efficient variants from open source, and benchmark quality-vs-cost honestly. Negative results ("method X's approximation breaks on our data because…") are publishable when the <em>because</em> teaches something. And always compare against FlashAttention as the strong exact baseline — reviewers will ask.</p>
+<p><strong>Key takeaways:</strong>
+- Standard attention is O(n²) in time and memory — the transformer's core weakness.
+- Linformer: compress keys/values to length k (low-rank) → O(n·k).
+- Performer: kernel trick with random features → O(n) approximation.
+- FlashAttention: block-wise exact computation respecting GPU memory hierarchy → same results, far less memory.
+- Sparse attention: hand-designed patterns (local windows + global tokens) skip near-zero weights.</p>
+<hr />
+<h2 id="chapter-10-using-pretrained-transformers-hugging-face-in-practice">Chapter 10: Using Pretrained Transformers — Hugging Face in Practice</h2>
+<p>Training a transformer from scratch on a big dataset is a luxury few students have. The practical path — and the one behind most published applied work — is <strong>transfer learning</strong>: take a model pretrained on massive data, and adapt it to your task. This chapter is your field manual.</p>
+<h3 id="why-pretraining-works">Why pretraining works</h3>
+<p>Models like BERT are pretrained with <strong>masked language modeling</strong>: hide 15% of words in billions of sentences and learn to predict them. To do this well, the model must learn grammar, facts, reasoning patterns — general language competence baked into its weights. GPT-style models use <strong>next-token prediction</strong> at even larger scale. Fine-tuning then specializes this general competence to your task with far less data than training from scratch would need. It's the difference between hiring a literate adult and raising a child.</p>
+<h3 id="the-hugging-face-ecosystem">The Hugging Face ecosystem</h3>
+<p><strong>Hugging Face</strong> (the company and its open-source libraries, described in Wolf et al., 2020) is the GitHub of pretrained models: the <code>transformers</code> library gives you thousands of models behind a uniform API, plus tokenizers and training tools. The basic objects:</p>
+<ul>
+<li><strong>Tokenizer:</strong> converts your text to token IDs (and back). Always use the tokenizer that matches your model — mismatching tokenizers and models is a classic silent bug.</li>
+<li><strong>Model:</strong> e.g., <code>AutoModelForSequenceClassification</code> — the pretrained body plus a task head.</li>
+<li><strong>Trainer / pipeline:</strong> high-level conveniences; <code>pipeline("sentiment-analysis")</code> runs a full model in two lines.</li>
+</ul>
+<pre><code class="language-python">from transformers import pipeline, AutoTokenizer, AutoModelForSequenceClassification
+import torch
+
+# 1) zero-shot usage: sentiment in two lines
+clf = pipeline(&quot;sentiment-analysis&quot;)
+print(clf(&quot;The service at this restaurant was wonderful.&quot;))
+# [{'label': 'POSITIVE', 'score': 0.9998}]
+
+# 2) fine-tuning sketch: add your data, train the head + body
+tok = AutoTokenizer.from_pretrained(&quot;bert-base-uncased&quot;)
+model = AutoModelForSequenceClassification.from_pretrained(
+            &quot;bert-base-uncased&quot;, num_labels=3)
+inputs = tok([&quot;The plot record looks correct.&quot;, &quot;This entry is disputed.&quot;],
+             padding=True, truncation=True, return_tensors=&quot;pt&quot;)
+with torch.no_grad():
+    logits = model(**inputs).logits   # feature extraction: no training
+print(logits.argmax(-1))              # predicted class per input
+</code></pre>
+<h3 id="two-modes-feature-extraction-vs-fine-tuning">Two modes: feature extraction vs. fine-tuning</h3>
+<p><strong>Feature extraction (frozen body):</strong> lock the pretrained weights; train only a small classifier on top of the model's outputs (often the [CLS] embedding or averaged token embeddings). Fast, cheap, hard to overfit — and often surprisingly strong. Use it when: your dataset is small (hundreds of examples), compute is limited, or you need a quick baseline.</p>
+<p><strong>Fine-tuning (train everything):</strong> unfreeze all weights and train end-to-end on your task with a small learning rate (typically 1e-5 to 5e-5 — much smaller than from-scratch training, so you don't destroy pretrained knowledge). Use it when: you have thousands+ of labeled examples and the task differs notably from pretraining.</p>
+<p>The honest workflow: <strong>start with feature extraction as your baseline, then try fine-tuning, and report both.</strong> If fine-tuning barely beats frozen features, your dataset may be too small for full fine-tuning — say so; it's a finding, not a failure.</p>
+<h3 id="choosing-a-base-model-practical">Choosing a base model (practical)</h3>
+<ul>
+<li><strong>General English:</strong> <code>bert-base-uncased</code> (understanding), <code>roberta-base</code> (stronger BERT variant), GPT-2 family (generation).</li>
+<li><strong>Multilingual / Urdu:</strong> <code>bert-base-multilingual-cased</code> or XLM-RoBERTa — multilingual models cover Urdu; check performance on <em>your</em> data, as low-resource languages vary.</li>
+<li><strong>Domain-specific:</strong> BioBERT / SciBERT (biomedical/scientific text), or continue pretraining a general model on your domain's unlabeled text (<strong>domain-adaptive pretraining</strong> — cheap and often worth +1–3 points).</li>
+<li><strong>Size vs. speed:</strong> base models (~110M params) run on modest GPUs; large (~340M) need more memory for modest gains. Distilled versions (DistilBERT: 40% smaller, ~97% of performance) are excellent for deployment and ablations.</li>
+</ul>
+<h3 id="tokenization-pitfalls-that-waste-weeks">Tokenization pitfalls that waste weeks</h3>
+<ol>
+<li><strong>Max length:</strong> BERT accepts ≤512 tokens; longer inputs get silently truncated. For long documents, chunk with overlap (sliding window) and aggregate — or use a long-context model.</li>
+<li><strong>Case:</strong> <code>bert-base-uncased</code> lowercases everything — fine for English sentiment, bad if case carries meaning.</li>
+<li><strong>Special tokens:</strong> the tokenizer adds [CLS]/[SEP] automatically via <code>encode_plus</code>/call; if you hand-build inputs, add them yourself.</li>
+<li><strong>Language mismatch:</strong> an English tokenizer shreds Urdu text into character fragments. Always sanity-check <code>tok.tokenize("your sample text")</code> before training.</li>
+</ol>
+<h3 id="evaluation-honesty">Evaluation honesty</h3>
+<p>Pretrained models make it easy to get a number — and easy to fool yourself. Minimum discipline: fixed train/validation/test splits (never tune on test), report the frozen-feature baseline, and run 3+ random seeds (fine-tuning variance is real on small data). If you compare against prior work, match their splits exactly.</p>
+<h3 id="full-fine-tuning-with-the-trainer-api">Full fine-tuning with the Trainer API</h3>
+<p>The <code>Trainer</code> handles the training loop, scheduling, checkpointing, and evaluation for you:</p>
+<pre><code class="language-python">from transformers import (AutoTokenizer, AutoModelForSequenceClassification,
+                          TrainingArguments, Trainer)
+
+tok = AutoTokenizer.from_pretrained(&quot;bert-base-uncased&quot;)
+model = AutoModelForSequenceClassification.from_pretrained(
+    &quot;bert-base-uncased&quot;, num_labels=3)
+
+args = TrainingArguments(
+    output_dir=&quot;ckpt&quot;, num_train_epochs=3,
+    per_device_train_batch_size=16, learning_rate=2e-5,  # small LR!
+    warmup_steps=500, weight_decay=0.01,
+    eval_strategy=&quot;epoch&quot;, save_strategy=&quot;epoch&quot;,
+    load_best_model_at_end=True, fp16=True)              # mixed precision
+
+trainer = Trainer(model=model, args=args,
+                  train_dataset=train_ds, eval_dataset=val_ds,
+                  tokenizer=tok)
+trainer.train()
+</code></pre>
+<p>Note the learning rate: <strong>2e-5</strong>, roughly 10–25× smaller than from-scratch training. The pretrained weights are already good; you're nudging them, not rebuilding. Too large an LR causes <strong>catastrophic forgetting</strong> — the model unlearns its pretraining in the first epoch. If fine-tuning underperforms the frozen baseline, the LR is suspect number one.</p>
+<h3 id="lora-and-adapters-fine-tuning-on-a-budget">LoRA and adapters: fine-tuning on a budget</h3>
+<p>Full fine-tuning updates all 110M+ parameters. <strong>Adapters</strong> insert tiny trainable bottleneck layers inside each transformer block and freeze everything else (~1–3% of parameters trainable). <strong>LoRA</strong> (Hu et al., 2021) goes further: it freezes the weights and learns low-rank update matrices (W + BA, where B and A are small) for the attention projections — often &lt;1% of parameters, with quality matching full fine-tuning on many tasks.</p>
+<p>Why students should care: LoRA fine-tuning of a 7B-parameter model fits on a single 24GB GPU; full fine-tuning doesn't. Your adapter weights are tiny files you can share, version, and swap per task while keeping one frozen base model. For domain adaptation papers, "LoRA-tuned X" is now a standard, respected experimental condition — not a compromise.</p>
+<h3 id="domain-adaptive-pretraining-the-middle-path">Domain-adaptive pretraining: the middle path</h3>
+<p>Between "use as-is" and "fine-tune on labels" lies a powerful middle step: continue the <em>pretraining objective</em> (masked LM) on your domain's <strong>unlabeled</strong> text before fine-tuning on labels. Example: take BERT, run masked-LM on 100k unlabeled Urdu legal documents (no labels needed), <em>then</em> fine-tune on your 2k labeled examples. Gains of 1–3 points are typical because the model learns domain vocabulary and style first. Cost: days on one GPU, no labeling. If your domain's language differs from the pretraining corpus (legal, medical, social-media dialects), this step often helps more than any architectural tweak.</p>
+<h3 id="from-notebook-to-deployment">From notebook to deployment</h3>
+<p>A fine-tuned model in a notebook isn't a product. The deployment path:</p>
+<ol>
+<li><strong>Export:</strong> save with <code>model.save_pretrained()</code>; consider ONNX for non-Python serving.</li>
+<li><strong>Quantize:</strong> 8-bit or 4-bit weights cut memory 2–4× with small quality loss — essential for CPU or edge deployment.</li>
+<li><strong>Serve:</strong> Hugging Face Inference Endpoints, or self-hosted with Text Generation Inference / vLLM for LLMs.</li>
+<li><strong>Monitor:</strong> log inputs/outputs (with privacy safeguards), track drift — real-world text differs from your test set.</li>
+</ol>
+<p>Each step is its own skill set; for a student paper, reaching step 2 with latency/quality numbers is already a strong "deployment study" contribution.</p>
+<h3 id="multilingual-models-and-urdu-practical-notes">Multilingual models and Urdu: practical notes</h3>
+<p>Multilingual BERT and XLM-RoBERTa include Urdu, but with caveats students should verify rather than assume:</p>
+<ul>
+<li><strong>Tokenization fertility:</strong> check how many pieces an average Urdu word splits into (<code>tok.tokenize</code> on your data). High fertility (5+ pieces/word) eats your 512-token budget fast — consider a model with a bigger Urdu vocabulary or continued pretraining.</li>
+<li><strong>Script mixing:</strong> Urdu text often mixes Arabic-script Urdu, English loanwords, and Roman Urdu. Test all three; performance gaps between them are themselves a publishable finding.</li>
+<li><strong>Translate-test baseline:</strong> machine-translate your Urdu test set to English, run an English model, compare with the multilingual model on native Urdu. This baseline tells you whether the multilingual model adds value beyond translation — reviewers will ask.</li>
+</ul>
+<h3 id="class-imbalance-when-accuracy-lies">Class imbalance: when accuracy lies</h3>
+<p>Real datasets are rarely balanced — 95% "not spam," 5% "spam." A model that always predicts "not spam" scores 95% accuracy and is useless. Fixes: <strong>class weights</strong> in the loss (penalize minority-class errors more), <strong>oversampling</strong> the minority class, or <strong>focal loss</strong> (down-weights easy examples). And report <strong>F1</strong> (harmonic mean of precision and recall), per-class scores, or balanced accuracy — never accuracy alone on skewed data. Reviewers check this reflexively; a paper reporting 97% accuracy on a 97%-majority dataset gets rejected on sight.</p>
+<h3 id="training-your-own-tokenizer-when-to-bother">Training your own tokenizer (when to bother)</h3>
+<p>Pretrained tokenizers assume pretraining-like text. If your domain's vocabulary diverges sharply (medical terminology, code, a low-resource language), the tokenizer shreds words into many pieces (<strong>high fertility</strong> — Chapter 10's Urdu note), wasting context and blurring meaning. The fix: train a BPE/WordPiece tokenizer on your corpus (<code>tokenizers</code> library, ~20 lines), then either use it with a from-scratch model or — more advanced — adapt a pretrained model's embeddings to the new vocabulary. Rule of thumb: if average fertility exceeds ~2× the pretraining language's, tokenizer work will likely beat model-tweaking. It's unglamorous, high-leverage, and under-published.</p>
+<h3 id="beyond-accuracy-calibration">Beyond accuracy: calibration</h3>
+<p>A model that says "90% confident" should be right 90% of the time — that's <strong>calibration</strong>. Pretrained transformers are often <em>overconfident</em> (label smoothing, Chapter 7, helps). For high-stakes applications (medical, legal), report <strong>expected calibration error (ECE)</strong> alongside accuracy: a well-calibrated 85% model beats a cocky 87% one in deployment. Temperature scaling (Chapter 2's temperature knob, fit on validation data) is the one-line fix. Calibration plots are rare in student papers and impressive when present.</p>
+<h3 id="model-cards-licenses-and-the-boring-essentials">Model cards, licenses, and the boring essentials</h3>
+<p>Before building on a pretrained model, check three things: (1) the <strong>model card</strong> — intended uses, known biases, evaluation details; (2) the <strong>license</strong> — many research models forbid commercial use; (3) the <strong>training data cutoff</strong> — a 2021 model knows nothing of 2024 events, which matters for news or medical applications. Citing the model card in your paper (not just the weights URL) is becoming standard practice. Boring? Yes. The kind of boring reviewers reward.</p>
+<h3 id="data-leakage-the-silent-killer">Data leakage: the silent killer</h3>
+<p>The most embarrassing failure in applied ML: test examples (or near-duplicates) hiding in the training set — inflated scores, paper retracted in spirit if not in fact. Transformer-era leakage sources: web-scale pretraining corpora that <em>contain your test set</em> (common with public benchmarks!), duplicated documents across splits, and temporal leakage (training on 2024 data to "predict" 2023 events). Defenses: deduplicate aggressively, split by time or source (not randomly) when appropriate, and run a <strong>canary test</strong> — insert a unique nonsense sentence into training and check whether the model reproduces it (if yes, memorization is in play). Report your dedup procedure in one sentence; it signals you thought about it.</p>
+<h3 id="prompting-vs-fine-tuning-vs-feature-extraction-the-three-way-choice">Prompting vs. fine-tuning vs. feature extraction: the three-way choice</h3>
+<p>With modern models you have three adaptation strategies, not two:</p>
+<ol>
+<li><strong>Feature extraction</strong> (Chapter 10): frozen model + trained head. Cheapest, needs the least data, weakest on tasks far from pretraining.</li>
+<li><strong>Fine-tuning / LoRA</strong>: update weights (all or few). Needs hundreds–thousands of labels and a GPU, but adapts deeply.</li>
+<li><strong>Prompting</strong> (in-context learning): no weight updates at all — describe the task and show examples <em>in the input</em> to a large generative model. Needs zero training data and zero GPUs, but pays per query at inference, behaves less predictably, and can't fix what the base model never learned.</li>
+</ol>
+<p>Decision guide: hundreds of labels + one GPU → fine-tune (or LoRA). No labels + API budget → prompt. Need a deployable classifier with latency guarantees → feature extraction or fine-tuned small model. Many published comparisons now evaluate all three — and the honest winner varies by task, which is itself a publishable finding.</p>
+<p><strong>For your research:</strong> A fine-tuning study on an under-served domain or language is one of the most reliable student publications: take a pretrained model, adapt it to (say) Urdu legal text, crop-disease Q&amp;A, or local-language sentiment, evaluate rigorously, and release the model + dataset. The contribution is the <em>resource and benchmark</em>, not architectural novelty — and the community genuinely needs these. Frame it as such: "we present the first benchmarked transformer baseline for X," with error analysis showing where it fails. That error analysis is often the seed of your <em>next</em> paper.</p>
+<p><strong>Key takeaways:</strong>
+- Transfer learning: pretrain once on massive data (masked/next-token prediction), adapt cheaply to your task.
+- Hugging Face gives uniform access to models, tokenizers, pipelines (Wolf et al., 2020).
+- Feature extraction (frozen, cheap, strong baseline) vs. fine-tuning (unfrozen, small LR, needs more data) — run both, report both.
+- Match tokenizer to model; watch max length, casing, and language coverage.
+- Evaluate honestly: fixed splits, multiple seeds, frozen baseline included.</p>
+<hr />
+<h2 id="chapter-11-transformer-research-directions-suitable-for-students">Chapter 11: Transformer Research Directions Suitable for Students</h2>
+<p>You understand the transformer now. The question every MS/PhD student asks next: <em>what can I actually work on?</em> This chapter maps research directions by the resources they need — so you can pick something that fits a student lab, not a tech giant's cluster.</p>
+<h3 id="tier-1-one-gpu-public-data-weeks-of-work">Tier 1: One GPU, public data, weeks of work</h3>
+<p><strong>1a. Domain adaptation studies.</strong> Take a pretrained transformer to an under-served domain or language: Urdu news classification, agricultural Q&amp;A, local legal documents, medical notes in a regional language. Contribution: the first rigorous benchmark + released model/dataset. Cost: fine-tuning a base model fits on a single mid-range GPU.</p>
+<p><strong>1b. Attention-head interpretability in a new domain.</strong> Visualize and catalog what heads learn in (say) a code model, a protein model, or a multilingual model on your language. Do heads specialize the same way as in English? Publish the catalog + analysis. Cost: inference only — you don't even need to train.</p>
+<p><strong>1c. Efficiency benchmarking on real long-sequence tasks.</strong> Implement FlashAttention vs. Performer vs. sparse attention on <em>your</em> domain's long sequences (documents, sensor streams). Report quality-vs-memory-vs-speed honestly, including where approximations break. Negative results with explanations are publishable.</p>
+<p><strong>1d. Probing: what does the model know?</strong> Train tiny classifiers on frozen layer representations to test whether the model encodes (say) grammatical number, sentiment, or factual relations at each layer. Probing papers are cheap, principled, and frequently cited.</p>
+<h3 id="tier-2-one-gpu-some-data-collection-a-few-months">Tier 2: One GPU, some data collection, a few months</h3>
+<p><strong>2a. Custom positional/tokenization schemes.</strong> If your data has structure — timestamps, 2-D layouts, hierarchies — design a positional encoding or tokenization that reflects it (Chapter 5's research box). Ablate against sinusoidal and learned baselines.</p>
+<p><strong>2b. Distillation for deployment.</strong> Distill a large transformer into a small one for a real constraint: a mobile app, an offline clinic, a low-power sensor gateway. Report the quality/size/latency trade-off curve. Practitioners cite these.</p>
+<p><strong>2c. Robustness studies.</strong> How does your fine-tuned model handle typos, dialect variation, or adversarial paraphrases in your language? Systematic robustness evaluation with a clear failure taxonomy is a solid workshop-to-conference path.</p>
+<p><strong>2d. Data-efficient fine-tuning.</strong> Compare full fine-tuning vs. adapters vs. prompt-tuning on small datasets in your domain. Adapters (small trainable modules inserted per layer, freezing the rest) are especially student-friendly: cheap to train, easy to share.</p>
+<h3 id="tier-3-ambitious-conference-track-needs-planning">Tier 3: Ambitious (conference-track, needs planning)</h3>
+<p><strong>3a. New efficient-attention mechanisms.</strong> Only after mastering Chapter 9's landscape — your idea must beat FlashAttention-backed baselines, which is a high bar. Start by reproducing one existing method first.</p>
+<p><strong>3b. Multimodal fusion.</strong> Combine text with images, sensor data, or structured records in one transformer for a domain problem (e.g., crop disease: leaf photo + farmer's text description). Fusion architecture choices are still an open design space.</p>
+<p><strong>3c. Interpretability beyond attention maps.</strong> Attention weights alone don't explain decisions (Chapter 2's warning). Methods like integrated gradients, causal interventions on heads, or concept-based explanations applied to transformers in new domains are active, respected research.</p>
+<h3 id="how-to-pick-a-decision-procedure">How to pick (a decision procedure)</h3>
+<ol>
+<li><strong>Inventory your unfair advantages:</strong> data access (a hospital? a farm? a language?), domain experts who'll validate, hardware you actually have.</li>
+<li><strong>Pick the smallest question that is still a question:</strong> not "improve transformers" but "does relative positional encoding help on irregularly-sampled sensor data?"</li>
+<li><strong>Check the baseline exists:</strong> if you can't name the current best method for your task, your first job is establishing it (that's Tier 1a — itself publishable).</li>
+<li><strong>Scope to one contribution:</strong> one new idea + ablations beats three half-tested ideas.</li>
+<li><strong>Write the abstract first:</strong> if you can't state the claim in three sentences before running experiments, the project is too vague.</li>
+</ol>
+<h3 id="reading-strategy-for-a-new-direction">Reading strategy for a new direction</h3>
+<p>For any direction above: find the 3–5 most-cited papers (Google Scholar, sorted by citations), read them with Chapter 12's method, then read their <em>citing</em> papers (the "cited by" link) to see what's already been tried — that's your novelty check. A direction is viable when you can name both the baseline you'd beat and the reason it might fail on your data.</p>
+<h3 id="from-course-project-to-paper-the-pipeline">From course project to paper: the pipeline</h3>
+<p>Most student papers start as course projects. The upgrade path:</p>
+<ol>
+<li><strong>Course project:</strong> "we fine-tuned BERT on X and got 87%." Fine — but not a paper.</li>
+<li><strong>Add the missing baseline:</strong> compare against the previous best method for X, not just against untuned BERT. Now you have a <em>claim</em>.</li>
+<li><strong>Add error analysis:</strong> categorize 50 mistakes. "It fails on negation and on Roman Urdu" is more valuable than +0.5 accuracy.</li>
+<li><strong>Add one ablation:</strong> remove your key ingredient; show the drop. Now you have <em>evidence</em>.</li>
+<li><strong>Write for a venue</strong> (below), not for your hard drive.</li>
+</ol>
+<p>Steps 2–4 are what separate an exercise from research. Budget equal time for them as for the initial implementation.</p>
+<h3 id="where-to-publish-venues-for-students">Where to publish: venues for students</h3>
+<ul>
+<li><strong>Workshops</strong> (attached to ACL, NeurIPS, ICLR, ICML): the friendliest entry point. Focused topics ("Efficient NLP," "AfricaNLP," regional workshops), higher acceptance, real feedback. A workshop paper is a genuine publication and often grows into a conference paper.</li>
+<li><strong>Conferences</strong> (ACL, EMNLP, NAACL, NeurIPS, ICLR, ICML): the main stage. Needs a crisp novel contribution + thorough experiments. Aim here for your second paper, not your first.</li>
+<li><strong>Findings / short papers:</strong> ACL Findings and short-paper tracks accept solid, focused work — perfect for Tier-1 projects.</li>
+<li><strong>Journals</strong> (JMLR, TACL, IEEE/ACM Transactions): slower, archival. Good when your work needs long-form exposition.</li>
+</ul>
+<p>Start with a workshop in your direction's community. The reviews will teach you what the field expects — cheaper tuition than a conference rejection cycle.</p>
+<h3 id="the-related-work-section-how-to-position">The related-work section: how to position</h3>
+<p>Related work isn't a list — it's an <em>argument</em> that your paper fills a gap. The formula per paragraph: "Line of work A does P well but assumes Q. Line of work B handles Q but not at scale R. We combine / we address R for domain D." Three to five paragraphs, each ending near your contribution. Common student mistake: summarizing papers one by one ("Smith et al. did X. Jones et al. did Y."). Instead, organize by <em>approach family</em> and show the gap your work fills. Reviewers skim related work looking for exactly one thing: do you know what came before, and is your delta real?</p>
+<h3 id="negative-results-done-right">Negative results done right</h3>
+<p>"Method X didn't work on our data" is publishable <em>if</em> you answer why. The template: (1) reproduce X faithfully on its home turf (show you implemented it right), (2) apply it to your domain with the same rigor, (3) diagnose the failure — e.g., "Performer's random-feature variance dominates on our short sequences because the kernel approximation needs n ≫ features," (4) propose the fix or the boundary condition. A negative result with a mechanism is a contribution; a negative result that's just "we tried and it failed" is a blog post. Chapters 9's benchmarking guide gives you the experimental backbone.</p>
+<h3 id="two-more-tier-1-ideas">Two more Tier-1 ideas</h3>
+<ul>
+<li><strong>Attention redundancy across languages:</strong> take multilingual BERT, prune heads per language (following Michel et al., 2019), and compare which heads matter for English vs. Urdu vs. Arabic. Do languages share heads or need their own? Inference-only, genuinely novel for most language pairs.</li>
+<li><strong>Prompt-sensitivity audit:</strong> for a fixed task and model, measure how much accuracy swings across 20 paraphrased prompts in your language. Report the variance, not just the best prompt — prompt-cherry-picking is widespread and under-documented, especially outside English. A careful audit paper is cheap, honest, and useful.</li>
+</ul>
+<h3 id="replication-studies-as-first-papers">Replication studies as first papers</h3>
+<p>"I reproduced X and found Y" is underrated as a first publication. Pick a well-cited transformer paper whose code is public, reimplement the key result <em>from the paper alone</em> (not by copying the repo), and document every gap between paper and reality: unstated hyperparameters, preprocessing details, hardware-dependent choices. Then extend modestly — a new dataset, a harder setting. Replication notes are publishable at reproducibility workshops (a growing venue family), teach you the paper's innards better than any reading, and produce the verified-ground foundation Chapter 12 advocates. The field has a replication crisis precisely because too few students do this.</p>
+<h3 id="aligning-with-your-supervisor-and-your-constraints">Aligning with your supervisor (and your constraints)</h3>
+<p>The best direction is one your supervisor can <em>evaluate</em>: if they work in NLP, a vision project leaves you unsupervised in the ways that matter (they can't spot a weak baseline). Bring them two candidate directions from this chapter's tiers with the five-point pick procedure (Chapter 11) filled in — question, baseline, dataset, metric, failure mode — and let them react to something concrete. Also align with your <em>timeline</em>: an MS thesis (~6 months) fits one Tier-1 project done well; a PhD's first year fits Tier 1 → Tier 2 progression. A project that needs data you can't get is not ambitious, it's stuck — kill it early.</p>
+<h3 id="authorship-and-collaboration-basics">Authorship and collaboration basics</h3>
+<p>Student norms worth knowing: the person who did the core work is typically first author; the supervisor is usually last. Discuss authorship <em>before</em> the work, not after — a five-minute conversation prevents most disputes. If you build on a labmate's codebase or dataset, credit them (co-authorship or prominent acknowledgment, agreed upfront). And when you release models or datasets, use your institutional affiliation consistently — your publication record is your career's compounding asset; keep it tidy from paper one.</p>
+<h3 id="keep-a-research-journal-the-unglamorous-superpower">Keep a research journal (the unglamorous superpower)</h3>
+<p>One document per project: date, what you tried, the exact command/config, the result, one-line interpretation. Failed runs included — especially failed runs. Six months later, when a reviewer asks "did you try X?", your journal answers in seconds. When you write the paper's ablation section, the journal <em>is</em> the first draft. Tools don't matter (markdown file, lab notebook); the habit does. Every senior researcher you admire keeps one in some form.</p>
+<h3 id="estimating-compute-before-you-start-the-6nd-rule">Estimating compute before you start (the 6ND rule)</h3>
+<p>Don't start training blind. The standard estimate for transformer training compute is <strong>C ≈ 6·N·D</strong> floating-point operations, where N is parameter count and D is training tokens (Kaplan et al., 2020): ~2ND for the forward pass, ~4ND for backward. Example: a 100M-parameter model on 1B tokens ≈ 6×10¹⁷ FLOPs. A GPU delivering 100 TFLOPs/s (realistic sustained, not peak) needs ~6×10¹⁷ / 10¹⁴ ≈ 6,000 seconds ≈ 1.7 hours — plus overhead, evaluation, and failed runs (budget 3×). This arithmetic tells you <em>before</em> coding whether your plan fits your hardware and deadline. Reviewers also use it to sanity-check your claims: "trained 1B parameters on 2 GPUs in a day" fails the 6ND test and invites skepticism.</p>
+<p>Memory rule of thumb alongside it: weights (2 bytes in fp16) + gradients (2–4 bytes) + Adam states (8 bytes: m and v in fp32) ≈ <strong>12–16 bytes per parameter</strong> for full fine-tuning — a 1B-parameter model needs ~12–16 GB just for optimizer states. That's why LoRA (which trains &lt;1% of parameters) changes what's possible on student hardware: the optimizer-state bill collapses.</p>
+<h3 id="the-one-page-proposal-write-this-before-any-code">The one-page proposal (write this before any code)</h3>
+<p>Before starting a direction, write one page with five headings: <strong>Question</strong> (one sentence), <strong>Baseline</strong> (the method you'll beat, with its reported number), <strong>Data</strong> (what you'll train/evaluate on, and how you'll get it), <strong>Metric</strong> (the single number that decides success), <strong>Failure mode</strong> (why it might not work). If any heading takes more than three sentences, the project is too vague. Share this page with your supervisor or a peer — ten minutes of their confusion now saves a month of yours later. Every project in this chapter's tiers fits on one page; if yours doesn't, split it into two projects.</p>
+<p><strong>For your research:</strong> This chapter <em>is</em> the research box. Copy the tier that matches your resources into your notes, pick one direction, and spend two weeks on the literature check before writing code. The most common student failure mode is not weak ideas — it's starting to code before knowing the baselines. A month of reading saves three months of training the wrong thing.</p>
+<p><strong>Key takeaways:</strong>
+- Student-viable research clusters around: domain adaptation, interpretability, efficiency benchmarking, probing (Tier 1); custom encodings, distillation, robustness, adapters (Tier 2).
+- Pick using unfair advantages (data, experts, hardware), the smallest real question, and a writable-in-advance abstract.
+- Always establish baselines first; "first rigorous benchmark for X" is itself a contribution.
+- Read cited-by chains to check novelty before coding.</p>
+<hr />
+<h2 id="chapter-12-how-to-read-attention-is-all-you-need-guided-walkthrough">Chapter 12: How to Read "Attention Is All You Need" — Guided Walkthrough</h2>
+<p>You are ready for the source. Vaswani et al.'s "Attention Is All You Need" (NeurIPS 2017) is unusually readable for a landmark paper — eight pages, one big idea, clear ablations. This chapter walks you through it section by section, telling you what to notice and what to skip on first reading.</p>
+<h3 id="before-you-open-it-what-the-paper-claims">Before you open it: what the paper claims</h3>
+<p>One sentence: <em>a sequence model built only from attention — no recurrence, no convolution — trains faster and translates better than the best RNN systems of 2017.</em> Everything in the paper serves that claim: the architecture (Section 3), why it should work (the complexity table), and the proof (translation results + ablations).</p>
+<h3 id="abstract-and-introduction-1-page">Abstract and Introduction (1 page)</h3>
+<p>The abstract states the motivation in two lines: recurrence prevents parallelization; attention alone suffices. The introduction adds the key promise — <em>"we achieve superior quality while being more parallelizable and requiring significantly less time to train."</em> Notice the rhetorical move: they don't claim attention is a better <em>idea</em> than recurrence philosophically; they claim it wins on the metrics practitioners care about (quality, speed). When you write papers, imitate this: lead with the measurable win.</p>
+<h3 id="2-background">2. Background</h3>
+<p>Half a page on RNN encoder–decoders and Bahdanau attention — exactly our Chapters 1–2. If those chapters made sense, you'll skim this. Note what they <em>don't</em> do: no lengthy related-work battle. They position against the dominant paradigm crisply and move on.</p>
+<h3 id="3-model-architecture-the-heart-read-slowly">3. Model Architecture — the heart (read slowly)</h3>
+<p><strong>3.1 Encoder/Decoder stacks:</strong> N=6 layers each, d_model=512. You've built this in Chapter 6 — verify your mental model against theirs. Notice the residual + layer-norm wrapping ("we employ residual connections around each sub-layer, followed by layer normalization").</p>
+<p><strong>3.2 Attention:</strong> the scaled dot-product formula (your Chapter 3) and multi-head attention (your Chapter 4), with h=8, d_k=d_v=64. Read their justification for multiple heads carefully: <em>"it allows the model to jointly attend to information from different representation subspaces."</em> That's the whole argument — short, and enough.</p>
+<p><strong>3.3 Position-wise FFN:</strong> two linear layers with ReLU, d_ff=2048 — your Chapter 6's "computation within a position."</p>
+<p><strong>3.4 Embeddings and softmax:</strong> learned embeddings shared between encoder/decoder and the output layer (weight tying — a nice parameter saving to notice).</p>
+<p><strong>3.5 Positional encoding:</strong> the sinusoidal scheme from your Chapter 5, including the hypothesis that it helps the model "attend by relative positions." They even tested learned vs. sinusoidal and found them nearly identical — an honest ablation students should emulate (report the comparison even when it's a tie).</p>
+<h3 id="3x-the-table-you-must-study-complexity-comparison">3.x The table you must study: complexity comparison</h3>
+<p>Table 1 compares self-attention vs. recurrent vs. convolutional layers on three axes: complexity per layer, sequential operations, and maximum path length (how many steps separate distant tokens — the vanishing-gradient story from Chapter 1). Self-attention: O(n²·d) per layer but O(1) sequential operations and O(1) path length. This table is the paper's <em>theoretical</em> argument complementing its empirical results. When you write architecture papers, build this table for your method — reviewers love it.</p>
+<h3 id="4-why-self-attention-read-the-three-reasons">4. Why Self-Attention (read the three reasons)</h3>
+<p>They give three explicit advantages: (1) lower per-layer complexity when n &lt; d (usually true), (2) more parallelizable, (3) shorter paths between distant positions → easier learning of long-range dependencies. Each maps to a Chapter 1 problem. This is how you argue for an architecture: enumerate the old problems, show the new design dissolves each.</p>
+<h3 id="5-training-the-recipe-compare-with-your-chapter-7">5. Training — the recipe (compare with your Chapter 7)</h3>
+<p>Note the specifics: Adam with the warmup schedule (warmup_steps=4000), dropout 0.1 everywhere including on attention weights and embeddings, label smoothing ε=0.1. Training data: WMT 2014 English–German (4.5M pairs) and English–French (36M pairs), byte-pair encoded (~37k shared vocabulary). Hardware honesty: base model trained 12 hours on 8 P100 GPUs; big model 3.5 days. They report what they used — imitate this transparency.</p>
+<h3 id="6-results-how-to-read-the-tables">6. Results — how to read the tables</h3>
+<p>Table 2 (translation quality): the big model scores <strong>28.4 BLEU</strong> on English–German and <strong>41.0</strong> on English–French (base: 27.3 / 38.1) — state of the art in 2017, at a fraction of the training cost of competitors. Note they report <em>both</em> base and big: the base shows the idea works cheaply; the big shows it scales.</p>
+<p>Table 3 (parsing): they apply the same architecture to constituency parsing with minimal changes — evidence of generality, a strong move for any architecture paper (show it works on <em>two</em> tasks).</p>
+<p>The ablations (varying heads, d_k, dropout, etc.) are brief but present. First-reading advice: check that ablations exist and what they vary; study the numbers only if you're replicating.</p>
+<h3 id="7-conclusion">7. Conclusion</h3>
+<p>Three sentences restated: attention-only works, it's fast, future work is images/audio/video — which the field then spent five years doing (your Chapter 8). Landmark papers often end by pointing at the next mountain; notice how this one did, correctly.</p>
+<h3 id="how-to-read-papers-generally-the-method-this-walkthrough-demonstrates">How to read papers generally (the method this walkthrough demonstrates)</h3>
+<ol>
+<li><strong>First pass (15 min):</strong> abstract, intro, figures, tables, conclusion. Can you state the claim in one sentence?</li>
+<li><strong>Second pass (1–2 hrs):</strong> the method section with pen and paper — re-derive the key formula (you did this in Chapter 3).</li>
+<li><strong>Third pass (as needed):</strong> training details and ablations, only when replicating or extending.</li>
+<li><strong>Always:</strong> check the baselines (are they strong?), the ablations (does each component earn its place?), and the limitations (what's <em>not</em> claimed?).</li>
+</ol>
+<h3 id="reproduce-it-the-copy-task-project-weekend-sized">Reproduce it: the copy-task project (weekend-sized)</h3>
+<p>The fastest way to <em>trust</em> the paper: build a tiny transformer (2 layers, 4 heads, d_model=128) and train it on the <strong>copy task</strong> — input a random digit sequence like [3, 7, 1, 9], output the same sequence. A transformer learns this in minutes on a CPU. Then run three ablations:</p>
+<ol>
+<li><strong>Remove positional encoding:</strong> accuracy collapses — the model can't tell order. (You've now <em>felt</em> Chapter 5.)</li>
+<li><strong>One head vs. four:</strong> one head learns it but slower and less reliably. (Chapter 4, verified.)</li>
+<li><strong>No warmup, high LR:</strong> training diverges or oscillates. (Chapter 7, verified.)</li>
+</ol>
+<p>Each ablation reproduces a paper claim at toy scale. Write up the three plots with two paragraphs each — that's a blog post that will teach others, and the habit that will make your future paper ablations rigorous.</p>
+<h3 id="common-misreadings-of-the-paper">Common misreadings of the paper</h3>
+<ul>
+<li><strong>"Attention replaces everything."</strong> The paper removes <em>recurrence</em>, but keeps embeddings, feed-forward networks, normalization, residuals, and dropout. Attention is the star, not the whole cast.</li>
+<li><strong>"Bigger is always better."</strong> They report base <em>and</em> big; the base already beat the state of the art. The lesson is efficiency of the idea, not just scale.</li>
+<li><strong>"The sinusoidal encoding was proven optimal."</strong> They tried learned encodings too and got nearly identical results — then chose sinusoidal for its extrapolation properties. Read ablations as <em>decisions with reasons</em>, not commandments.</li>
+<li><strong>"Table 1 proves transformers are always cheaper."</strong> The table shows self-attention wins when sequence length n is smaller than dimension d — true for their translation setup, not universally. Always check a complexity claim's assumptions against <em>your</em> setting.</li>
+</ul>
+<h3 id="what-the-paper-doesnt-claim-limitations-honestly-stated">What the paper doesn't claim (limitations, honestly stated)</h3>
+<p>The paper doesn't handle very long sequences (quadratic cost — your Chapter 9), doesn't explain <em>why</em> attention trains well (warmup was empirical), and its generality claim rests on two tasks (translation, parsing). Recognizing these boundaries isn't criticism — it's how you find the next paper. Every limitation listed here became someone's research program: long sequences → efficient attention; training dynamics → optimization theory; generality → BERT, GPT, ViT.</p>
+<h3 id="after-the-paper-the-three-follow-ups-to-read-next">After the paper: the three follow-ups to read next</h3

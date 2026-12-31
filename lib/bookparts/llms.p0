@@ -1,0 +1,314 @@
+<h2 id="what-are-large-language-models">What Are Large Language Models?</h2>
+<p><strong>Book 15 of 51 — AstolixGen Learning Series</strong></p>
+<p><img alt="Book cover" src="book-15-cover-detailed.webp" /></p>
+<hr />
+<h2 id="about-this-book">About This Book</h2>
+<p>This book explains what large language models (LLMs) actually are — under the hood, not in the marketing. You will learn how they turn text into numbers, how they are trained, why scale changed everything, what they can and cannot do, and how to use them honestly and safely in your research work.</p>
+<p><strong>Who it is for:</strong> MS and PhD students, early AI researchers, and anyone who uses tools like ChatGPT, Claude, or LLaMA but wants to understand what is really happening inside them.</p>
+<p><strong>What this book assumes:</strong> Basic programming experience. No prior machine learning background is required — every concept is built up from scratch.</p>
+<p><strong>How to use this book:</strong> Read Chapters 1–4 in order; they build the foundation. Chapters 5–12 can be read in any order based on your interest. Each chapter ends with a "For your research" box connecting the ideas to your academic work, plus key takeaways. The practice exercises at the end are designed to be done on your own machine, and several are written specifically for research students.</p>
+<hr />
+<h2 id="learning-objectives">Learning Objectives</h2>
+<p>By the end of this book, you will be able to:</p>
+<ol>
+<li>Explain the core idea of language modeling — predicting the next token — and how it connects to classical ideas like n-gram models.</li>
+<li>Describe how tokenization works, including byte-pair encoding, and why it matters for model behavior and cost.</li>
+<li>Explain how pretraining on massive text corpora produces a general-purpose model, and what "what the model actually learns" means in practice.</li>
+<li>Describe the roles of parameters, data, and compute in LLM training, and summarize the key findings of the scaling-laws literature.</li>
+<li>Compare major model families (GPT, LLaMA, Mistral) and explain the difference between open-weight and closed models.</li>
+<li>Identify genuine LLM capabilities versus hype, and describe emergent behavior with honest caveats.</li>
+<li>Name and explain the major limitations: hallucination, bias, knowledge cutoffs, and reasoning failures — with concrete examples.</li>
+<li>Compare using an LLM through an API versus running a model locally, including cost, latency, and privacy trade-offs.</li>
+<li>Use LLMs in a research workflow (literature search, coding, writing) while following academic-integrity rules.</li>
+<li>Evaluate LLM outputs critically, choose a model for a project with a decision framework, and identify open research problems in the field.</li>
+</ol>
+<hr />
+<h1 id="chapter-1-from-n-grams-to-llms-a-short-history-of-language-modeling">Chapter 1 — From n-grams to LLMs: A Short History of Language Modeling</h1>
+<h2 id="what-is-a-language-model-really">What is a language model, really?</h2>
+<p>Strip away the hype and a language model is a surprisingly simple idea: a program that assigns probabilities to sequences of words. Given some text, it tells you how likely that text is, or — equivalently — it predicts what word comes next.</p>
+<p>Think about your phone's keyboard. When you type "I am going to the", it suggests "store", "beach", "gym". That is a tiny language model at work. It learned from the text you typed before that after "I am going to the", certain words are likely. A large language model is the same idea, scaled up by an extraordinary amount: instead of your texting history, it learns from trillions of words of books, articles, websites, and code; instead of guessing one word ahead, it builds a deep statistical picture of how language works.</p>
+<p>Every LLM you have ever used — ChatGPT, Claude, Gemini, LLaMA — is, at its core, doing next-word prediction, one word at a time, over and over. Everything else — the reasoning, the code writing, the summarization — emerges from that simple loop. If you truly understand next-word prediction, you understand the foundation of the entire field. This chapter traces how we got from counting words in the 1940s to today's models.</p>
+<h2 id="counting-words-the-n-gram-era">Counting words: the n-gram era</h2>
+<p>The oldest form of language modeling is almost embarrassingly simple: count how often words appear together. A model called an <strong>n-gram model</strong> looks at short sequences of n words and estimates probabilities from raw counts.</p>
+<p>Suppose we want to know what word likely follows "the cat sat on the". A trigram model (n=3) looks at the last two words, "on the", and asks: in a huge collection of text, what words appeared after "on the"? It counts:</p>
+<ul>
+<li>"on the <strong>mat</strong>" — 4,200 times</li>
+<li>"on the <strong>table</strong>" — 3,100 times</li>
+<li>"on the <strong>floor</strong>" — 2,800 times</li>
+<li>...</li>
+</ul>
+<p>Then it assigns probabilities: P(mat | "on the") = 4200 / (total count of "on the ..."). The prediction is the most common continuation.</p>
+<p>This works, but it has a fatal weakness: <strong>sparsity</strong>. A trigram model only remembers the last two words. It cannot use the beginning of a sentence to inform the end. Longer n-grams would help, but most 5- or 6-word sequences never appear in any dataset, so their counts are zero — the model has nothing to say. Researchers invented clever smoothing techniques to handle unseen sequences, but the fundamental limit remained: n-gram models have no understanding; they are lookup tables of counted phrases.</p>
+<p>A famous early idea in this lineage is Claude Shannon's 1948 work on information theory, where he estimated the entropy of English text by having people guess the next letter — essentially treating humans as language models. The n-gram approach dominated statistical language processing from the 1980s through the 2000s and powered early speech recognition and machine translation.</p>
+<p><strong>Concrete illustration.</strong> Imagine an n-gram model trained only on this sentence, repeated: "The researcher published a paper. The researcher published a paper." Ask it to complete "The researcher published a <strong><em>". It confidently says "paper", because that is the only continuation it has ever seen. Now ask it to complete "The student published a </em></strong>". It has no data for "student published a", so it guesses randomly or fails. That is the sparsity problem in a nutshell: the model cannot generalize to word combinations it has never counted.</p>
+<h2 id="the-neural-turn-learning-continuous-representations">The neural turn: learning continuous representations</h2>
+<p>The breakthrough that broke the n-gram ceiling came from a simple but profound idea: instead of treating words as atomic symbols ("paper" is just label #4821), represent each word as a list of numbers — a <strong>vector</strong> — where similar words have similar vectors.</p>
+<p>This is the <strong>word embedding</strong> idea. In an embedding space, the vector for "king" minus "man" plus "woman" lands near "queen". Words with similar meanings cluster together. Crucially, this solves the sparsity problem: even if the model has never seen "the student published a", it knows "student" is similar to "researcher" (their vectors are close), so it can borrow statistics from one to make a sensible guess about the other.</p>
+<p>In 2003, Yoshua Bengio and colleagues published "A Neural Probabilistic Language Model," which trained a neural network to predict the next word from learned word embeddings. It was a modest model by today's standards, but it proved the concept: a neural network with distributed word representations could generalize across similar words in a way n-gram counting never could.</p>
+<p>The next decade brought a series of improvements. <strong>Recurrent neural networks (RNNs)</strong> — especially LSTMs, introduced by Hochreiter and Schmidhuber in 1997 and popularized for language in the 2010s — processed text word by word, maintaining a "memory" of what came before. They could handle longer contexts than n-grams, but they had a weakness: they read sequentially, one word at a time, which made them slow to train, and their memory faded over long passages. If a pronoun referred back to a noun thirty words earlier, an RNN often lost track.</p>
+<p><strong>Concrete illustration.</strong> Consider: "The trophy did not fit in the suitcase because it was too big." What does "it" refer to? A human knows: the trophy was too big. An RNN reading word by word must carry the idea of "trophy" forward through twenty words of intervening text, and its memory tends to blur. This kind of long-range dependency was the hard problem of the 2010s.</p>
+<h2 id="2017-the-transformer-changes-everything">2017: the Transformer changes everything</h2>
+<p>In 2017, researchers at Google published "Attention Is All You Need" (Vaswani et al.), introducing the <strong>Transformer</strong> architecture. Its key idea is called <strong>self-attention</strong>: instead of reading words one at a time, the model looks at the whole input at once and learns, for each word, which other words are relevant to it.</p>
+<p>Go back to the trophy sentence. A Transformer processing the word "it" can directly "attend" to "trophy" and "suitcase", weighing which is more relevant, regardless of distance. There is no fading memory — every word can look directly at every other word. This solved the long-range dependency problem, and as a bonus, because the model processes all words simultaneously, training could be massively parallelized on GPUs. That parallelization is what made training on trillions of words practical.</p>
+<p>The Transformer has two halves: an <strong>encoder</strong> (reads input and builds a representation) and a <strong>decoder</strong> (generates output one piece at a time). The models in this book are almost all <strong>decoder-only</strong> — they consist of stacked decoder layers whose job is to predict the next piece of text given everything before it. GPT stands for "Generative Pre-trained Transformer": generative (it generates text), pre-trained (trained on raw text before any specific task), transformer (the architecture).</p>
+<h2 id="the-gpt-sequence-proof-that-scale-works">The GPT sequence: proof that scale works</h2>
+<p>OpenAI's GPT series is the clearest demonstration of the scaling story:</p>
+<ul>
+<li><strong>GPT-1 (2018):</strong> 117 million parameters. Showed that pretraining a Transformer on raw text, then fine-tuning for specific tasks, beat task-specific models. A proof of concept.</li>
+<li><strong>GPT-2 (2019):</strong> 1.5 billion parameters. OpenAI initially withheld the full model, worried about misuse. It could write surprisingly coherent paragraphs and demonstrated "zero-shot" abilities — doing tasks it was never explicitly trained on.</li>
+<li><strong>GPT-3 (2020):</strong> 175 billion parameters. The watershed. Brown et al.'s paper "Language Models Are Few-Shot Learners" showed that with enough scale, you could simply <em>describe</em> a task in the prompt — even give a few examples — and the model would do it. No fine-tuning needed. This was the moment LLMs went from research curiosity to platform.</li>
+</ul>
+<p>In parallel, <strong>BERT</strong> (Devlin et al., 2018) showed the encoder side of the Transformer could produce excellent representations for understanding tasks like classification and question answering. BERT and GPT represent the two great branches of the Transformer family tree: encoders for understanding, decoders for generation. Modern LLMs are overwhelmingly decoder-based.</p>
+<p>Then came <strong>ChatGPT (November 2022)</strong>, which was not a fundamentally new model — it was GPT-3.5 fine-tuned with human feedback (more on this in Chapter 3) and wrapped in a chat interface. The interface mattered enormously: suddenly anyone could talk to the model in plain language. Within two months it had 100 million users, and the LLM era went mainstream.</p>
+<h2 id="why-this-history-matters-for-your-research">Why this history matters for your research</h2>
+<p>Three lessons from this history are directly relevant to your work as a researcher:</p>
+<ol>
+<li>
+<p><strong>Simple objectives scale.</strong> Next-word prediction is a humble objective. Nobody hand-labeled the training data with "reasoning" or "summarization" tags. The lesson: a simple, scalable objective applied to enough data can produce surprisingly general capabilities. When you design experiments, prefer objectives that scale over objectives that require expensive human labeling.</p>
+</li>
+<li>
+<p><strong>Architecture enables scale.</strong> The Transformer did not win because it was the most biologically plausible or the most elegant idea — it won because it parallelized well on GPUs. In ML research, the architecture that trains fastest at scale often beats the architecture that is smartest in theory. Keep this in mind when evaluating new architectures in the literature.</p>
+</li>
+<li>
+<p><strong>Interfaces matter as much as models.</strong> ChatGPT's breakthrough was partly a user-interface breakthrough. As a researcher, remember that how people interact with a model shapes what the model is "for." Prompting, tool use, and agents are interface innovations layered on top of the same next-token engine.</p>
+</li>
+</ol>
+<blockquote>
+<p><strong>For your research:</strong> When you read a new LLM paper, first ask: <em>what is the training objective?</em> Almost always, it is next-token prediction plus some fine-tuning recipe. Papers that sound like they invented a new kind of intelligence usually just found a better way to train or prompt the same engine. Reading with this lens will save you from a lot of hype.</p>
+</blockquote>
+<h2 id="deeper-dive-the-statistical-nlp-decades">Deeper dive: the statistical NLP decades</h2>
+<p>Between Shannon's 1948 work and the neural turn, language modeling lived inside speech recognition and machine translation labs, and the story is worth knowing because it explains why neural models won.</p>
+<p>In the 1980s and 1990s, IBM's speech recognition group built large n-gram models from millions of words — enormous efforts at the time. Their models worked well enough to make dictation software possible, but every improvement required more counted data and cleverer smoothing. The field's dirty secret was that performance came from data size more than modeling cleverness — an early preview of the scaling lesson.</p>
+<p>The 2000s added a new idea: <strong>statistical machine translation</strong>. Given millions of translated sentence pairs (parliamentary proceedings were a favorite source), systems learned which phrases corresponded across languages. These systems were entirely built from counted statistics — phrase tables and n-gram language models — with no neural networks at all. Google Translate's 2006 launch was powered by this approach, and it worked surprisingly well for closely related languages.</p>
+<p>What finally broke the statistical era was not a lack of data but a lack of <strong>generalization</strong>. A phrase-based translation system that had seen "the cat sat on the mat" a thousand times still failed on "the cat sat on the rug" if "rug" never appeared in that exact phrase. Neural embeddings (popularized by word2vec in 2013, from Mikolov et al. at Google) gave every word a position in a continuous space, so "rug" could borrow statistics from "mat." Once embeddings existed, the rest of the neural takeover — seq2seq models for translation (2014), attention mechanisms (2015), and finally the Transformer (2017) — followed in rapid succession.</p>
+<p>The pattern to notice: each era's dominant method was the one that best exploited the available compute and data. Counting won when data was scarce and compute was weak. Neural networks won when GPUs made it possible to learn from billions of words. If you remember one meta-lesson from this history, it's this: <strong>bet on the method that scales</strong>, because data and compute have grown monotonically for seventy years and show no signs of stopping.</p>
+<h2 id="key-takeaways">Key takeaways</h2>
+<ul>
+<li>A language model assigns probabilities to word sequences; in practice, it predicts the next word given the previous words.</li>
+<li>N-gram models counted word sequences but failed on unseen combinations (sparsity) and could not generalize.</li>
+<li>Neural models replaced counting with learned word vectors (embeddings), allowing generalization across similar words.</li>
+<li>RNNs handled longer context than n-grams but read sequentially and forgot over long distances.</li>
+<li>The 2017 Transformer used self-attention to let every word directly consider every other word, and to train in parallel on GPUs.</li>
+<li>The GPT series (2018–2020) proved that scaling the same simple objective produces qualitatively new capabilities, culminating in few-shot learning.</li>
+<li>ChatGPT (2022) added human-feedback tuning and a chat interface, bringing LLMs to the mainstream.</li>
+</ul>
+<hr />
+<h1 id="chapter-2-tokenization-how-text-becomes-numbers-bpe-walkthrough">Chapter 2 — Tokenization: How Text Becomes Numbers (BPE Walkthrough)</h1>
+<h2 id="why-models-cannot-read-text-directly">Why models cannot read text directly</h2>
+<p>Neural networks only understand numbers — long lists of them, arranged in matrices. They cannot see letters. So before a language model can process the sentence "Hello, world!", that text must be converted into a sequence of integers. That conversion is called <strong>tokenization</strong>, and the pieces it produces are called <strong>tokens</strong>.</p>
+<p>A token is not necessarily a word. It might be a whole word ("hello"), part of a word ("un" + "believ" + "able"), a single character, or even part of a character for some scripts. The model's entire world — everything it reads and everything it writes — is made of tokens. Understanding tokens is understanding the model's native language, and it explains several things that otherwise seem like bizarre model behavior: why models count characters poorly, why some languages cost more to process, and why prompts have length limits measured in tokens, not words.</p>
+<h2 id="the-problem-tokenization-solves">The problem tokenization solves</h2>
+<p>Why not just split text into words? Three reasons:</p>
+<ol>
+<li><strong>Vocabulary size.</strong> There are millions of distinct words in English, plus names, typos, and new coinages. A model needs a fixed-size vocabulary — typically 30,000 to 200,000 tokens — because each vocabulary entry gets its own learned vector, and the model's output layer has one slot per vocabulary entry. You cannot have a slot for every possible word.</li>
+<li><strong>Unknown words.</strong> A pure word-level model breaks on any word it has not seen. New names, technical terms, and typos would all be "unknown." Subword tokenization handles any text by falling back to smaller pieces.</li>
+<li><strong>Efficiency.</strong> Common words deserve single tokens ("the", "and"); rare words can be built from pieces. This keeps sequences short, and shorter sequences are cheaper and faster to process.</li>
+</ol>
+<p>The dominant algorithm is <strong>byte-pair encoding (BPE)</strong>, adapted for language modeling by Sennrich et al. (2016). Here is how it works, step by step.</p>
+<h2 id="bpe-walkthrough-a-tiny-example">BPE walkthrough: a tiny example</h2>
+<p>Imagine our training corpus is just these words (with counts): "low" ×5, "lower" ×2, "newest" ×6, "widest" ×3. BPE starts with individual characters plus a special end-of-word marker (shown here as ·):</p>
+<p><strong>Step 0 — Initial vocabulary:</strong> all characters: l, o, w, e, r, n, s, t, i, d, ·</p>
+<p><strong>Step 1 — Count every adjacent pair</strong> across the corpus (weighted by word counts):
+- "l o" appears in "low" (5) + "lower" (2) = 7
+- "o w" appears in "low" (5) + "lower" (2) = 7
+- "w ·" appears in "low" (5) = 5
+- "e s", "s t" appear in "newest" (6) and "widest" (3) = 9 each
+- ... and so on.</p>
+<p><strong>Step 2 — Merge the most frequent pair.</strong> Suppose "e s" wins. Add "es" to the vocabulary, and rewrite the corpus treating "es" as one symbol: "newest" becomes n e w es t ·.</p>
+<p><strong>Step 3 — Repeat.</strong> Count pairs again in the rewritten corpus, merge the most frequent, and continue for a fixed number of merges (real tokenizers do 30,000–50,000+ merges).</p>
+<p>After enough merges, frequent words become single tokens ("low" might become one token), while rare words stay split into pieces. The final vocabulary is the set of merged units plus the original characters.</p>
+<p><strong>At inference time</strong>, tokenizing new text is a mechanical process: start with characters and apply the learned merges in the same order. "lowest" (never seen in training) might tokenize as "low" + "est" — two known tokens combining to cover an unknown word. Nothing is ever truly "unknown": in the worst case, text falls back to individual bytes, and since BPE is usually byte-level, <em>any</em> text in <em>any</em> language or script can be tokenized.</p>
+<p><strong>Concrete illustration.</strong> Take the sentence: "Tokenization is surprisingly tricky!" A real BPE tokenizer (like GPT's) might split it as:</p>
+<p><code>["Token", "ization", " is", " surprisingly", " tricky", "!"]</code></p>
+<p>Notice: "Tokenization" becomes two tokens ("Token" + "ization"), common words like " is" get one token each (the leading space is part of the token — a quirk worth knowing), and punctuation gets its own token. Six tokens for four words. As a rough rule of thumb, 1 token ≈ 0.75 English words, or about 100 tokens ≈ 75 words.</p>
+<h2 id="why-tokenization-quirks-matter">Why tokenization quirks matter</h2>
+<p>Tokens explain several famous model oddities:</p>
+<ul>
+<li><strong>Models are bad at counting letters.</strong> Ask "how many r's are in 'strawberry'?" and older models famously answered "2". Why? The model never sees letters — it sees tokens like "straw" + "berry". It has no direct access to the spelling. (Newer models handle this better, partly by reasoning it out step by step, but the underlying blindness remains.)</li>
+<li><strong>Some languages are "expensive".</strong> English text compresses efficiently into tokens, but languages with non-Latin scripts (Urdu, Arabic, Chinese) often split into many more tokens per word — sometimes 3–5× more. Since API pricing is per token, the same task costs several times more in Urdu than in English, and the model's effective context window shrinks. This is a real equity issue in NLP research.</li>
+<li><strong>Weird tokens exist.</strong> Tokenizers trained on internet data contain odd entries: long strings of spaces, fragments of code, even tokens like " solidarnosc" (a famous GPT-2 glitch token). These "glitch tokens" can cause strange model behavior and are a fun rabbit hole, but the practical point is: the vocabulary is a historical artifact of the training data, not a principled linguistic unit.</li>
+<li><strong>Token limits are real limits.</strong> When a model advertises a "128K context window," that means 128,000 tokens — roughly 96,000 English words. Your prompt plus the model's reply must fit inside it.</li>
+</ul>
+<h2 id="tokenizers-in-practice">Tokenizers in practice</h2>
+<p>Different model families use different tokenizers, and they are <strong>not interchangeable</strong>. GPT models use OpenAI's <code>tiktoken</code> library; LLaMA models use a SentencePiece-based BPE tokenizer; Mistral uses its own. If you count tokens with the wrong tokenizer, your counts will be wrong — and for API billing, the provider's tokenizer is the one that counts.</p>
+<p>Try this yourself (a good exercise): install <code>tiktoken</code> in Python and tokenize a paragraph in English and the same paragraph translated into Urdu. Compare the token counts. The difference is the "tokenizer tax" paid by non-English languages, and it is worth experiencing firsthand.</p>
+<blockquote>
+<p><strong>For your research:</strong> If your research involves non-English text — especially Urdu, Arabic, or other Perso-Arabic scripts — tokenization is not a footnote; it is a first-order concern. Measure the tokens-per-word ratio for your data before choosing a model. A model with a multilingual-friendly tokenizer (larger vocabulary, better byte-level handling) may outperform a "stronger" model that wastes half its context window on token fragments. Several published papers report results without mentioning the tokenizer; when you replicate or extend them, check this first.</p>
+</blockquote>
+<h2 id="deeper-dive-tokenizers-in-the-wild">Deeper dive: tokenizers in the wild</h2>
+<p>Real tokenizers have details worth knowing once you work with models directly.</p>
+<p><strong>Special tokens.</strong> Beyond word pieces, every tokenizer has special tokens with reserved IDs: beginning/end-of-sequence markers, padding tokens (for batching), and sometimes mask tokens. When you see a model generate <code>&lt;|endoftext|&gt;</code>, that's a special token leaking into the output — usually a sign the prompt ended ambiguously.</p>
+<p><strong>Vocabulary size trade-offs.</strong> Bigger vocabularies (100K–200K tokens) compress text into fewer tokens — great for long contexts and non-English languages — but make the model's output layer larger and slower. Smaller vocabularies (30K–50K) are leaner but split rare words into many pieces. There is no free lunch; multilingual models tend toward larger vocabularies for this reason.</p>
+<p><strong>Prompt boundary effects.</strong> Tokenization depends on context: the same word may tokenize differently at the start of a prompt versus mid-sentence (remember the leading-space quirk: " is" vs "is"). This means small prompt edits can change tokenization downstream in surprising ways. When a prompt behaves oddly after a trivial edit, tokenization is worth checking.</p>
+<p><strong>Practical tips.</strong> One: always use the model's own tokenizer for counting — the <code>transformers</code> library's <code>AutoTokenizer</code> loads the right one automatically. Two: when budgeting API costs, add 10–20% headroom for tokenization overhead on formatted text (JSON, code, and markdown tokenize less efficiently than prose). Three: if you work in Urdu, Arabic, or similar scripts, compare tokenizers before committing to a model — some open models now ship improved multilingual tokenizers, and the difference in tokens-per-word can be dramatic.</p>
+<p><strong>A fun experiment.</strong> Tokenize the string "SolidGoldMagikarp" or count how many tokens are in a single emoji versus a Chinese character. Tokenizers are full of historical accidents from their training data, and poking at them builds intuition for why models behave strangely on unusual inputs.</p>
+<h2 id="hands-on-a-tokenization-lab">Hands-on: a tokenization lab</h2>
+<p>The best way to internalize tokenization is to run a tokenizer yourself. Here is a lab you can do in fifteen minutes with Python.</p>
+<p><strong>Setup.</strong> Install the <code>tiktoken</code> package (OpenAI's open-source tokenizer library): <code>pip install tiktoken</code>. Then:</p>
+<pre><code class="language-python">import tiktoken
+enc = tiktoken.get_encoding(&quot;cl100k_base&quot;)  # the GPT-3.5/GPT-4 tokenizer
+text = &quot;Tokenization is surprisingly tricky!&quot;
+tokens = enc.encode(text)
+print(tokens)                    # the integer IDs
+print([enc.decode([t]) for t in tokens])  # what each ID represents
+</code></pre>
+<p>You will see something like <code>[12119, 21585, 318, 42866, 8912, 0]</code> decoding to pieces like "Token", "ization", " is", " surprisingly", " tricky", "!". Try your own sentences. Try code. Try a URL. Watch how the splits fall in unintuitive places.</p>
+<p><strong>Measure fertility.</strong> "Fertility" is tokens per word. Compute it for a paragraph:</p>
+<pre><code class="language-python">def fertility(text):
+    words = len(text.split())
+    toks = len(enc.encode(text))
+    return toks / words
+</code></pre>
+<p>Run it on English prose (expect ~1.3 tokens/word), on Python code (often higher — code tokenizes inefficiently), and on Urdu or Arabic text (often 2–4x English). This single number explains half of the cost and context-length differences between languages.</p>
+<p><strong>Compare tokenizers.</strong> Hugging Face's <code>transformers</code> library lets you load other models' tokenizers: <code>AutoTokenizer.from_pretrained("meta-llama/Meta-Llama-3-8B")</code>. Tokenize the same paragraph with two tokenizers and compare counts. You will find they differ — sometimes substantially — which is why "128K context" means different amounts of text on different models.</p>
+<p><strong>Break it.</strong> Feed the tokenizer pathological inputs: a 200-character emoji string, a German compound word like "Donaudampfschifffahrtsgesellschaftskapitän", a string of random punctuation. Observe where it falls back to bytes. This builds the instinct that will later help you debug weird model behavior: when output looks strange, check the tokens first.</p>
+<h2 id="when-tokenization-shapes-behavior">When tokenization shapes behavior</h2>
+<p>Tokenization isn't just plumbing — it visibly shapes what models can and can't do.</p>
+<p><strong>Glitch tokens.</strong> Some tokens, learned from odd corners of training data, behave strangely. The famous GPT-2 examples — tokens like " solidarnosc" or long strings of spaces — could derail generation when the model was forced to repeat them. They arise because a token that appeared rarely in training has a poorly-calibrated representation. Modern tokenizers are cleaner, but the lesson stands: the vocabulary is a historical artifact, and its rough edges become model quirks.</p>
+<p><strong>Word games and spelling.</strong> Ask a model to "spell 'strawberry' backwards" and it may fail — not from stupidity, but because it never sees letters. It sees "straw" + "berry" and must reconstruct spelling from statistical memory of the word's written form. Newer models often succeed by reasoning it out step by step, but the underlying blindness is architectural. Any task that requires character-level manipulation (acronyms, ciphers, rhyming under constraints) fights the tokenizer.</p>
+<p><strong>Token healing at boundaries.</strong> When you stop generation mid-word and continue, or when prompts end mid-token, models can produce slightly-off continuations because the token boundary shifted. APIs that let you pass "prefix" text handle this with token healing; when building your own pipelines, be aware that concatenating strings isn't the same as concatenating token streams.</p>
+<p><strong>The practical moral.</strong> When a model does something bizarre on a seemingly simple task, check the tokens before blaming the model's intelligence. A remarkable fraction of "the model is dumb" moments are actually "the tokenization is weird" moments — and knowing the difference makes you a much better debugger of LLM systems.</p>
+<h2 id="key-takeaways_1">Key takeaways</h2>
+<ul>
+<li>Models process numbers, not text; tokenization converts text into integer token IDs.</li>
+<li>BPE learns a vocabulary by repeatedly merging the most frequent adjacent pair, starting from characters/bytes.</li>
+<li>Tokens are often subwords; common words get single tokens, rare words are built from pieces, and any text can be tokenized via byte fallback.</li>
+<li>Roughly 1 token ≈ 0.75 English words; non-Latin scripts often need far more tokens per word (higher cost, shorter effective context).</li>
+<li>Token quirks explain real model behaviors: poor letter-counting, glitch tokens, and per-token API pricing.</li>
+<li>Always count tokens with the same tokenizer the model uses.</li>
+</ul>
+<p><img alt="Tokenization illustration" src="book-15-fig1.webp" /></p>
+<hr />
+<h1 id="chapter-3-pretraining-what-the-model-actually-learns-next-token-prediction-at-scale">Chapter 3 — Pretraining: What the Model Actually Learns (Next-Token Prediction at Scale)</h1>
+<h2 id="the-training-objective-in-one-sentence">The training objective in one sentence</h2>
+<p>Pretraining teaches a model to do exactly one thing: given a sequence of tokens, predict the next token. That is the entire objective. The model reads trillions of tokens of text and, at every position, tries to guess what comes next, adjusting its internal numbers slightly each time it is wrong.</p>
+<p>If that sounds too simple to produce ChatGPT, you are having the correct reaction. The rest of this chapter is about why this simple objective, applied at enormous scale, produces something so capable — and what "learning" really means here.</p>
+<h2 id="what-the-data-looks-like">What the data looks like</h2>
+<p>Pretraining data is a vast, messy crawl of human writing: web pages, books, Wikipedia, news articles, forums, scientific papers, and code repositories. For a modern model, the training set is on the order of <strong>trillions of tokens</strong> — roughly equivalent to millions of books. Nobody curates it by hand; it is filtered automatically for quality and deduplicated, but it remains a rough cross-section of what humanity has written online.</p>
+<p>Two important consequences follow:</p>
+<ol>
+<li><strong>The model learns the statistical structure of the data, including its flaws.</strong> If the training data contains misconceptions, stereotypes, outdated facts, and contradictions — and it does — the model absorbs all of them. There is no built-in truth filter. This is the root cause of hallucination and bias, covered in Chapter 7.</li>
+<li><strong>The model sees text, not the world.</strong> It learns that "Paris" and "capital of France" co-occur; it does not visit Paris. All of its "knowledge" is compressed statistical association. This is why LLMs can be fluent about things they cannot verify.</li>
+</ol>
+<h2 id="how-the-learning-actually-happens">How the learning actually happens</h2>
+<p>Training is a loop, repeated billions of times:</p>
+<ol>
+<li>Take a chunk of real text, e.g., "The capital of France is ___".</li>
+<li>Hide the last token ("Paris"). Feed the rest to the model.</li>
+<li>The model outputs a probability for every token in its vocabulary — its guess about what comes next.</li>
+<li>Compare the guess to the truth. Compute the <strong>loss</strong> — a number measuring how wrong it was (cross-entropy: roughly, how surprised the model was by the correct answer).</li>
+<li>Adjust the model's parameters slightly in the direction that would have made the correct answer more likely. This is <strong>gradient descent</strong>, computed efficiently by <strong>backpropagation</strong>.</li>
+</ol>
+<p>Repeat for every position in every document, for trillions of tokens, over weeks or months on thousands of GPUs. The parameters — the billions of numbers that make up the model — slowly settle into a configuration that predicts text well.</p>
+<p><strong>Concrete illustration.</strong> Early in training, given "The capital of France is", the model might assign 0.001% probability to "Paris" — essentially guessing. The loss is large, and the adjustment is large. After seeing thousands of documents mentioning France and Paris, the model assigns 85% to "Paris". But it also learns subtler things: given "The capital of France is not", the probability shifts toward "London" or "Berlin"; given a French-language context, it predicts "Paris" with the right surrounding grammar. Each prediction task is tiny, but trillions of them, layered, build a rich statistical model of language, facts, reasoning patterns, and style.</p>
+<h2 id="what-the-model-learns-a-layered-view">What "the model learns" — a layered view</h2>
+<p>Think of pretraining as building layers of ability, from shallow to deep:</p>
+<ol>
+<li><strong>Grammar and fluency.</strong> Which word sequences are well-formed. This comes first and is the most robust thing the model learns.</li>
+<li><strong>Facts and associations.</strong> Capitals, dates, definitions, famous quotes — anything stated plainly and repeatedly in the data gets absorbed as high-probability associations.</li>
+<li><strong>Patterns of reasoning.</strong> The training data contains countless worked examples: math solutions, debugging sessions, legal arguments, step-by-step explanations. The model learns the <em>shape</em> of reasoning — "when you see a problem like this, the answer usually unfolds like that." This is why prompting a model to "think step by step" works: it nudges the model into a reasoning-shaped region of its learned distribution.</li>
+<li><strong>Styles, genres, and roles.</strong> Shakespearean sonnets, Python tracebacks, legal contracts, helpful assistants — the model has seen millions of examples of each.</li>
+<li><strong>Partial internal models of the world (debated).</strong> Researchers argue about how much genuine internal modeling (geography, physics, code execution) LLMs develop. There is real evidence for some internal structure — for example, models appear to track the state of a board game or the locations of objects in a story — but it is patchy and unreliable. Treat strong claims here with skepticism.</li>
+</ol>
+<p>The honest summary: pretraining builds a <strong>compressed statistical simulator of text</strong>. Point it at a prompt, and it continues the text the way its training data suggests text like that usually continues.</p>
+<h2 id="from-base-model-to-assistant-fine-tuning">From base model to assistant: fine-tuning</h2>
+<p>A raw pretrained model — a <strong>base model</strong> — is not a chatbot. Given "What is the capital of France?", a base model might continue "What is the capital of Spain? What is the capital of Italy?..." because its training data contains many quiz lists. It predicts likely continuations, not helpful answers.</p>
+<p>Two fine-tuning stages turn a base model into an assistant:</p>
+<ol>
+<li><strong>Supervised fine-tuning (SFT).</strong> Training on thousands of example conversations — human-written prompts paired with high-quality responses. This teaches the <em>format</em> of being helpful: answering questions, following instructions, conversational tone.</li>
+<li><strong>Reinforcement learning from human feedback (RLHF).</strong> Human raters compare pairs of model responses and pick the better one. A "reward model" learns to predict human preferences, and the LLM is optimized to score highly with it. This is the technique behind InstructGPT (Ouyang et al., 2022) and ChatGPT. It makes models more helpful and better at following instructions — but also more sycophantic (agreeing with the user) and prone to suppressing correct-but-unpopular answers.</li>
+</ol>
+<p>Newer variants like DPO (direct preference optimization) skip the separate reward model, but the idea is the same: pretraining teaches the model <em>what text looks like</em>; fine-tuning teaches it <em>how to behave</em>.</p>
+<p><strong>Concrete illustration — base vs. fine-tuned.</strong> Prompt: "Explain photosynthesis simply."</p>
+<ul>
+<li><em>Base model:</em> "Explain photosynthesis simply. 1. Plants take in sunlight... [continues as if writing a worksheet]" — or it just keeps generating similar prompts.</li>
+<li><em>Fine-tuned assistant:</em> "Photosynthesis is how plants make their food. They take in sunlight, water, and carbon dioxide, and turn them into sugar and oxygen..." — a direct, helpful answer.</li>
+</ul>
+<p>Same underlying knowledge; different behavior. The difference is entirely in the fine-tuning.</p>
+<h2 id="what-pretraining-does-not-do">What pretraining does NOT do</h2>
+<ol>
+<li><strong>It does not teach truth.</strong> The objective rewards predicting what humans <em>wrote</em>, not what is <em>true</em>. Humans write falsehoods confidently; the model learns to do the same.</li>
+<li><strong>It does not teach the model what it doesn't know.</strong> The model has no calibrated sense of its own ignorance. Asked about something beyond its training, it generates the most plausible-sounding continuation rather than saying "I don't know" — unless fine-tuning taught it to hedge.</li>
+<li><strong>It does not update.</strong> The model's knowledge is frozen at the end of training (the "knowledge cutoff"). New events after that date are unknown to it, except through fine-tuning or retrieval tools.</li>
+</ol>
+<blockquote>
+<p><strong>For your research:</strong> If you ever fine-tune a model yourself, remember the base/fine-tune distinction. Fine-tuning teaches <em>behavior and format</em>, not <em>knowledge</em> — trying to teach new facts through fine-tuning is unreliable (the model may just parrot your training examples). For adding knowledge, retrieval-based methods (giving the model documents at inference time) are usually more reliable. This distinction will save you weeks of confused experiments.</p>
+</blockquote>
+<h2 id="deeper-dive-data-curation-and-the-fine-tuning-zoo">Deeper dive: data curation and the fine-tuning zoo</h2>
+<p>Pretraining data doesn't just appear — building it is a major engineering effort, and its composition shapes the model.</p>
+<p><strong>Where the text comes from.</strong> The backbone is web crawls (Common Crawl, a nonprofit archive of the web), supplemented with books, Wikipedia, news, scientific papers, forums like Stack Exchange and Reddit, and code from GitHub. The Pile (Gao et al., 2020), a public 800GB dataset, showed what a deliberate mix looks like; most frontier labs now build proprietary equivalents.</p>
+<p><strong>Filtering matters enormously.</strong> Raw web text is full of spam, machine-generated junk, and duplicates. Labs filter aggressively: removing boilerplate, deduplicating (exact and near-duplicate), and upweighting high-quality sources (textbooks, Wikipedia, well-written articles). There is growing evidence that <strong>data quality beats data quantity</strong> past a point — a smaller set of clean, diverse, educational text can outperform a larger set of web sludge. This is one reason training recipes are closely guarded secrets.</p>
+<p><strong>The fine-tuning zoo.</strong> Beyond SFT and RLHF, the post-training toolkit keeps growing: DPO (direct preference optimization) achieves RLHF-like results without a separate reward model; constitutional AI (Anthropic) uses model-generated critiques against a written constitution instead of pure human ratings; and RLVR (reinforcement learning with verifiable rewards) trains on tasks with checkable answers like math and code. The trend is toward fine-tuning that rewards <em>verifiable correctness</em>, not just human likability — a direct response to the sycophancy problem.</p>
+<p><strong>What fine-tuning can't fix.</strong> Fine-tuning adjusts behavior, but the model's factual knowledge and core capabilities come from pretraining. If the base model never learned a fact, fine-tuning rarely installs it reliably — the model learns to <em>sound like</em> it knows rather than to know. This is why retrieval (Chapter 12) beats fine-tuning for knowledge injection, and why "we'll just fine-tune it to be truthful" is not a complete safety strategy.</p>
+<h2 id="a-day-in-the-life-of-a-training-run">A day in the life of a training run</h2>
+<p>What does pretraining actually look like operationally? Picture a data center with thousands of GPUs running a single training job for months. Here's the loop at industrial scale.</p>
+<p><strong>Data pipeline.</strong> Before training starts, trillions of tokens are preprocessed: filtered, deduplicated, tokenized, and packed into fixed-length sequences (typically 2K–8K tokens each). These sequences stream from storage to GPUs continuously — the data pipeline must never starve the GPUs, because idle GPUs burn money.</p>
+<p><strong>The training step, distributed.</strong> Each GPU holds a copy of the model and processes a batch of sequences: forward pass (predict next tokens), loss computation, backward pass (gradients). Then all GPUs synchronize their gradients — averaging them across the cluster — and each updates its copy identically. This is <strong>data-parallel training</strong>. For the largest models, the model itself is split across GPUs (tensor/pipeline parallelism) because it doesn't fit on one chip.</p>
+<p><strong>What the engineers watch.</strong> The loss curve: it should fall smoothly. Spikes or divergence mean something broke — bad data batch, numerical instability, a failed GPU. Checkpoints are saved regularly; if the run crashes (and multi-month runs always crash eventually), training resumes from the last checkpoint. Monitoring dashboards track loss, gradient norms, throughput (tokens/second), and hardware health.</p>
+<p><strong>What can go wrong.</strong> Loss spikes from a corrupted data batch. Silent GPU failures producing wrong gradients. Running out of memory from an oversized batch. A bug in the learning-rate schedule discovered after two weeks. Frontier training is as much reliability engineering as machine learning — which is why the teams that do it well are small and experienced.</p>
+<p><strong>Why you should care.</strong> You will probably never run a pretraining job, but understanding this demystifies the artifacts you <em>do</em> use: why models have quirks (training data artifacts), why checkpoints matter (each is a slightly different model), and why training is so expensive (it's the GPUs, the power, the engineers, and the risk, all multiplied by months).</p>
+<h2 id="why-next-token-prediction-is-enough-and-when-it-isnt">Why next-token prediction is enough (and when it isn't)</h2>
+<p>A reasonable objection: predicting the next word seems too shallow to produce reasoning, coding, or translation. Why does it work? Because <em>predicting text well requires modeling what the text is about</em>. To predict the next token of a physics derivation, the model must implicitly track the physics. To predict the next line of a program, it must implicitly track program state. The text is a shadow of the world; predicting the shadow accurately requires a model of the thing casting it. Scale makes the shadow detailed enough that the implicit world-model becomes useful.</p>
+<p>When isn't it enough? When the training text doesn't contain the pattern you need: genuinely novel reasoning (no worked examples to imitate), precise computation (text prediction isn't arithmetic), real-time facts (frozen training data), and physical interaction (no body, no tools by default). Each gap maps to a remedy: tools for computation and freshness, retrieval for knowledge, fine-tuning for behavior, agents for interaction. The modern LLM stack is next-token prediction <em>plus</em> these remedies — and understanding which remedy fits which gap is most of applied LLM engineering.</p>
+<h2 id="key-takeaways_2">Key takeaways</h2>
+<ul>
+<li>Pretraining = next-token prediction at massive scale: guess the next token, measure the error (loss), adjust parameters, repeat trillions of times.</li>
+<li>Training data is a vast, uncurated cross-section of human writing — including its errors and biases.</li>
+<li>The model builds layered abilities: grammar, facts, reasoning patterns, styles — a compressed statistical simulator of text.</li>
+<li>Base models predict likely continuations; supervised fine-tuning and RLHF turn them into helpful assistants.</li>
+<li>Pretraining does not teach truth, self-knowledge of ignorance, or up-to-date information — the roots of most LLM limitations.</li>
+</ul>
+<p><img alt="Pretraining at scale" src="book-15-fig2.webp" /></p>
+<hr />
+<h1 id="chapter-4-scale-parameters-data-compute-and-why-scale-mattered">Chapter 4 — Scale: Parameters, Data, Compute — and Why Scale Mattered</h1>
+<h2 id="the-three-ingredients">The three ingredients</h2>
+<p>Every LLM training run combines three ingredients:</p>
+<ol>
+<li><strong>Parameters</strong> — the model's adjustable numbers (weights). GPT-3 has 175 billion; modern models range from ~1 billion (small, runs on a laptop) to over a trillion (frontier, runs in a data center). Parameters are the model's memory capacity: more parameters can store more patterns.</li>
+<li><strong>Data</strong> — the tokens the model trains on. Modern pretraining uses trillions of tokens. More (and more diverse, higher-quality) data means more patterns to learn.</li>
+<li><strong>Compute</strong> — the arithmetic operations performed during training, measured in FLOPs (floating-point operations). Training a frontier model takes on the order of 10^25 FLOPs — months of work on tens of thousands of specialized chips (GPUs/TPUs), costing tens to hundreds of millions of dollars.</li>
+</ol>
+<p>The central discovery of the late 2010s is that increasing these three together produces <strong>smooth, predictable improvements</strong> in model performance — and that at certain scales, <strong>qualitatively new abilities appear</strong>.</p>
+<h2 id="scaling-laws-bigger-is-predictably-better">Scaling laws: bigger is predictably better</h2>
+<p>In 2020, researchers at OpenAI (Kaplan et al.) published "Scaling Laws for Neural Language Models," showing something remarkable: as you increase parameters, data, or compute, the model's loss (prediction error) decreases along a smooth <strong>power law</strong> — a straight line on a log-log plot. No sudden jumps in the loss curve; bigger is just better, predictably.</p>
+<p>This had a huge practical consequence: you can train small models, fit the scaling curve, and <strong>predict how good a much larger model will be</strong> before spending the money to train it. Training runs became engineering projects with predictable returns rather than research gambles.</p>
+<p>A follow-up refined the recipe. GPT-3 was arguably <strong>undertrained</strong>: 175B parameters but only ~300B training tokens. The <strong>Chinchilla</strong> paper (Hoffmann et al., 2022, from DeepMind) showed that for a fixed compute budget, parameters and data should be scaled <strong>equally</strong> — roughly 20 training tokens per parameter is optimal. A 70B-parameter model trained on 1.4T tokens (Chinchilla) <em>outperformed</em> the 175B-parameter GPT-3 while being smaller and cheaper to run. The lesson: data matters as much as size, and many early giant models were starved of data.</p>
+<p><strong>Concrete illustration.</strong> Imagine a fixed budget to build a student: you can buy a bigger brain (parameters) or more textbooks (data). Kaplan's laws say spending on either helps predictably. Chinchilla says: don't buy a huge brain and give it only three textbooks — balance the two. Modern models (LLaMA, Mistral) follow the Chinchilla recipe, training smaller models on much more data than GPT-3 used.</p>
+<h2 id="emergence-when-quantity-becomes-quality">Emergence: when quantity becomes quality</h2>
+<p>While <em>loss</em> improves smoothly with scale, <em>capabilities</em> sometimes appear suddenly. A 1B-parameter model cannot do multi-step arithmetic; a 100B-parameter model can. A small model fails at following complex instructions; a large one succeeds. These sudden appearances of new abilities are called <strong>emergent abilities</strong> (Wei et al., 2022).</p>
+<p>Why does this happen? The honest answer: we don't fully understand it. One plausible view is that emergence is partly a measurement artifact — if you score tasks with all-or-nothing accuracy, a smooth underlying improvement looks like a sudden jump when the model crosses the threshold from "mostly wrong" to "mostly right." But even accounting for that, scale clearly unlocks behaviors (like step-by-step reasoning, or using tools) that small models don't exhibit.</p>
+<p>The practical upshot: <strong>capability is not linear in size</strong>. A 7B-parameter model is not "7% as capable" as a 100B model — it may be unable to do entire categories of tasks the big model handles. But equally, for <em>your</em> task, the smallest model that works is the right model (Chapter 11).</p>
+<h2 id="the-cost-of-scale-and-why-it-matters-to-researchers">The cost of scale — and why it matters to researchers</h2>
+<p>Scale has a price, and it shapes who can do what in this field:</p>
+<ul>
+<li><strong>Training cost:</strong> Frontier runs cost tens to hundreds of millions of dollars. Only a handful of companies and labs can afford them. As a student, you will almost certainly not pretrain from scratch — and that's fine; the field has adapted around this.</li>
+<li><strong>Inference cost:</strong> Running the model (answering queries) also costs money — electricity, hardware, cooling. Bigger models cost more per query. This is why API pricing tiers exist and why efficient small models are a hot research area.</li>
+<li><strong>Environmental cost:</strong> Training a large model consumes enormous energy. Researchers increasingly report carbon estimates, and efficiency is both an economic and ethical concern.</li>
+<li><strong>Concentration of power:</strong> Because only the well-funded can train frontier models, the research community depends on released models (open weights like LLaMA, or APIs like GPT). This dependence shapes the entire research landscape — see Chapter 12.</li>
+</ul>
+<p><strong>Concrete illustration — scale in physical terms.</strong> Training a model like GPT-3 consumed roughly the annual electricity of hundreds of homes, running for months on about 10,000 GPUs in parallel. Each training run is a bet of millions of dollars that the scaling laws hold. When your experiment fails on your laptop, you lose an afternoon; when a frontier training run fails, a company loses millions. This asymmetry is why scaling-law research (predicting big from small) is so valuable.</p>
+<h2 id="the-bitter-lesson-restated">The bitter lesson, restated</h2>
+<p>AI researcher Rich Sutton's "bitter lesson" (2019) argues that the methods winning in AI are not the clever hand-designed ones but the simple methods that scale with compute: search and learning. LLMs are the bitter lesson incarnate. Decades of hand-built grammars, ontologies, and rule-based NLP were swept aside by "predict the next word, but at planetary scale."</p>
+<p>For your research career, the bitter lesson cuts two ways. Don't fight scale — build on top of scaled models rather than competing with them from scratch. But the next breakthroughs may come from finding <em>new</em> simple objectives that scale, or from making scale cheaper (efficiency, sparsity, better hardware use). Both are legitimate, publishable research directions.</p>
+<blockquote>
+<p><strong>For your research:</strong> When you read a paper claiming a new technique beats a baseline, always check: <em>was compute controlled?</em> A method that wins by using 10x more training compute hasn't necessarily shown a better idea — it may have just spent more. The best papers report results at matched compute budgets, or show that their method changes the scaling curve itself. Make this your default skeptical question.</p>
+</blockquote>
+<h2 id="deeper-dive-the-new-scaling-axis-test-time-compute">Deeper dive: the new scaling axis — test-time compute</h2>
+<p>For years, "scale" meant training scale: bigger models, more data, more FLOPs. Recently a new axis appeared: <strong>test-time (inference-time) compute</strong> — letting the model think longer before answering.</p>
+<p>Reasoning models (like OpenAI's o1 and DeepSeek-R1) generate long internal chains of thought: trying approaches, checking work, backtracking. Giving the model 10x more thinking tokens often improves accuracy as reliably as training a bigger model — a new scaling law, this time at inference. This shifts the economics: instead of training one giant model, you can run a medium model with a large thinking budget for hard problems and a small budget for easy ones.</p>
+<p>This has practical consequences for your work. First, cost estimation gets harder: you pay for thinking tokens you never see. Second, evaluation must account for effort: comparing a model that thought for 10 seconds against one that thought for 10 minutes is not a fair fight. Third, it opens research questions: how should models <em>allocate</em> thinking? When should they stop? Can small models with big thinking budgets beat large models with small ones? Early evidence says sometimes yes — which is excellent news for researchers without frontier training budgets.</p>
+<p>There's also a paradox worth knowing: as models get cheaper and more efficient, total usage explodes — the <strong>Jevons paradox</strong> applied to AI. Efficiency gains don't reduce compute consumption; they increase it by making new applications viable. When you read optimistic claims about efficiency solving AI's energy problem, remember Jevons.</p>
+<h2 id="what-scaling-thinking-means-for-small-labs">What scaling thinking means for small labs</h2>
+<p>You don't have frontier compute. Here's how to still think — and work — in scaling terms.</p>
+<p><strong>Extrapolate from small.</strong> The core trick of scaling laws works at any budget: train (or fine-tune) at two or three small scales, plot the results, and extrapolate. If your method improves the scaling <em>curve</em> — better performance at every compute level — that's a real contribution, publishable without big iron. Reviewers in efficient-ML venues understand this methodology; it's standard.</p>
+<p><strong>Use the Chinchilla ratio in your own training.</strong> If you train a small model from scratch (say, for a low-resource language), don't just pick a size — pick size and data together. Roughly 20 tokens per parameter is the compute-optimal neighborhood. A 1B-parameter model wants ~20B tokens. Training a 1B model on 2B tokens is undertraining it; you'd do better with a smaller model on the same data, or more data for the same model.</p>
+<p><strong>Rent, don't buy, for spikes.</strong> Cloud GPU rentals make large experiments accessible in bursts: you don't need to own 8 GPUs to run a weekend fine-tuning experiment. Budget it like lab equipment: expensive per hour, cheap per project. Many universities have clusters — learn your institution's allocation process early; it's often underused by students who don't know it exists.</p>
+<p><strong>Distillation: borrow someone else's scale.</strong> If a frontier model does your task well but is too expensive, use it to <em>label data</em>, then train (or LoRA-fine-tune) a small open model on those labels. The small model learns to imitate the big one's behavior on your task at a fraction of the cost. This is distillation in practice, and it's one of the highest-leverage techniques available to resource-constrained researchers. (Check the provider's terms of service — some prohibit using outputs to train competing models.)</p>
+<p><strong>The mindset.</strong> Stop asking "can I afford to compete with big labs?" and start asking "what can I learn at small scale that generalizes?" Scaling laws, efficiency methods, evaluation, interpretability, low-resource languages — these all reward insight over budget. The bitter lesson says scale wins; the corollary is that <em>understanding</em> scale is itself a research superpower.</p>
+<h2 id="the-arithmetic-of-a-training-run">The arithmetic of a training run</h2>
+<p>Let's make the scale concrete with rough numbers for a Chinchilla-style 70B-parameter model trained on 1.4 trillion tokens.</p>
+<p><strong>Compute.</strong> A common estimate: training FLOPs ≈ 6 × parameters × tokens. So 6 × 70B × 1.4T ≈ 5.9 × 10^23 FLOPs. A modern GPU delivers on the order of 10^15 effective FLOPs per second on this workload, so that's ~6 × 10^8 GPU-seconds — about 19 GPU-years. Spread across 10,000 GPUs: roughly a week of ideal time, realistically several weeks with overhead, restarts, and evaluation.</p>
+<p><strong>Money.</strong> At cloud rental rates of roughly $2–4 per GPU-hour, 19 GPU-years costs on the order of $300–600K for the final run alone — and the final run is preceded by many smaller experiments. Frontier runs 10–100x larger reach the tens-to-hundreds of millions cited in Chapter 4. These are rough figures, but the orders of magnitude are right, and they explain the industry's structure: only organizations that can risk millions per experiment get to run them.</p>
+<p><strong>Energy.</strong> Tens of gigawatt-hours for the largest runs — the annual electricity consumption of thousands of homes. This is why data-center location (cheap, clean power), efficiency research, and carbon accounting are live issues, not footnotes.</p>
+<p>The point of this arithmetic isn't precision — it's intuition. When someone proposes "just training a bigger model," you now know what "just" costs.</p>
+<p>One final intuition to carry with you: scale is a <em>multiplier</em> on ideas, not a substitute for them. The teams that win with scale are the ones who also get the data mix right, the architecture details right, and the evaluation right. When you read about a record-breaking training run, look past t

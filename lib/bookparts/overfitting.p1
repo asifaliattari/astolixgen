@@ -1,0 +1,381 @@
+ularization says to the optimizer: <em>fit the data, but keep the weights small.</em> Instead of minimizing just the training loss, minimize <strong>training loss + penalty for large weights</strong>. The penalty is controlled by a strength parameter (usually called λ, lambda). Small λ: the model fits freely. Large λ: the model is forced toward simplicity. Tuning λ with a validation curve finds the sweet spot — this is the bias–variance tradeoff made into a single knob.</p>
+<p>Why do small weights mean simpler models? A weight is the model's reliance on a feature. Huge weights mean the model's output swings wildly with small input changes — the definition of high variance, the wiggly overfit curve. Small weights mean smooth, stable, conservative predictions. Regularization is a leash on the model's excitability.</p>
+<p><img alt="Figure 2: Regularization as a leash — constraining a complex, wiggly model into a smooth one." src="/learn/images/book-06-fig2.webp" /></p>
+<h3 id="the-two-penalties">The two penalties</h3>
+<p>For a linear model with weights w₁, w₂, …, wₙ:</p>
+<ul>
+<li><strong>L2 (Ridge):</strong> penalty = λ × (w₁² + w₂² + … + wₙ²). The sum of <em>squared</em> weights.</li>
+<li><strong>L1 (Lasso):</strong> penalty = λ × (|w₁| + |w₂| + … + |wₙ|). The sum of <em>absolute</em> weights.</li>
+</ul>
+<p>Same idea, one different exponent — but the behaviors differ in a way that matters enormously.</p>
+<h3 id="l2-the-gentle-shrinker">L2: the gentle shrinker</h3>
+<p>Squaring punishes large weights harshly and small weights lightly. A weight of 10 contributes 100 to the penalty; a weight of 0.1 contributes 0.01 — essentially free. So L2 <em>shrinks all weights smoothly toward zero</em> but rarely all the way there. Correlated features share the weight democratically: if two features carry the same signal, L2 splits the weight between them.</p>
+<p>Use L2 as your default. It is stable, has a clean mathematical solution, and plays well with every optimizer including deep learning (where it is often called "weight decay").</p>
+<h3 id="l1-the-strict-selector">L1: the strict selector</h3>
+<p>Absolute value punishes all weights equally per unit: reducing a weight from 10 to 9 saves exactly as much penalty as reducing 0.1 to 0. So the optimizer's best move is to push small, useless weights <em>all the way to exactly zero</em> and spend its penalty budget on the few weights that matter. The result: <strong>automatic feature selection</strong>. Out of 1,000 features, L1 might keep 40 and zero out the rest.</p>
+<p>Use L1 when you suspect most features are irrelevant — genomics, text with huge vocabularies, sensor arrays. The surviving features are interpretable: "the model kept exactly these 40 genes" is a finding you can publish.</p>
+<h3 id="the-geometry-intuition-no-equations-needed">The geometry intuition (no equations needed)</h3>
+<p>Picture the penalty as a region the weights must stay inside — a budget. L2's budget is a <em>circle</em> (in two dimensions): smooth, no corners, so the best point usually touches the circle somewhere with both weights nonzero. L1's budget is a <em>diamond</em>: it has sharp corners on the axes, and the best point loves to land exactly on a corner — where one weight is zero. Corners create sparsity. That is the whole geometric story: circles shrink, diamonds select.</p>
+<h3 id="worked-example-regularizing-the-rent-model">Worked example: regularizing the rent model</h3>
+<p>You fit linear regression on 20 features (the 4 real ones plus 16 derived interactions and ratios, several useless). Unregularized: train Rs 7,900, validation Rs 12,400 — the junk features are being exploited.</p>
+<p><strong>L2 sweep (λ from 0.001 to 100):</strong>
+- λ = 0.001: barely changes anything. Validation Rs 12,300.
+- λ = 1: weights shrink smoothly. Validation Rs 9,100 — the junk features are muted.
+- λ = 100: even useful weights are crushed. Validation Rs 11,500 — underfitting now.</p>
+<p>Validation curve bottoms near λ = 1. Final: train Rs 8,900, validation Rs 9,050. The gap is nearly closed.</p>
+<p><strong>L1 sweep on the same data:</strong>
+- At the best λ, 13 of the 16 junk features get weights of <em>exactly</em> 0.000. The model kept area, rooms, distance to road, and two genuinely useful ratios.
+- Validation Rs 8,950 — same performance as L2, but now the model <em>tells you which features matter</em>.</p>
+<p>You report both, choose L1 for the paper because the feature-selection story strengthens the contribution, and you include the validation-curve figure showing the λ sweep.</p>
+<h3 id="elastic-net-the-best-of-both">Elastic net: the best of both</h3>
+<p>When features are correlated (common in real data), pure L1 arbitrarily keeps one and kills its twins — unstable across data samples. The <strong>elastic net</strong> combines both penalties: λ₁×L1 + λ₂×L2. It selects <em>groups</em> of correlated features together while still zeroing the junk. If your paper uses high-dimensional correlated data, elastic net is the reviewer-approved choice — cite it as such.</p>
+<h3 id="regularization-in-deep-learning">Regularization in deep learning</h3>
+<p>In neural networks, L2 is usually called <strong>weight decay</strong>: each update shrinks weights slightly toward zero. It is nearly always on by default in modern training setups, and turning it off is a common beginner error behind "my network overfits instantly." Practical notes:</p>
+<ul>
+<li>Tune weight decay on a logarithmic scale (1e-5, 1e-4, 1e-3, …) — its effect is multiplicative.</li>
+<li>Do not regularize biases or normalization parameters; regularize only the weights. (Most frameworks handle this if you use their standard weight-decay option rather than adding the penalty manually.)</li>
+<li>L1 is rare in deep learning because exact zeros matter less when features are learned, not given.</li>
+</ul>
+<h3 id="choosing-without-fooling-yourself">Choosing λ without fooling yourself</h3>
+<p>The λ sweep must use the <strong>validation</strong> set, never the test set. A proper report: "λ was selected by 5-fold cross-validation over {0.001, 0.01, 0.1, 1, 10}; λ=1 minimized mean validation error." That one sentence, with the curve figure, preempts the reviewer's hardest question about your regularization.</p>
+<h3 id="the-regularization-path-watching-weights-die">The regularization path: watching weights die</h3>
+<p>One of the most informative plots in applied ML is the <strong>regularization path</strong>: fit the model at many λ values and plot each weight's value against λ (usually on a log scale). Reading it teaches you about your data:</p>
+<ul>
+<li>Weights that survive to large λ are your most robust predictors — the signal.</li>
+<li>Weights that collapse early were marginal — kept only when the penalty was weak.</li>
+<li>With L1, you literally watch weights <em>die</em> (hit exactly zero) one by one as λ grows, in order of increasing usefulness. The order of death is a feature-importance ranking, and it often disagrees with naive correlation rankings — because it accounts for redundancy between features.</li>
+</ul>
+<p>Include this plot when L1 feature selection is part of your contribution. It shows reviewers <em>how</em> the selection behaved, not just the final survivor list.</p>
+<h3 id="decision-guide-which-penalty-when">Decision guide: which penalty when?</h3>
+<table>
+<thead>
+<tr>
+<th>Situation</th>
+<th>Choice</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Default, no strong reason otherwise</td>
+<td>L2</td>
+<td>Stable, smooth, works everywhere including deep learning</td>
+</tr>
+<tr>
+<td>Many features, suspect most are junk</td>
+<td>L1</td>
+<td>Automatic sparse selection + interpretable survivors</td>
+</tr>
+<tr>
+<td>Correlated features (sensors, genes, text)</td>
+<td>Elastic net</td>
+<td>Selects groups together; L1 alone picks arbitrarily among twins</td>
+</tr>
+<tr>
+<td>Deep neural network</td>
+<td>L2 as weight decay</td>
+<td>Standard, well-supported by all frameworks</td>
+</tr>
+<tr>
+<td>p &gt;&gt; n (more features than samples)</td>
+<td>L1 or elastic net</td>
+<td>L2 alone cannot zero out the noise dimensions</td>
+</tr>
+<tr>
+<td>Need a stable feature list across resamples</td>
+<td>Elastic net or L2</td>
+<td>Pure L1's chosen set can flicker between data samples</td>
+</tr>
+</tbody>
+</table>
+<p>One caution on that last row: if your paper's <em>finding</em> is "these 12 features matter," verify stability — run L1 on 10 bootstrap resamples and report how often each feature survives. A feature selected in 10/10 resamples is a finding; one selected in 3/10 is a rumor. Reviewers in bioinformatics and social science increasingly ask for exactly this stability check.</p>
+<h3 id="standardize-before-you-regularize">Standardize before you regularize</h3>
+<p>One mechanical step students routinely skip: <strong>standardize your features (zero mean, unit variance) before applying L1/L2.</strong> The penalty treats all weights equally, so a feature measured in thousands (area in sq ft) gets penalized far less per unit of influence than a feature measured in decimals — regularization ends up punishing the small-scale features hardest, which is arbitrary. Standardization puts every weight on the same scale so the penalty is fair. (Tree-based models do not need this, but regularized linear models and neural networks do.) If your λ sweep behaves erratically, unstandardized features are the first suspect.</p>
+<blockquote>
+<p><strong>For your research:</strong> Regularization is the single most expected defense in a methods section — its absence needs justification, not its presence. When you write it up, report three things: the penalty type (L1/L2/elastic net/weight decay), the λ selection procedure (grid + cross-validation), and the effect (e.g., "validation gap fell from Rs 4,500 to Rs 150"). If L1 selected features, list the survivors — that list may become a finding in your discussion. And remember the geometry: if a reviewer asks why you chose L1 over L2, "sparsity for interpretability" is a complete, respectable answer.</p>
+</blockquote>
+<p><strong>Key takeaways</strong>
+- Regularization minimizes loss + λ × penalty on weight sizes, trading fit for simplicity.
+- L2 (Ridge) shrinks all weights smoothly — the safe default, called weight decay in deep learning.
+- L1 (Lasso) drives useless weights to exactly zero — automatic, interpretable feature selection.
+- Elastic net combines both for correlated features.
+- Tune λ with validation curves or cross-validation on the validation set — never the test set.</p>
+<hr />
+<h2 id="chapter-7-dropout-early-stopping-and-other-training-time-defenses">Chapter 7: Dropout, Early Stopping, and Other Training-Time Defenses</h2>
+<h3 id="defenses-that-live-inside-training">Defenses that live inside training</h3>
+<p>Chapters 4–6 changed the data, the model, or the loss function. This chapter's defenses live <em>inside the training loop itself</em>: they change how the model learns, moment to moment. They are cheap, composable, and standard in deep learning — reviewers expect to see at least one of them whenever a neural network is trained on limited data.</p>
+<h3 id="early-stopping-quit-while-you-are-ahead">Early stopping: quit while you are ahead</h3>
+<p>Recall the per-epoch curves from Chapter 3: training loss falls steadily; validation loss falls, flattens, then rises. <strong>Early stopping</strong> halts training at the bottom of the validation-loss valley instead of a fixed epoch count.</p>
+<p>How to implement it properly:</p>
+<ol>
+<li>Split off a validation set (or use a cross-validation fold).</li>
+<li>After each epoch, evaluate validation loss on the full validation set.</li>
+<li>Track the best validation loss seen so far; save the model weights at that point ("checkpointing the best").</li>
+<li>If validation loss has not improved for <em>patience</em> epochs (e.g., 10–20), stop training.</li>
+<li>Restore the best checkpoint — not the final weights.</li>
+</ol>
+<p>Two subtleties students get wrong. First, <strong>patience</strong>: validation loss is noisy, so stopping at the first uptick quits too early; a patience of 10–20 epochs distinguishes noise from a real trend. Second, <strong>restore the best</strong>: the model at stopping time is already past the optimum — always roll back to the saved best weights, otherwise you kept the overfit version.</p>
+<p>Why does it work? Early in training, the network learns broad, simple patterns (low effective complexity). Later it starts fitting noise (high effective complexity). Stopping early caps the effective complexity — it is regularization in the time dimension. There is even theory showing early stopping approximates L2 regularization.</p>
+<h3 id="dropout-training-an-ensemble-in-disguise">Dropout: training an ensemble in disguise</h3>
+<p><strong>Dropout</strong> randomly deactivates a fraction of neurons (typically 20–50%) during each training batch. Each batch therefore trains a slightly different sub-network. At test time, all neurons are active (with outputs scaled appropriately).</p>
+<p>Why does this fight overfitting? Two views:</p>
+<ul>
+<li><strong>The co-adaptation view:</strong> without dropout, neurons can become lazy — one neuron learns a feature and its neighbors learn to depend on it, building fragile chains. Dropout forces every neuron to be useful on its own, because its partners might vanish at any moment. The network learns redundant, robust representations.</li>
+<li><strong>The ensemble view:</strong> training with dropout is approximately training an enormous ensemble of sub-networks that share weights, then averaging them at test time. Ensembles reduce variance — the same reason random forests beat single trees.</li>
+</ul>
+<p>Practical rules:</p>
+<ul>
+<li>Apply dropout to fully connected layers; use it cautiously in convolutional layers (spatial structure makes naive dropout less effective — specialized variants exist).</li>
+<li>Typical rates: 0.2–0.5 for hidden layers. Higher rates on small datasets.</li>
+<li><strong>Never apply dropout at test time</strong> (during final evaluation). Forgetting to disable it is a classic bug that silently degrades reported results.</li>
+<li>Dropout interacts with batch normalization — if you use both, check the literature for your architecture, because the combination can misbehave in some setups.</li>
+</ul>
+<h3 id="more-training-time-defenses">More training-time defenses</h3>
+<p><strong>Batch normalization</strong> was invented to stabilize training, but it has a mild regularizing side effect: each batch's statistics are slightly noisy, which acts like injecting noise into the network — noise the model cannot memorize. It is not a replacement for dropout or weight decay, but it contributes.</p>
+<p><strong>Label smoothing</strong> replaces hard targets (1.0 for the correct class, 0.0 for others) with softened ones (e.g., 0.9 and 0.1 split among the rest). This stops the model from becoming <em>overconfident</em> — pushing weights to extreme values to output 0.9999 probabilities. Overconfidence is overfitting's close cousin: both come from taking the training data too literally.</p>
+<p><strong>Noise injection</strong> generalizes the idea: add small Gaussian noise to inputs, weights, or gradients during training. The model must learn patterns robust to perturbation — memorized noise does not survive. Data augmentation (Chapter 4) is the input-noise member of this family.</p>
+<p><strong>Stochastic depth / layer dropout</strong> (for very deep networks): randomly skip entire layers during training. Same philosophy as dropout, scaled up.</p>
+<p><strong>Gradient clipping</strong> is not an overfitting defense per se, but it belongs in the training loop: it prevents single batches from yanking weights violently, which keeps variance in check during unstable training.</p>
+<h3 id="worked-example-taming-the-wheat-classifier-network">Worked example: taming the wheat classifier network</h3>
+<p>Your wheat-disease CNN from Chapter 4 (3,800 images) still shows a gap: train 96%, validation 86%. You add training-time defenses one at a time, measuring each:</p>
+<ol>
+<li><strong>Baseline:</strong> train 96.2%, val 86.1%. Gap: 10.1 points.</li>
+<li><strong>+ Early stopping (patience 15):</strong> training halts at epoch 38 instead of 100. Train 93.4%, val 87.3%. Gap: 6.1. (Cheaper <em>and</em> better.)</li>
+<li><strong>+ Dropout 0.4 before the classifier head:</strong> train 91.8%, val 88.9%. Gap: 2.9.</li>
+<li><strong>+ Label smoothing 0.1:</strong> train 91.2%, val 89.6%. Gap: 1.6. Calibration also improves — predicted probabilities now mean what they say.</li>
+</ol>
+<p>Each defense shaved the gap while <em>lowering</em> training accuracy — the healthy signature from Chapter 4. The final model's validation number (89.6%) is the honest one, and the ablation table (each row = one defense added) is exactly the evidence reviewers want: it proves every component earned its place.</p>
+<h3 id="the-interaction-warning">The interaction warning</h3>
+<p>Defenses compose, but not always additively. Heavy augmentation + high dropout + strong weight decay can push a model into <em>underfitting</em> — you will see it in the curves (Chapter 10): both train and validation errors stuck high. The professional move is the ablation study above: add defenses one at a time, watch the curves, and stop when the gap closes. More defense is not always better; <em>enough</em> defense is.</p>
+<h3 id="mixup-cutmix-and-stochastic-weight-averaging">Mixup, CutMix, and stochastic weight averaging</h3>
+<p>Beyond the classics, three modern training-time defenses are worth knowing — all share the philosophy of "make memorization harder":</p>
+<ul>
+<li><strong>Mixup</strong> trains on <em>blends</em> of examples: take two images, mix their pixels 70/30, and mix their labels 70/30. The model can no longer memorize exact training points because the training points themselves are moving targets; it must learn smooth transitions between classes. Two lines of code, surprisingly effective on small image datasets.</li>
+<li><strong>CutMix</strong> pastes a rectangular patch from one image onto another, mixing labels proportionally to patch area. It forces the model to look at the <em>whole</em> image (a model fixating on one corner fails when that corner comes from another class) — a direct attack on spurious local correlations.</li>
+<li><strong>Stochastic weight averaging (SWA)</strong> averages the weights from several late-training checkpoints instead of taking the final one. The average sits in a flatter, more stable region of the loss landscape — and flatter solutions generalize better (more on this in Chapter 9). It costs almost nothing: keep a running average of weights during the last stretch of training.</li>
+</ul>
+<p>None of these replaces the fundamentals — data, regularization, honest validation. But when your ablation table needs one more row and the gap is nearly closed, these are respectable, well-cited options rather than exotic gambles.</p>
+<h3 id="reproducibility-note-seeds-and-nondeterminism">Reproducibility note: seeds and nondeterminism</h3>
+<p>Training-time defenses involve randomness — dropout masks, augmentation draws, shuffled batches. That means two runs with different random seeds give slightly different results. For your paper: fix seeds for your main results, but also report the spread across 3–5 seeds ("89.6% ± 0.7%"). A defense whose benefit vanishes under a different seed is not a finding. And log the seeds — "seed 42" in your notebook is what makes your own work reproducible six months later.</p>
+<h3 id="batch-size-as-implicit-regularization">Batch size as implicit regularization</h3>
+<p>A subtle training-time factor: <strong>batch size</strong>. Small batches produce noisy gradient estimates, and that noise acts like a regularizer — bouncing the optimizer out of sharp minima (Chapter 9) and preventing precise memorization. Very large batches give clean, exact gradients that settle into the nearest minimum, which is often sharp and overfit. This is one reason the "linear scaling rule" era of ever-larger batches came with generalization warnings. Practical guidance: if a model overfits and you are already using big batches for speed, try halving the batch size before adding heavier defenses — it is free regularization. Conversely, if training is unstable, larger batches calm it down. Treat batch size as a quiet member of your defense stack and report it.</p>
+<blockquote>
+<p><strong>For your research:</strong> Report your training-time defenses with the same precision as your architecture: "dropout 0.4 after each fully connected layer (disabled at inference), early stopping with patience 15 on validation loss, best checkpoint restored, label smoothing 0.1." Vague phrases like "we used dropout to prevent overfitting" are not reproducible — the rate, placement, and patience are the method. Include the ablation table; it is the most convincing paragraph of your results section because it shows causality, not just a final score.</p>
+</blockquote>
+<p><strong>Key takeaways</strong>
+- Early stopping halts at the validation-loss minimum; use patience and restore the best checkpoint.
+- Dropout trains an implicit ensemble of sub-networks, preventing fragile co-adaptation; disable it at test time.
+- Label smoothing, noise injection, and batch normalization add mild regularization through the training loop.
+- Add defenses one at a time (ablation) and watch the train–validation gap; too much defense causes underfitting.
+- Report exact rates, placement, and patience — vague "we used dropout" is not reproducible.</p>
+<hr />
+<h2 id="chapter-8-cross-validation-done-right-and-common-mistakes">Chapter 8: Cross-Validation Done Right (and Common Mistakes)</h2>
+<h3 id="why-a-single-split-is-not-enough">Why a single split is not enough</h3>
+<p>A single train/validation split has a weakness: your conclusions depend on <em>which</em> samples landed in each split. With small datasets — typical in student research — one lucky split can make a mediocre model look brilliant, or one unlucky split can bury a good one. <strong>Cross-validation (CV)</strong> fixes this by rotating the split: every sample gets to be validation data exactly once, and you average the results.</p>
+<h3 id="k-fold-cross-validation-step-by-step">K-fold cross-validation, step by step</h3>
+<ol>
+<li>Shuffle the dataset and divide it into K equal folds (K = 5 or 10 are standard).</li>
+<li>For each fold i: train on the other K−1 folds, validate on fold i.</li>
+<li>Record the validation metric for each fold.</li>
+<li>Report the <strong>mean and standard deviation</strong> across folds.</li>
+</ol>
+<p>The mean is your performance estimate; the standard deviation is its uncertainty. A result of "84% ± 6%" is honest. A result of "84%" from one split is a rumor. Always stratify for classification: each fold should contain the same class proportions as the full dataset, otherwise a fold missing a rare class produces a meaningless score.</p>
+<h3 id="what-cross-validation-is-for-and-what-it-is-not-for">What cross-validation is for — and what it is not for</h3>
+<p>CV estimates <em>how well your modeling procedure generalizes</em>. It is the right tool for:</p>
+<ul>
+<li>Comparing models or hyperparameters (pick the one with the best mean CV score).</li>
+<li>Reporting expected performance on small datasets where a single held-out test set would be too noisy.</li>
+<li>Tuning λ in regularization (Chapter 6) or the complexity knobs (Chapter 5).</li>
+</ul>
+<p>CV is not a way to train your final model on more data — though in practice, after CV selects the procedure, you retrain on <em>all</em> the data for the deployed model. And CV does not replace a true held-out test set when you have enough data: with 100,000 samples, a single clean split is fine and far cheaper.</p>
+<h3 id="nested-cross-validation-tuning-without-lying">Nested cross-validation: tuning without lying</h3>
+<p>Here is the trap: if you use CV to <em>choose</em> the best hyperparameters and then report the best CV score as your result, that score is optimistic — you selected the winner <em>using</em> the validation folds. The honest procedure is <strong>nested CV</strong>:</p>
+<ul>
+<li><strong>Outer loop:</strong> splits data into train/test folds to estimate performance.</li>
+<li><strong>Inner loop:</strong> within each outer training set, runs its own CV to select hyperparameters.</li>
+<li>The outer test fold is never touched during tuning.</li>
+</ul>
+<p>Nested CV costs K×K trainings, which is expensive — but it is the correct answer when a reviewer asks, "Was your reported number tuned on the data it was measured on?" For a thesis with a small dataset and big claims, nested CV is worth the compute.</p>
+<h3 id="worked-example-honest-model-selection-on-the-rent-data">Worked example: honest model selection on the rent data</h3>
+<p>You have 400 listings and three candidates: linear regression, degree-3 polynomial, degree-3 polynomial with L2 (λ=1). Procedure:</p>
+<ol>
+<li><strong>5-fold CV for each candidate</strong> (no test set touched — you will do nested properly):</li>
+<li>Linear: 9,050 ± 420</li>
+<li>Poly-3: 6,300 ± 510</li>
+<li>Poly-3 + L2: 6,050 ± 380</li>
+<li>Poly-3 + L2 wins on mean <em>and</em> has the lowest variance across folds — a double signal.</li>
+<li><strong>Nested check:</strong> outer 5-fold CV, inner 3-fold CV for λ selection. Mean outer score: 6,120 ± 460. Slightly worse than the naive number — that difference <em>is</em> the optimism you just removed.</li>
+<li>You report 6,120 ± 460 as the honest estimate, retrain Poly-3 + L2 on all 400 listings for deployment, and note the procedure in the paper.</li>
+</ol>
+<p>A classmate does it wrong: tries 20 hyperparameter settings, picks the best single-split validation score, reports it as the result. Their number looks 8% better than yours. Their number is also fiction. Yours survives review; theirs does not.</p>
+<h3 id="the-leakage-catalog-six-common-mistakes">The leakage catalog: six common mistakes</h3>
+<p><strong>1. Tuning on the test set.</strong> The cardinal sin. Every peek — "let me try one more setting and check the test score" — biases the test number upward. Lock the test set away (literally: separate file, no loading until the end).</p>
+<p><strong>2. Preprocessing on the full dataset.</strong> Computing normalization statistics, imputing missing values, or selecting features using <em>all</em> the data before splitting leaks information across the split. The rule: <strong>fit every preprocessing step on the training fold only, then apply to validation.</strong> In code, this means pipelines — preprocessing inside the CV loop, not before it.</p>
+<p><strong>3. Feature selection before splitting.</strong> Selecting the "best" 50 of 5,000 features on the full dataset, then cross-validating, is one of the most published forms of leakage. The selection saw the validation labels. Do selection inside each fold.</p>
+<p><strong>4. Duplicate or near-duplicate samples across splits.</strong> In medical imaging, multiple scans from the <em>same patient</em> must stay in the same fold — otherwise the model "recognizes the patient" instead of the disease. Use group-aware splitting (GroupKFold) whenever samples cluster by patient, farm, device, or time period.</p>
+<p><strong>5. Time-series shuffling.</strong> For temporal data, random K-fold lets the model train on the future and validate on the past. Use time-ordered splits: train on earlier periods, validate on later ones. The future must never inform the past.</p>
+<p><strong>6. Augmentation before splitting.</strong> Augmenting the dataset and <em>then</em> splitting puts near-copies of the same image in both train and validation — the model memorizes the original and is "tested" on its rotation. Split first, augment only the training folds.</p>
+<h3 id="the-one-sentence-audit-for-your-own-work">The one-sentence audit for your own work</h3>
+<p>Before submitting anything, ask: <em>"Did any number, statistic, or decision that shaped the model come from data the model is evaluated on?"</em> If yes — including through preprocessing, selection, or a casual peek — redo it cleanly. This single question catches all six mistakes.</p>
+<h3 id="loocv-repeated-k-fold-and-the-compute-budget">LOOCV, repeated K-fold, and the compute budget</h3>
+<p>K-fold has two relatives worth knowing:</p>
+<ul>
+<li><strong>Leave-one-out CV (LOOCV):</strong> K equals the dataset size — each sample gets its own fold. It is nearly unbiased (each training set is almost the full dataset) but has <em>high variance</em> as an estimator (the training sets overlap almost completely, so the fold scores are highly correlated) and costs N trainings. Use it only for tiny datasets (N &lt; 100) with cheap models. For anything else, it is the worst of both worlds: expensive and noisy.</li>
+<li><strong>Repeated K-fold:</strong> run 5-fold CV several times with different shuffles and average everything. This shrinks the variance that comes from any single lucky/unlucky partition. When your paper's headline comparison is a 1–2 point difference between methods, repeated CV (say 5 repeats of 5-fold = 25 trainings) is what makes the comparison credible. Report "repeated 5-fold CV (5 repeats), mean ± std."</li>
+</ul>
+<p><strong>Budgeting rule of thumb:</strong> spend compute in this order — (1) one honest K-fold to pick the approach, (2) repeated K-fold to confirm close comparisons, (3) nested CV only when you tuned extensively and need an unbiased final estimate. Do not spend your GPU budget on nested CV for a model you have not yet shown beats the baseline — diagnose cheaply, confirm expensively.</p>
+<h3 id="shuffling-seeds-and-the-lucky-split-problem">Shuffling, seeds, and the "lucky split" problem</h3>
+<p>Every CV involves shuffling, and shuffling involves a random seed. A dirty secret of the field: some published improvements are just lucky seeds. Protect yourself: fix a seed for reproducibility, but verify your conclusion holds across 2–3 different seeds before claiming victory. If method A beats method B on seed 1 but loses on seeds 2 and 3, you have no finding — you have noise. Stating "results held across three random seeds" in your paper is a small sentence that buys a lot of reviewer trust.</p>
+<h3 id="reporting-cv-what-numbers-to-publish">Reporting CV: what numbers to publish</h3>
+<p>A complete cross-validation report fits in one line per method: "5-fold stratified CV: 86.2% ± 1.4% (seeds 1–3)." Include the K, stratification/grouping, the number of repeats, and the seeds — everything needed to reproduce the spread, not just the mean. When comparing two methods, report the <em>paired</em> difference per fold ("our method beat the baseline by +2.1 ± 0.9 points across folds") rather than two independent means; paired comparison removes fold-to-fold variation and is the statistically honest way to claim an improvement. If the paired difference's error bar crosses zero, say so — "no significant difference" is a publishable finding that saves the field from a false lead.</p>
+<blockquote>
+<p><strong>For your research:</strong> Your methods section should contain a "validation strategy" paragraph that a reviewer can audit: the split ratios or K, stratification, what was tuned and on which data, and the explicit statement "the test set was used only for final reporting." Name your leakage controls: "normalization statistics were computed on training folds only; patient-level grouping was enforced in all splits." These two sentences preempt the most damaging reviewer objection — that your numbers are inflated — and they cost you nothing but discipline.</p>
+</blockquote>
+<p><strong>Key takeaways</strong>
+- K-fold CV rotates the validation split; report mean ± standard deviation, stratified for classification.
+- Use nested CV when hyperparameters are tuned — otherwise the reported score is optimistic.
+- Fit all preprocessing, feature selection, and augmentation inside the training folds only.
+- Watch for group leakage (same patient/farm in both splits) and time leakage (shuffling temporal data).
+- Audit with one question: did any decision that shaped the model come from evaluation data?</p>
+<hr />
+<h2 id="chapter-9-overfitting-in-deep-learning-memorization-double-descent-concept">Chapter 9: Overfitting in Deep Learning (Memorization, Double Descent Concept)</h2>
+<h3 id="the-paradox-that-broke-the-old-rules">The paradox that broke the old rules</h3>
+<p>Classical theory (Chapters 1–8) says: a model with more parameters than training samples should memorize and fail. A modern neural network routinely has <em>millions</em> of parameters and trains on <em>thousands</em> of images — by the old rules, a memorization catastrophe. Yet these networks generalize remarkably well. Understanding why — and where the old rules still bite — is essential, because deep learning is where most student researchers meet overfitting in its strangest form.</p>
+<h3 id="memorization-networks-can-fit-anything-including-nonsense">Memorization: networks can fit anything, including nonsense</h3>
+<p>The landmark demonstration is simple and shocking: take a standard image dataset, randomly shuffle all the labels (so the images mean nothing), and train a deep network. It still reaches ~100% training accuracy. The network has enough capacity to memorize every single training example individually, noise and all.</p>
+<p>This proves two things. First, <strong>capacity is not understanding</strong> — fitting the training set tells you nothing about what was learned. Second, since the same network <em>does</em> generalize on correctly labeled data, something beyond mere capacity must explain generalization. The network is not forced to generalize by lack of room; it <em>prefers</em> simple patterns when they exist. Researchers call this <strong>implicit bias</strong>: gradient-based training tends to find simple, smooth solutions first (broad patterns early, memorization late — which is exactly why early stopping works).</p>
+<p>The practical consequence: in deep learning, "my model fits the training data" is the weakest possible evidence. Everything must be validated on held-out data, always, with the disciplines of Chapters 3 and 8.</p>
+<h3 id="why-deep-networks-still-overfit-the-ordinary-ways">Why deep networks still overfit (the ordinary ways)</h3>
+<p>The paradox does not mean deep networks are immune. They overfit constantly, through familiar channels:</p>
+<ul>
+<li><strong>Small datasets.</strong> A million-parameter network on 500 images will memorize — the implicit bias toward simplicity is overwhelmed when there is almost nothing simple to find. This is the most common student scenario.</li>
+<li><strong>Label noise.</strong> Mislabeled examples get memorized late in training, degrading the decision boundary. Cleaning labels often beats adding defenses.</li>
+<li><strong>Too-long training.</strong> The network learns patterns first and noise later; training past the validation minimum (Chapter 7) walks straight into memorization.</li>
+<li><strong>Spurious correlations.</strong> The network learns the <em>easiest</em> predictive signal, not the <em>right</em> one: hospital A's scanner artifacts instead of disease signs, image backgrounds instead of objects. This is overfitting to dataset quirks at scale — and it survives train/test splits when the test set shares the same quirks.</li>
+</ul>
+<p>That last point deserves emphasis: <strong>a test set drawn from the same biased source as the training set will not catch spurious correlation.</strong> If all your diseased wheat photos were taken on cloudy days, the network may learn "cloudy = diseased" and ace your test set — then fail on a sunny farm. The defense is out-of-distribution testing: evaluate on data from a new source (new hospital, new farm, new camera) and report that number alongside the in-distribution one.</p>
+<h3 id="double-descent-the-curve-that-dips-twice">Double descent: the curve that dips twice</h3>
+<p>The classical U-curve (Chapter 2) says test error falls, then rises with complexity. In deep learning, researchers found something stranger: past the point where the model becomes large enough to <em>perfectly interpolate</em> the training data (zero training error), test error can start falling <em>again</em>. The curve descends, ascends, then descends a second time — <strong>double descent</strong>.</p>
+<p>An intuitive reading: in the first descent, the model is too small and behaves classically. Near the interpolation threshold, the model is <em>just barely</em> big enough to memorize — it contorts itself into strained, fragile fits (peak error). Far beyond the threshold, with vastly more parameters than needed, the optimizer has room to find a smooth interpolating solution — memorization without contortion, and smooth solutions generalize. Bigger becomes better again, provided you can afford it.</p>
+<p>What should a student researcher do with this? Three grounded lessons:</p>
+<ol>
+<li><strong>Do not fear large models on principle</strong> — but do not assume they generalize either. Double descent describes a tendency, not a guarantee; your validation curves are still the law.</li>
+<li><strong>The interpolation regime is dangerous.</strong> Models <em>just</em> big enough to fit the training data are often the worst generalizers. If you must use a small network, regularize it; if you can use a much larger one with proper defenses, it may paradoxically do better.</li>
+<li><strong>Report model scale.</strong> "We used a 110M-parameter model" is relevant methods information now, because scale interacts with generalization in ways reviewers understand.</li>
+</ol>
+<h3 id="the-modern-deep-learning-anti-overfitting-stack">The modern deep-learning anti-overfitting stack</h3>
+<p>In practice, the community converged on a standard stack — use it as your default and ablate from there (Chapter 7):</p>
+<ul>
+<li><strong>Data:</strong> as much as possible, plus aggressive augmentation (Chapter 4).</li>
+<li><strong>Architecture:</strong> appropriate inductive bias — convolutions for images, attention for sequences. The right structure is itself an overfitting defense because it restricts <em>what kinds</em> of patterns can be learned.</li>
+<li><strong>Training:</strong> weight decay (L2), dropout where suitable, label smoothing, early stopping with best-checkpoint restore.</li>
+<li><strong>Evaluation:</strong> held-out test set <em>plus</em> out-of-distribution evaluation; learning curves saved for every run.</li>
+</ul>
+<p>Note what is <em>not</em> on the list: exotic tricks. The standard stack, applied carefully, beats a exotic trick applied hopefully, and it is far easier to describe honestly in a paper.</p>
+<h3 id="worked-example-the-sunny-farm-failure">Worked example: the sunny-farm failure</h3>
+<p>You train the wheat-disease CNN. In-distribution results look excellent: validation 91%, test 90.5% (same farms, same cameras). You deploy the demo to a new partner farm — accuracy collapses to 63%.</p>
+<p>Diagnosis with the tools of this book: you collect 200 images from the new farm and test. Error analysis shows the model keys on soil color in the background — your training farms had dark soil when disease was present (a seasonal coincidence), and the network learned the easy signal. This is spurious correlation: a form of overfitting invisible to your test set because the test set shared the quirk.</p>
+<p>Fixes, in order: (1) augment backgrounds aggressively (random crops that exclude soil, background replacement); (2) collect training images across soil types and seasons — diversity (Chapter 4); (3) add an out-of-distribution farm to your validation protocol permanently, and report both numbers in the paper. Final honest report: 90.5% in-distribution, 81% on the new farm, with the gap <em>discussed</em> rather than hidden. That discussion paragraph is what makes the paper trustworthy.</p>
+<h3 id="sharp-vs-flat-minima-why-some-fits-generalize">Sharp vs. flat minima: why some fits generalize</h3>
+<p>Picture the loss landscape as terrain. Training finds a valley (a minimum). Some valleys are <em>sharp</em> — narrow crevasses where a tiny step in any direction spikes the loss. Others are <em>flat</em> — wide basins where the loss stays low across a broad region. Research strongly suggests <strong>flat minima generalize better</strong>: a sharp minimum is a precise memorization of the training sample — shift the data slightly (as new data does) and you climb out of the crevasse. A flat minimum is robust — the same weights work across data variations.</p>
+<p>This explains several phenomena at once: why small-batch training often generalizes better than large-batch (noisier updates bounce out of sharp crevices into flat basins), why weight averaging (SWA, Chapter 7) helps (averaging lands in flat regions), and partly why overparameterized networks generalize (huge parameter spaces contain vast flat regions the optimizer can settle into). As a mental model for your work: whenever a technique adds noise, averages, or smooths, ask "is this pushing me toward flatter minima?" — if yes, it is probably helping generalization.</p>
+<h3 id="grokking-memorization-that-turns-into-understanding">Grokking: memorization that turns into understanding</h3>
+<p>One of the strangest recent observations: on some algorithmic tasks, a network first <em>memorizes</em> the training data (perfect train accuracy, terrible validation) — and then, after much longer training, validation accuracy suddenly jumps to perfect. The network "groks" the underlying rule long after it finished memorizing. Memorization was not the end state; it was a phase.</p>
+<p>Grokking is mostly observed on synthetic tasks, and its practical relevance is still debated — but it carries a conceptual lesson worth keeping: <strong>the training/validation gap at one moment in training is not the whole story.</strong> Combined with double descent, it completes this chapter's warning: in deep learning, the relationship between fitting and generalizing is genuinely weirder than the classical U-curve. Your defenses against that weirdness remain the same — hold out data honestly, evaluate out-of-distribution, and let the curves, not the theory, have the last word.</p>
+<blockquote>
+<p><strong>For your research:</strong> If your paper uses deep learning, reviewers will probe exactly the failure modes of this chapter: "How do you know it isn't memorizing? What happens on data from a new source?" Answer before they ask: report training vs. validation vs. test <em>and</em> an out-of-distribution evaluation; describe your augmentation and regularization stack precisely; include the ablation table. A paper that discusses its generalization limits is stronger than a paper that pretends they do not exist — the former gets cited, the latter gets a skeptical review.</p>
+</blockquote>
+<p><strong>Key takeaways</strong>
+- Deep networks can memorize even random labels — fitting training data proves nothing about understanding.
+- Gradient training prefers simple patterns first (implicit bias), which is why early stopping works.
+- Spurious correlations survive in-distribution test sets; evaluate out-of-distribution.
+- Double descent: past the interpolation point, much larger models can generalize better — but validate, don't assume.
+- The standard stack (data + augmentation + weight decay + dropout + early stopping + OOD evaluation) is your default.</p>
+<hr />
+<h2 id="chapter-10-underfitting-the-other-side-of-the-coin">Chapter 10: Underfitting: The Other Side of the Coin</h2>
+<h3 id="the-student-who-never-opened-the-book">The student who never opened the book</h3>
+<p>Chapter 1's memorizing student overfits. His classmate underfits: she skimmed the syllabus once, learned almost nothing, and scores 45 on <em>every</em> exam — last year's paper and the new one alike. Underfitting is failure to capture even the training pattern: high bias, low training performance, and no gap to diagnose because there is nothing to generalize.</p>
+<p>Underfitting gets less attention than overfitting, but it wastes just as much researcher time — especially now, when heavy-handed defenses (Chapter 7's interaction warning) can push a model from overfit straight past the sweet spot into underfit.</p>
+<h3 id="recognizing-underfitting-in-the-curves">Recognizing underfitting in the curves</h3>
+<p>From Chapter 3, the signature is unmistakable: <strong>training error and validation error converge — but to a high value.</strong> The gap is small (no overfitting), yet performance is poor (no learning). More data will not help: the curves have flattened at a bad level, which means capacity or features, not data, are the bottleneck.</p>
+<p>Common causes, in rough order of frequency:</p>
+<ol>
+<li><strong>Model too simple</strong> — linear model on nonlinear data, tree too shallow, network too small.</li>
+<li><strong>Over-regularization</strong> — λ too large, dropout too high, early stopping with too little patience. The defenses became the disease.</li>
+<li><strong>Bad features</strong> — the information needed simply is not in the inputs. No model can learn what is not there.</li>
+<li><strong>Under-training</strong> — too few epochs, learning rate too low, optimization stuck. The model <em>could</em> fit but was not allowed to.</li>
+<li><strong>Label noise or wrong problem framing</strong> — if 20% of labels are wrong, or the task as defined is genuinely hard, even a good model plateaus. Check the noise floor (Chapter 2).</li>
+</ol>
+<h3 id="the-underfitting-fix-ladder">The underfitting fix ladder</h3>
+<p>Diagnose first, then climb:</p>
+<ol>
+<li><strong>Check the curves.</strong> Small gap + high error = underfitting confirmed. Large gap = overfitting — you are in the wrong chapter.</li>
+<li><strong>Loosen the defenses.</strong> Reduce λ, lower dropout, extend patience. Re-measure. Many "mysterious" underfits are just over-regularization.</li>
+<li><strong>Add capacity.</strong> Deeper tree, wider network, higher-degree features, weaker regularization. Move right along the validation curve toward the U's bottom.</li>
+<li><strong>Engineer features.</strong> Add interactions, domain-informed transformations, or better representations. Often cheaper than a bigger model.</li>
+<li><strong>Train longer and better.</strong> More epochs, tuned learning rate, better optimizer settings. Verify training loss is actually still decreasing — if it plateaued high, the optimizer may need help, not time.</li>
+<li><strong>Question the data.</strong> Audit labels on a sample; check class balance; verify the features contain the signal. Some underfits are data problems wearing a model costume.</li>
+</ol>
+<h3 id="worked-example-the-over-defended-classifier">Worked example: the over-defended classifier</h3>
+<p>A student builds a loan-default classifier on 5,000 tabular records. Worried about overfitting (she read Chapters 1–9 a little too eagerly), she applies everything: aggressive L2 (λ=10), dropout 0.5, early stopping with patience 3, heavy feature pruning.</p>
+<p>Results: train 68%, validation 67%. The gap is tiny — no overfitting. But 68% is barely above the 62% majority-class baseline. The learning curves show both errors flat and high from epoch 5 onward.</p>
+<p>Fix ladder applied: (1) curves confirm underfitting; (2) she relaxes λ to 0.1, dropout to 0.2, patience to 15 — validation rises to 74%; (3) she restores two pruned features with domain justification (employment length, existing debt ratio) — validation 78%; (4) trains to convergence — final train 81%, validation 79%. The gap is a healthy 2 points and the model is genuinely useful. The lesson: defenses are medicine — the dose matters, and overdose is a diagnosis too.</p>
+<h3 id="underfitting-in-deep-learning-the-capacity-check">Underfitting in deep learning: the capacity check</h3>
+<p>A quick deep-learning diagnostic: <strong>can your network overfit a tiny subset?</strong> Train on just 50 samples with defenses off. If it cannot reach near-100% training accuracy on 50 samples, something is structurally wrong — broken architecture, bug in the loss, learning rate far too low, or data pipeline error. A healthy network should memorize a tiny subset effortlessly. Only once it passes this "can it overfit at all?" check do you re-enable defenses and scale up. This single test saves days of confused hyperparameter tuning.</p>
+<h3 id="the-balanced-view-navigating-the-whole-curve">The balanced view: navigating the whole curve</h3>
+<p>Keep the full picture from Chapter 2 in mind. Your job is not "avoid overfitting" — it is <strong>find the bottom of the U</strong>:</p>
+<ul>
+<li>Far left (underfit): both errors high, small gap → add capacity, loosen defenses, improve features.</li>
+<li>Bottom (good fit): validation minimized, small healthy gap → stop, report, publish.</li>
+<li>Far right (overfit): large gap → the defenses of Chapters 4–7.</li>
+</ul>
+<p>Every experiment moves you along this curve. The curves tell you where you are; the fix ladder tells you which direction to step. Researchers who internalize this stop thrashing between random hyperparameter guesses and start <em>navigating</em>.</p>
+<h3 id="knowing-when-to-stop-the-irreducible-error-floor">Knowing when to stop: the irreducible-error floor</h3>
+<p>Not every underfit is fixable — some tasks are just hard, and knowing when you have hit the floor saves months. Three ways to estimate the floor:</p>
+<ol>
+<li><strong>Human-level performance.</strong> Have a domain expert do the task on a sample of your test data. If experts agree with each other only 88% of the time, 88% is roughly your ceiling — a model at 86% is essentially done, and chasing 95% means fitting label noise. Report the human baseline in your paper; it reframes "only 86%" as "near human-level."</li>
+<li><strong>Inter-annotator agreement.</strong> If you have multiple labelers, their disagreement rate directly estimates label noise. A dataset with 12% annotator disagreement cannot honestly support claims above ~88% accuracy.</li>
+<li><strong>The plateau test.</strong> If learning curves flatten with more data, capacity increases, <em>and</em> better features all fail to move validation error, you are likely at the noise floor. Document the attempts — "increasing depth from 4 to 12 layers and doubling the data changed validation accuracy by less than 0.5%" — and declare the floor in your discussion. That is a result, not a failure: you have characterized the problem's difficulty.</li>
+</ol>
+<p>The research mistake is the opposite: assuming every gap between your score and 100% is a model deficiency, then adding complexity until the model overfits the noise in pursuit of an unreachable number. The bias–variance decomposition from Chapter 2 is your license to stop: once bias and variance are both small relative to the irreducible noise, you are done. Write it up.</p>
+<h3 id="underfitting-as-a-deliberate-choice">Underfitting as a deliberate choice</h3>
+<p>Finally, note that underfitting is sometimes <em>strategic</em>. In high-stakes settings — medical triage, loan approval — a slightly underfit, heavily regularized model with stable, conservative predictions is preferable to a sharper model with a 2-point higher validation score but wilder behavior on edge cases. "We chose the simpler configuration" is a defensible, even admirable, methods sentence when the deployment context demands reliability over leaderboard scores. The U-curve's bottom is not always the deployment optimum; sometimes a step left of the bottom is the responsible choice. Say so explicitly, and reviewers will respect the judgment.</p>
+<h3 id="underfitting-vs-concept-drift-a-diagnostic-trap">Underfitting vs. concept drift: a diagnostic trap</h3>
+<p>One more trap: a model whose performance <em>decays over time</em> can look like underfitting in disguise. Suppose your classifier scored 85% at launch and now scores 72% on recent data, with retraining on recent data failing to recover. The learning curves on recent data show the classic underfit signature — high flat errors. But the cause is not capacity; it is <strong>concept drift</strong>: the world changed (new fraud patterns, new slang, new crop varieties), so the old features no longer carry the signal. More capacity cannot fix a stale feature set. The diagnostic: train on <em>recent</em> data only — if a fresh model on fresh data performs well, the old model suffered drift, not underfitting. The fix is data refresh and feature renewal, not a bigger network. In your paper's future-work section, naming drift as a limitation ("performance should be re-validated as language use evolves") shows you understand the model's shelf life.</p>
+<h3 id="the-two-minute-underfitting-triage">The two-minute underfitting triage</h3>
+<p>When curves show the underfit signature, run this triage before the full fix ladder: (1) glance at training loss — still decreasing? Then just train longer; (2) check your regularization settings — did you leave last week's aggressive λ or dropout in place? Loosen and re-run; (3) ask whether the features could possibly contain the answer — if a human expert cannot predict the label from the features you provided, no model can. These three checks resolve the majority of underfits in minutes, because most underfits are under-training, over-defense, or missing information — in that order.</p>
+<blockquote>
+<p><strong>For your research:</strong> Underfitting is underreported in papers because it is embarrassing — nobody publishes "our model failed to learn." But your thesis or lab notebook should document the underfit attempts: they prove you explored the complexity space systematically rather than lucking into one working configuration. In the paper's discussion, one honest sentence — "Simpler configurations underfit (validation accuracy below 70%), indicating the task requires the reported capacity" — turns a dead end into evidence that your final model choice was principled.</p>
+</blockquote>
+<p><strong>Key takeaways</strong>
+- Underfitting = high bias: both train and validation errors high with a small gap; more data will not fix it.
+- Common causes: too-simple model, over-regularization, bad features, under-training, noisy labels.
+- Fix ladder: confirm with curves → loosen defenses → add capacity → engineer features → train better → audit data.
+- Deep-learning sanity check: a healthy network should memorize 50 samples with defenses off.
+- Your goal is the bottom of the U-curve, not merely "not overfit."</p>
+<hr />
+<h2 id="chapter-11-case-studies-overfitting-failures-and-what-reviewers-look-for">Chapter 11: Case Studies: Overfitting Failures and What Reviewers Look For</h2>
+<h3 id="why-study-failures">Why study failures</h3>
+<p>Every technique in this book exists because someone learned it the hard way — in a retracted claim, a failed deployment, or a brutal peer review. This chapter walks through five realistic failure cases, each mapped to the chapter that would have prevented it. Read them as cautionary tales and as a preview of your reviewer's mindset: reviewers are pattern-matching your paper against failures they have seen before.</p>
+<h3 id="case-1-the-99-classifier-that-knew-nothing">Case 1: The 99% classifier that knew nothing</h3>
+<p>A student team built a pneumonia detector from chest X-rays, reporting 99% accuracy — better than published state of the art. At review, an expert noticed the test set came from the same two hospitals as the training set. A follow-up evaluation on scans from a third hospital scored 71%. Investigation revealed the model had learned each hospital's scanner watermark and text overlays: hospital A's machine (more pneumonia cases in the sample) stamped images differently than hospital B's. The model was a watermark detector.</p>
+<p><strong>Failure:</strong> spurious correlation (Chapter 9) plus in-distribution-only testing. <strong>Prevention:</strong> out-of-distribution evaluation, error analysis on <em>what</em> the model learned (saliency maps would have shown attention on the watermark, not the lungs). <strong>Reviewer lesson:</strong> "impressive accuracy on a dataset with known confounds" triggers the question <em>what did it actually learn?</em> — answer with evidence, not accuracy.</p>
+<h3 id="case-2-the-tuned-to-death-benchmark">Case 2: The tuned-to-death benchmark</h3>
+<p>A researcher compared 40 model configurations on a public benchmark's test set, iterating for weeks, and reported the best score as "our method achieves 94.2%." The paper was rejected: the test set had been used as a validation set 40 times over. The reported number measured the luckiest of 40 draws, not the method. When the area chair re-ran the winning configuration on a fresh split, it scored 89%.</p>
+<p><strong>Failure:</strong> test-set peeking / leakage (Chapter 8). <strong>Prevention:</strong> lock the test set; tune on validation or nested CV; report the selection procedure honestly. <strong>Reviewer lesson:</strong> a suspiciously round-beating number with many ablated variants and no validation protocol described is a red flag. Describe your protocol before they ask.</p>
+<h3 id="case-3-the-feature-selection-mirage">Case 3: The feature-selection mirage</h3>
+<p>A genomics study selected 30 "predictive" genes from 20,000 candidates using the full dataset, then cross-validated a classifier on those 30 genes, reporting 92% accuracy. A reviewer re-ran the analysis with selection <em>inside</em> each fold: accuracy fell to 61% — barely above chance. The gene list was noise that happened to correlate in that sample; the CV after selection could not detect it because the selection had already seen all the labels.</p>
+<p><strong>Failure:</strong> feature selection before splitting (Chapter 8, mistake #3). <strong>Prevention:</strong> pipelines — selection inside the fold. <strong>Reviewer lesson:</strong> in high-dimensional data, reviewers check <em>where</em> selection happened. "We selected features then cross-validated" is an instant objection; "selection was performed independently within each training fold" is an instant pass.</p>
+<h3 id="case-4-the-deployment-collapse">Case 4: The deployment collapse</h3>
+<p>A crop-yield model trained on three seasons of data from one region achieved excellent cross-validated scores. Deployed the next season in a neighboring region, its predictions were useless. The model had fit region-specific planting-calendar quirks and that period's weather anomalies — patterns that did not transfer across space or time. The business lost a season of trust.</p>
+<p><strong>Failure:</strong> non-representative data treated as representative (Chapter 4); temporal/spatial leakage in validation — random folds mixed seasons, so validation never tested "a future season" (Chapter 8, mistake #5). <strong>Prevention:</strong> time-ordered and group-ordered validation; diverse data collection; honest discussion of the deployment distribution. <strong>Reviewer lesson:</strong> for applied papers, "will this work next year / next door?" is the real question. Validation that respects time and grouping answers it.</p>
+<h3 id="case-5-the-over-defended-thesis">Case 5: The over-defended thesis</h3>
+<p>A master's student, terrified of overfitting after a harsh seminar, regularized her small text classifier into the ground: heavy dropout, tiny network, aggressive early stopping. Her results underperformed a plain logistic baseline. Her examiner's verdict: "You optimized for not-being-wrong instead of being right." She removed half the defenses, the model improved by 9 points, and the thesis passed — with a new section analyzing the bias–variance tradeoff of her defense choices.</p>
+<p><strong>Failure:</strong> underfitting via over-defense (Chapter 10). <strong>Prevention:</strong> the fix ladder; ablations showing each defense's contribution; remembering the goal is the bottom of the U, not the left edge. <strong>Reviewer lesson:</strong> reviewers can spot fear-driven underfitting too — a model weaker than its own baseline invites the question <em>why is the sophisticated method worse?</em></p>
+<h3 id="the-reviewers-checklist-use-it-on-yourself-first">The reviewer's checklist (use it on yourself first)</h3>
+<p>Experienced reviewers scan for overfitting with a mental checklist. Run your paper through it <em>before</em> submission:</p>
+<ol>
+<li><strong>Is there a clean test set, used once?</strong> Stated explicitly in the methods.</li>
+<li><strong>Are train, validation, and test numbers all reported?</strong> A missing training number hides the gap.</li>
+<li><strong>Was anything tuned on the test set?</strong> Including "we tried a few things and kept the best test score."</li>
+<li><strong>Did preprocessing/selection happen inside 

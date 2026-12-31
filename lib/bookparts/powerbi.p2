@@ -1,0 +1,670 @@
+) for the primary series, a muted secondary, a warm highlight for "target/goal" markers, and light grays for backgrounds and gridlines. Define data colors in order — Power BI assigns them to categories in sequence, so put your most important category's color first.</p>
+<p>Two theme-adjacent habits multiply the payoff: (1) save a <strong>.pbit template</strong> (File → Export → Power BI template) containing your theme, page sizes, and standard slicer layouts but no data — every new project starts on-brand in one click; (2) keep the theme JSON in your lab's shared folder with a version number, so a palette change propagates deliberately rather than drifting visual by visual. Consistency across a lab's outputs is not bureaucracy — it is how a research group's work becomes recognizable, and recognizability builds trust with stakeholders who see report after report.</p>
+<h3 id="98-designing-for-three-outputs-screen-projector-print">9.8 Designing for three outputs: screen, projector, print</h3>
+<p>Your dashboard will be consumed in three media, and each punishes different design sins:</p>
+<ul>
+<li><strong>Screen (laptop/browser):</strong> the primary medium. Interactivity works; small text is readable; colors render accurately. Design here first.</li>
+<li><strong>Projector (defense):</strong> washes out subtle colors, shrinks effective resolution, and hides anything below ~14pt. Before defense day: boost font sizes one step, increase color contrast (darker bars, bolder lines), and test on an actual projector if possible. Remove any element that is only legible when leaned toward — the examiners sit meters away.</li>
+<li><strong>Print/PDF (thesis appendix):</strong> kills interactivity entirely. Slicers become meaningless, tooltips vanish, drillthrough dies. For the appendix export, set every slicer to its most representative state, add text stating the filter state under each figure ("Filtered: all villages, Jan–Dec 2026"), and confirm the PDF at 100% zoom is fully legible in grayscale — some examiners print in black and white, and your red/green encoding must survive as distinguishable shades or, better, as labeled values.</li>
+</ul>
+<p>Build once for screen, then do a <strong>projector pass</strong> and a <strong>print pass</strong> as separate checklist runs. The fifteen minutes each takes is the cheapest insurance against "I can't read this" — the most deflating sentence in any defense.</p>
+<p><strong>For your research:</strong> Treat each dashboard page as a <strong>thesis figure with an interactive appendix</strong>. The discipline is the same as academic figure preparation: honest scales, labeled axes, defined populations, and a caption (your text-box insight) stating the finding. When your external examiner asks "how did you produce Figure 4.3?", the answer — "it is a live Power BI visual over the cleaned survey table; here is the measure definition and the filter contract" — is stronger than any static chart's provenance. Design is not the opposite of rigor; in presentation, design <em>is</em> rigor made visible.</p>
+<p><strong>Key takeaways:</strong>
+- Layout follows the Z-pattern: title + key finding top-left, KPI strip, main charts, supporting detail; align everything and leave white space.
+- Restraint in color (3–5 colors, meaningful encoding, color-blind-safe), two fonts max, question-based titles, deliberate number formats.
+- Run the quality checklist on every page: titles, aggregations, interactions, filters, labels, mobile layout, performance, freshness.
+- Add text-box insights under charts — they become your results-chapter prose — and export thesis figures from the exact filtered state you describe.</p>
+<hr />
+<h2 id="chapter-10-publishing-to-power-bi-service-and-sharing">Chapter 10: Publishing to Power BI Service and Sharing</h2>
+<h3 id="101-from-desktop-to-the-cloud-the-publish-click-path">10.1 From Desktop to the cloud: the publish click path</h3>
+<p>Everything so far lived on your laptop. Publishing moves it to the Power BI Service where others can see it.</p>
+<p><strong>Prerequisites:</strong> you need (1) a Power BI Service account — sign up at <code>app.powerbi.com</code> with your <strong>organizational or university email</strong> (personal Gmail is rejected), and (2) to be signed in to Desktop with the same account (top-right corner → Sign in).</p>
+<p><strong>The click path:</strong> Home tab → <strong>Publish</strong> → choose a destination workspace (start with <strong>My Workspace</strong>) → OK. Desktop uploads the .pbix — data model, queries, measures, and report pages together. The upload takes seconds to minutes depending on data size. When it finishes, click the link in the success dialog to open the report in the Service.</p>
+<p>What actually got created: in the Service workspace you now have two linked items — a <strong>dataset</strong> (the model: tables, relationships, measures) and a <strong>report</strong> (the pages of visuals). Understanding this split matters: you can build <em>multiple</em> reports on one dataset, refresh the dataset on a schedule independently of the report, and control access to each.</p>
+<h3 id="102-workspaces-organizing-shared-work">10.2 Workspaces: organizing shared work</h3>
+<p><strong>My Workspace</strong> is personal — only you see it (with a free license, you cannot share from it at all). For collaboration, create a proper <strong>workspace</strong>: Workspaces → Create workspace → name it (e.g., "Thesis — Clean Cooking Study") → set it up. Workspaces hold datasets, reports, and dashboards together, and access is managed per workspace: <strong>Admin, Member, Contributor, Viewer</strong> roles. Give your supervisor <strong>Viewer</strong> (can view and interact, cannot edit), a co-author <strong>Contributor</strong> (can edit reports), and keep Admin for yourself. This role model is how you share without losing control — nobody can accidentally rewrite your model if they are only a Viewer.</p>
+<h3 id="103-refresh-keeping-the-published-data-current">10.3 Refresh: keeping the published data current</h3>
+<p>Your published dataset is a snapshot — it does not update itself until you configure refresh. Two mechanisms:</p>
+<ul>
+<li><strong>Manual refresh:</strong> open the dataset in the Service → <strong>Refresh now</strong>. Fine for occasional updates.</li>
+<li><strong>Scheduled refresh:</strong> dataset → <strong>Settings</strong> → <strong>Scheduled refresh</strong> → configure up to 8 daily refreshes (Pro). For file-based sources (our CSV/Excel), there is a catch: the Service runs in Microsoft's cloud and cannot see files on your laptop. You need an <strong>on-premises data gateway</strong> — a small app installed on a machine that stays on — to bridge your files to the cloud. For a student project, the practical pattern is simpler: keep the source files in <strong>OneDrive or SharePoint</strong>, connect Power BI to the cloud file path, and scheduled refresh works with no gateway. If your survey data lives in a shared OneDrive folder that your field team updates, your dashboard can refresh itself every morning — set this up once and your results stay current through the whole write-up period.</li>
+</ul>
+<p><strong>Refresh failures</strong> are the most common Service headache. When a refresh fails, the Service emails you with an error. The usual causes: the source file was moved/renamed, credentials expired (for databases), or a Power Query step broke on new data (e.g., a new fuel spelling). Fix it in Desktop, republish, and re-run refresh. Always check the <strong>refresh history</strong> (dataset → Refresh history) after changing anything upstream.</p>
+<h3 id="104-sharing-done-right">10.4 Sharing, done right</h3>
+<p>With Pro (or PPU), sharing options in a workspace:</p>
+<ol>
+<li><strong>Share the report directly:</strong> open the report → <strong>Share</strong> → enter email addresses → choose whether recipients can reshare or build on the dataset. The recipient gets a link; they need a Pro license too (in most configurations) to open it.</li>
+<li><strong>Workspace access:</strong> add people to the workspace with the Viewer role — they see everything in it. Best for a stable team (you + supervisor + co-authors).</li>
+<li><strong>Publish to web:</strong> File → <strong>Embed report → Publish to web (public)</strong> generates a public link anyone can open with no login. <strong>Never use this for real research data</strong> — it is truly public and indexable. It exists for public-facing demo dashboards and teaching examples only.</li>
+<li><strong>Embed in a thesis-adjacent site:</strong> a private embed in SharePoint or Teams keeps the dashboard inside your institution's walls.</li>
+</ol>
+<p><strong>Sharing etiquette for research:</strong> share the <em>report</em>, not the raw dataset, when the underlying rows are sensitive (household-level survey data often is). Use <strong>row-level security</strong> (RLS) if different people should see different slices — e.g., field coordinators see only their own district. RLS is defined in Desktop (Modeling → Manage roles) and enforced in the Service. Even a simple "supervisor sees all, district coordinators see their district" setup demonstrates serious data governance to an ethics committee.</p>
+<h3 id="105-dashboards-vs-reports-in-the-service-yes-the-names-collide">10.5 Dashboards vs. reports in the Service (yes, the names collide)</h3>
+<p>In Power BI terminology, a <strong>report</strong> is multi-page and built in Desktop; a <strong>dashboard</strong> is a single-page collage built <em>in the Service</em> by <strong>pinning</strong> visuals from reports (hover a visual → pin icon → pin to dashboard). Dashboards can mix visuals from multiple reports and datasets, show live tiles, and are the classic "executive overview" surface. For your study: keep the detailed multi-page analysis as a report, and pin the 6–8 headline tiles (the KPI cards, the fuel-mix bar, the trend line) into a one-page dashboard for quick briefings. Chapter 11 designs this dashboard deliberately.</p>
+<h3 id="common-pitfalls_9">Common pitfalls</h3>
+<ul>
+<li><strong>Publishing from the wrong signed-in account.</strong> Desktop signed in with a personal Microsoft account cannot publish to your university tenant. Check the account in the top-right corner before publishing.</li>
+<li><strong>"My supervisor can't open the link."</strong> Almost always licensing: sharing requires Pro on both sides (with free licenses, only Publish-to-web works — which you must not use for real data). Confirm license status with your IT department before promising access.</li>
+<li><strong>Broken refresh because the laptop was closed.</strong> Scheduled refresh of local files needs the gateway machine online. OneDrive/SharePoint-hosted sources avoid this entirely.</li>
+<li><strong>Sharing the dataset when you meant to share the report.</strong> Dataset sharing lets others build their own reports on your model — powerful, but give it deliberately, not accidentally.</li>
+<li><strong>Forgetting that Publish overwrites.</strong> Republishing a .pbix replaces the Service dataset and report. If a colleague built something on your dataset in the Service, coordinate before republishing.</li>
+</ul>
+<h3 id="106-subscriptions-alerts-and-comments-the-collaboration-loop">10.6 Subscriptions, alerts, and comments: the collaboration loop</h3>
+<p>Publishing is not the end of collaboration — the Service keeps working for you after the report is live.</p>
+<p><strong>Subscriptions:</strong> any viewer can subscribe to a report or dashboard (Subscribe → set schedule) and receive scheduled email snapshots — a PDF or PNG of the page in their inbox daily or weekly. For a supervisor who will not log in to check, a Monday-morning dashboard email keeps them effortlessly current during fieldwork. As the author, you can subscribe <em>them</em> (with Pro) so they do not have to set it up.</p>
+<p><strong>Data alerts:</strong> on dashboard tiles (cards, KPIs, gauges), viewers can set <strong>alerts</strong> — "email me if Symptom Rate exceeds 40%." For a longitudinal study, an alert on a key indicator turns the dashboard into a monitoring instrument: you hear about the problem when the data crosses the line, not at the next meeting. Set alerts on your own KPIs first to learn the mechanics, then offer them to stakeholders.</p>
+<p><strong>Comments:</strong> reports support threaded <strong>comments</strong> pinned to specific visuals — your supervisor can ask "why does Kotli spike here?" directly on the chart, and you reply in context. This beats a separate email thread where "the third chart on page 2" is ambiguous. Resolve comment threads as you address them; an inbox-zero comments panel is part of shipping.</p>
+<p>Together these three features close the loop: publish → stakeholders get scheduled snapshots → alerts flag changes → comments capture questions → you iterate in Desktop and republish. That loop, running quietly in the background of your write-up months, is the real return on the hours you invested in Chapters 2–9.</p>
+<h3 id="107-deployment-pipelines-dev-test-and-production-for-research-teams">10.7 Deployment pipelines: dev, test, and production for research teams</h3>
+<p>When two or more people build on the same dashboard — you plus a co-author, or a lab with several projects — editing the live report directly becomes risky. Power BI's <strong>deployment pipelines</strong> (Premium/PPU feature; check whether your university's capacity includes it) formalize a three-stage flow: <strong>Development</strong> (where you experiment), <strong>Test</strong> (where your supervisor reviews), and <strong>Production</strong> (the stable version stakeholders see). You deploy forward stage by stage, and each stage keeps its own data-source connections — so Test can point at a sample dataset while Production refreshes from the real one.</p>
+<p>Most student projects do not need the full machinery, but adopt its <em>discipline</em> with a poor-man's version: keep three workspaces (Thesis-Dev, Thesis-Review, Thesis-Final), develop in Dev, copy the .pbix to Review for supervisor feedback, and publish to Final only when a milestone is signed off. Never edit Final directly — every change flows Dev → Review → Final. This single habit prevents the classic disaster of "I was fixing a typo and broke the defense dashboard," and it gives you a clean answer to "which version did the committee see?" — the one in Final, archived as PDF, on the date in question.</p>
+<p><strong>For your research:</strong> Decide your <strong>dissemination plan</strong> before you publish: Who gets access (supervisor? committee? public after defense)? At what granularity (full report? one-page dashboard? static PDF export)? On what timeline (live during write-up? frozen snapshot archived with the thesis)? A frozen, exported PDF of the final dashboard belongs in your thesis appendix as the citable record; the live dashboard serves the defense and ongoing collaboration. Write this plan down — ethics committees and supervisors both ask "who can see the data?", and this is your answer.</p>
+<p><strong>Key takeaways:</strong>
+- Publish from Desktop (Home → Publish) to a workspace; the Service splits your upload into a refreshable <strong>dataset</strong> and a viewable <strong>report</strong>.
+- Use real workspaces with roles (Viewer for supervisors); My Workspace is personal and unshareable on free licenses.
+- Keep source files in OneDrive/SharePoint for gateway-free scheduled refresh; monitor refresh history.
+- Share deliberately: reports for readers, workspace roles for teams, row-level security for sensitive slices — and never Publish-to-web with real research data.</p>
+<hr />
+<h2 id="chapter-11-dashboards-for-research-reporting-presenting-study-results">Chapter 11: Dashboards for Research Reporting — Presenting Study Results</h2>
+<h3 id="111-what-a-research-dashboard-is-for">11.1 What a research dashboard is for</h3>
+<p>A business dashboard answers "how is the company doing?" A <strong>research dashboard</strong> answers "what did the study find, and can I trust it?" The audience is different — supervisors, examiners, reviewers, stakeholders — and so is the contract. Every number must be traceable to a defined population, every filter state must be declared, and the narrative must survive hostile questions. This chapter turns the report-building skills of Chapters 6–9 into a dashboard that can stand up in a defense.</p>
+<h3 id="112-selecting-findings-the-one-page-rule">11.2 Selecting findings: the one-page rule</h3>
+<p>A research dashboard is <strong>one page</strong> (or one page plus drillthrough detail). That constraint forces the hardest and most valuable decision: what are your 5–7 headline findings? For the Clean Cooking Survey, ours might be:</p>
+<ol>
+<li>298 households surveyed across 12 villages (sample frame).</li>
+<li>61% rely on biomass fuels (the problem statement, quantified).</li>
+<li>Average monthly spend Rs 2,850 — biomass users spend 18% more (the economic finding).</li>
+<li>34% of households report respiratory symptoms; symptom rate is 2.1× higher among biomass users (the health finding).</li>
+<li>Clean-fuel adoption rose from 28% to 39% over the survey year (the trend).</li>
+<li>Kotli and two neighboring villages drive 70% of charcoal use (the geographic targeting finding).</li>
+</ol>
+<p>Each finding becomes one tile: a card, a bar, a line, a map. If a finding does not fit in one tile, it is two findings. Write your findings as sentences <em>first</em>, then build tiles — never the reverse.</p>
+<h3 id="113-structure-the-research-dashboard-layout">11.3 Structure: the research dashboard layout</h3>
+<p>Follow this proven layout top to bottom:</p>
+<ul>
+<li><strong>Header band:</strong> study title, sample size and date range ("n=298 households, 12 villages, Jan–Dec 2026"), data-as-of date, and your name/institution. This band establishes provenance instantly.</li>
+<li><strong>KPI strip (3–4 cards):</strong> the headline numbers a reader absorbs in ten seconds — households surveyed, biomass share, average spend, symptom rate.</li>
+<li><strong>Evidence row (2–3 charts):</strong> the fuel-mix bar chart, the spend-by-village comparison, the adoption trend line. Each with a question-title and a one-sentence insight text box.</li>
+<li><strong>Depth row:</strong> the matrix (fuel × village), the map, and the drillthrough-enabled summary bar. This row says "the detail is here if you want it."</li>
+<li><strong>Footer band:</strong> methodology note ("Figures computed over valid responses; nulls excluded; see measure dictionary"), filter contract summary, and contact.</li>
+</ul>
+<p>Pin these tiles from your report into a Service <strong>dashboard</strong> (Chapter 10.5) for the briefing version, and keep the full multi-page report behind it for the deep dive.</p>
+<h3 id="114-narrative-text-and-annotations">11.4 Narrative text and annotations</h3>
+<p>A dashboard without words is a Rorschach test — every reader sees a different story. Add <strong>text boxes</strong> with: (1) the finding in one sentence, (2) the population ("among biomass-fuel households"), and (3) the comparison ("vs. 28% in January"). Use Power BI's <strong>Smart narrative</strong> visual (Insert → Smart narrative) to auto-generate a textual summary that updates with filters — it writes sentences like "Average spend was highest in Kotli at Rs 3,400" and recomputes when slicers change. Review and edit its output; auto-text is a draft, not a publication. For key charts, add <strong>annotations</strong>: a line marking a policy date ("LPG subsidy introduced — March 2026") on the trend chart turns a wiggle into an explanation.</p>
+<h3 id="115-making-it-defensible-the-examiners-checklist">11.5 Making it defensible: the examiner's checklist</h3>
+<p>Before your defense, attack your own dashboard the way an examiner would:</p>
+<ol>
+<li><strong>"What population is this?"</strong> Every tile must imply or state its denominator. Add "(n=…)" to titles or the footer.</li>
+<li><strong>"Show me the rows."</strong> Every summary tile should have a drillthrough path to household-level detail (Chapter 7).</li>
+<li><strong>"What happens if I filter differently?"</strong> Demo the slicers live; show that the story holds across villages, not just in aggregate.</li>
+<li><strong>"How was this computed?"</strong> Have the measure dictionary (Chapter 8) open in a second tab.</li>
+<li><strong>"Is this statistically meaningful?"</strong> Be honest about what Power BI does not do: it shows descriptive patterns, not significance tests. If the difference matters, run the test in SPSS/R/Python and cite the p-value in the insight text — the dashboard presents, the statistics software confirms. Never claim significance from a bar chart alone.</li>
+</ol>
+<h3 id="117-ethics-privacy-and-governance-for-research-dashboards">11.7 Ethics, privacy, and governance for research dashboards</h3>
+<p>A dashboard that displays human-subjects data carries obligations a business dashboard does not. Work through these before sharing anything beyond your supervisor:</p>
+<ol>
+<li><strong>De-identification.</strong> Household-level drillthrough tables can indirectly identify families in small villages ("the only 9-person household in Kotli using biogas"). Remove or coarsen direct identifiers before publishing: drop HouseholdID from shared views, aggregate small villages, and consider whether even the <em>combination</em> of slicer selections could isolate an individual. When in doubt, share the aggregated report and keep the row-level detail in a private workspace.</li>
+<li><strong>Consent alignment.</strong> Your ethics approval covered specific uses of the data. A public-facing dashboard, or sharing with a new stakeholder group, may exceed the original consent — check the approval letter's wording before widening access. "Participants consented to academic publication" does not automatically cover a live dashboard on the open web.</li>
+<li><strong>Least privilege.</strong> Give each person the narrowest access that serves their role (Chapter 10's roles, plus row-level security for district coordinators). Review the access list quarterly; stale access outlives its purpose.</li>
+<li><strong>Data retention.</strong> University policies typically require retaining research data for years <em>and</em> eventually destroying identifiers. Your refresh pipeline complicates this: a live dashboard fed by OneDrive keeps old data visible indefinitely. Plan the endgame — at project close, freeze a final PDF, archive the .pbix and raw files per policy, and revoke sharing links.</li>
+<li><strong>Screenshot discipline.</strong> Warn every viewer that dashboard screenshots shared on social media or in presentations can leak filter states and underlying data. The footer note "do not redistribute screenshots of row-level views" costs one line and prevents real incidents.</li>
+</ol>
+<p>None of this is bureaucracy for its own sake — it is the same research-ethics reasoning your proposal already passed, extended to the new medium. An examiner who sees a governance note in your methodology footer does not think "overkill"; they think "this researcher is careful."</p>
+<h3 id="118-from-dashboard-to-paper-writing-up-the-results">11.8 From dashboard to paper: writing up the results</h3>
+<p>The dashboard is built; now it must become prose. Work tile by tile through your one-page dashboard, and for each tile write one paragraph following this template:</p>
+<ol>
+<li><strong>What the tile shows</strong> (one sentence, with the population): "Among the 298 surveyed households, 61% reported biomass as their primary cooking fuel (Figure 4.1)."</li>
+<li><strong>The pattern</strong> (one sentence, with the number): "Average monthly fuel spending was Rs 3,120 for biomass users versus Rs 2,640 for clean-fuel users, a difference of 18%."</li>
+<li><strong>The interpretation</strong> (one careful sentence): "This gap is consistent with rising charcoal prices reported in Kotli during the survey period, though the cross-sectional design cannot establish causality."</li>
+</ol>
+<p>Note what the template enforces: every claim carries its denominator, every number matches the tile exactly, and interpretation stays inside what descriptives can support. Copy each tile's insight text box (Chapter 9) as the paragraph's starting draft — you wrote those sentences when the finding was fresh, which is when they were most accurate. Number the exported figures to match the thesis (Figure 4.1, 4.2…), store the exports in a <code>figures/</code> folder with the filter state recorded in each filename (<code>fig4-1_fuel-mix_all-villages_2026.png</code>), and cross-check every in-text number against the figure one final time before submission. The dashboard-to-paper pipeline, run this way, makes numerical inconsistency — the most common and most embarrassing thesis error — nearly impossible.
+6. <strong>"Can I reproduce this?"</strong> The .pbix, the raw CSVs, the query steps, and the filter contract — the full audit trail from Chapters 3–7.</p>
+<h3 id="116-presenting-dashboard-as-defense-aid">11.6 Presenting: dashboard as defense aid</h3>
+<p>Project the dashboard, not slides, for your results section. Use <strong>bookmarks</strong> (Chapter 7) as your talking points: click "Finding 1," tell the story, click "Finding 2." When an examiner interrupts with "what about village X?", you do not fumble for a backup slide — you click the slicer and answer from live data. That moment, handled calmly, is worth more than ten polished slides. Rehearse the three most likely hostile questions with the dashboard open, and know exactly which slicer or drillthrough answers each.</p>
+<h3 id="common-pitfalls_10">Common pitfalls</h3>
+<ul>
+<li><strong>Dashboard as data dump.</strong> Twenty tiles is not thorough; it is unreadable. Five to seven findings, ruthlessly chosen.</li>
+<li><strong>Findings without denominators.</strong> "34% report symptoms" means nothing without "of 298 surveyed households." Every percentage needs its population stated or one click away.</li>
+<li><strong>Hiding uncertainty.</strong> If the sample is small in one village, say so in the insight text. Examiners trust researchers who state limitations more than those who bury them.</li>
+<li><strong>Live-demo fragility.</strong> For the actual defense, have a <strong>PDF export</strong> of the dashboard as backup (Service → Export → PDF). Live demos fail at the worst moments; the PDF is your parachute.</li>
+<li><strong>Overclaiming from descriptives.</strong> The dashboard shows what the data <em>looks like</em>; causal and significance claims need proper statistical testing reported alongside.</li>
+</ul>
+<p><strong>For your research:</strong> Your dashboard is the <strong>visual abstract</strong> of your thesis. Write the one-page dashboard <em>before</em> you write the results chapter: the discipline of choosing 5–7 findings and stating each in one sentence gives you the chapter's skeleton. Many students discover, while building the dashboard, that two of their "findings" are the same finding, or that a claimed pattern vanishes under a different filter — that discovery during building is infinitely cheaper than discovering it during the defense Q&amp;A.</p>
+<p><strong>Key takeaways:</strong>
+- A research dashboard is one page, 5–7 findings, each stated as a sentence before it becomes a tile.
+- Structure: provenance header → KPI strip → evidence charts with insight text → depth row (matrix, map, drillthrough) → methodology footer.
+- Annotate with narrative: insight sentences, Smart narrative drafts you review, event markers on trends.
+- Make it defensible: denominators everywhere, drillthrough to rows, live slicer demos, the measure dictionary at hand, honest limits of descriptive analysis — and a PDF backup for demo day.</p>
+<hr />
+<h2 id="chapter-12-capstone-build-a-complete-dashboard-from-raw-csv-to-published-report">Chapter 12: Capstone — Build a Complete Dashboard from Raw CSV to Published Report</h2>
+<p><img alt="A finished professional research dashboard on a wall display, presented to colleagues" src="/learn/images/media-generation-book-23-ch12-dashboard-0-c025c9d2-8333-4dc0-ae93-39d532ab5c3b.webp" /></p>
+<h3 id="121-the-mission">12.1 The mission</h3>
+<p>You now have every skill. This chapter strings them together into one continuous build, start to finish, with nothing skipped. Set aside two to three uninterrupted hours. By the end you will hold a published dashboard and a complete audit trail — the full pipeline from raw CSV to shareable evidence.</p>
+<p><strong>Starting materials:</strong> two CSV files in your project <code>data/</code> folder — <code>survey_round1.csv</code> (Jan–Jun 2026, ~150 rows) and <code>survey_round2.csv</code> (Jul–Dec 2026, ~150 rows), in the messy format of Chapter 3 (inconsistent capitalization, a few blanks, one bad date, some duplicate IDs across rounds). If you have been following along, these are your files; if not, create them now from the Chapter 3 sample pattern.</p>
+<h3 id="122-phase-1-connect-and-combine-20-minutes">12.2 Phase 1 — Connect and combine (20 minutes)</h3>
+<ol>
+<li>Home → <strong>Get data</strong> → <strong>Folder</strong> → point at <code>data/</code> → OK. The preview lists both CSVs.</li>
+<li>Click <strong>Transform Data</strong> (not Load). In Power Query, click <strong>Combine Files</strong> (the "Combine" button in the Content column header). Power Query samples the first file, builds the transformation, and applies it to both.</li>
+<li>In the sample-file query it creates, do the Chapter 4 cleaning <strong>once</strong> — it flows to both files: remove top title row, promote headers, set data types, lowercase-then-standardize <code>Fuel</code> and <code>Village</code>, handle the blank spends (nulls) and the bad date (null), remove duplicate HouseholdIDs.</li>
+<li>The combine step appends both rounds automatically. Verify row count ≈ 298 in the status bar.</li>
+<li>Rename the query <code>SurveyResponses</code>, add a query description, Close &amp; Apply.</li>
+</ol>
+<p><em>Checkpoint:</em> Data view shows one clean table, ~298 rows, correct types. If the count is off, click through Applied Steps to find where rows were lost.</p>
+<h3 id="123-phase-2-model-25-minutes">12.3 Phase 2 — Model (25 minutes)</h3>
+<ol>
+<li>Model view: confirm the single table loaded.</li>
+<li>Create <code>DimVillage</code>: right-click <code>SurveyResponses</code> → <strong>Reference</strong> → keep only <code>Village</code> → Remove Duplicates → rename query. Add a <code>District</code> column via Merge with a small <code>village_lookup.csv</code> (left outer join), or via a conditional column if you know the mapping.</li>
+<li>Create <code>DimFuel</code>: reference → keep <code>Fuel</code> → dedupe → Add Column → <strong>Conditional Column</strong> → <code>FuelCategory</code> ("Biomass" for Firewood/Charcoal/Kerosene, else "Clean").</li>
+<li>Create <code>DimDate</code>: Modeling → <strong>New table</strong> → build a calendar covering 2026-01-01 to 2026-12-31 with Year, Quarter, MonthNumber, MonthName columns → right-click → <strong>Mark as date table</strong>.</li>
+<li>Drag relationships: <code>DimVillage[Village]</code> 1 → * <code>SurveyResponses[Village]</code>; <code>DimFuel[Fuel]</code> 1 → * <code>SurveyResponses[Fuel]</code>; <code>DimDate[Date]</code> 1 → * <code>SurveyResponses[SurveyDate]</code>. All single-direction. Confirm no many-to-many, no dashed inactive lines.</li>
+<li>Hide key columns you never want in visuals (right-click → Hide in report view) to keep the Fields pane clean — hide the raw <code>Village</code>/<code>Fuel</code> columns in the fact table so authors always use the dimensions.</li>
+</ol>
+<p><em>Checkpoint:</em> Model view shows a clean three-point star. Write the one-sentence-per-table definitions in your notes.</p>
+<h3 id="124-phase-3-measures-20-minutes">12.4 Phase 3 — Measures (20 minutes)</h3>
+<p>Create a <code>_Measures</code> table and add the five measures from Chapter 8: <code>Households Surveyed</code>, <code>Avg Monthly Spend</code>, <code>Clean Fuel %</code>, <code>Symptom Households</code>, plus a symptom-rate measure:</p>
+<pre><code class="language-dax">Symptom Rate = DIVIDE ( [Symptom Households], [Households Surveyed] )
+</code></pre>
+<p>and a spend-per-person calculated column in the fact table:</p>
+<pre><code class="language-dax">Spend Per Person = DIVIDE ( SurveyResponses[MonthlySpend], SurveyResponses[HHSize] )
+</code></pre>
+<p>Format: percentages as %, currency as whole numbers. Build a table visual with Village on rows and all measures as values — verify every number by spot-checking two villages against filtered Data view rows.</p>
+<p><em>Checkpoint:</em> the table's grand total row reconciles; percentages are between 0 and 100%; no divide-by-zero errors under any slicer combination you can think of.</p>
+<h3 id="125-phase-4-report-pages-45-minutes">12.5 Phase 4 — Report pages (45 minutes)</h3>
+<p>Build three pages:</p>
+<p><strong>Page 1 — "Overview" (the dashboard page):</strong> title band with study name, n, and date range. KPI strip: <code>Households Surveyed</code>, <code>Clean Fuel %</code>, <code>Avg Monthly Spend</code>, <code>Symptom Rate</code> cards. Slicers: <code>Village</code> (synced to all pages), <code>FuelCategory</code>, date-range slider. Evidence: bar chart "Households by fuel type," line chart "Clean-fuel adoption % by month," map of villages sized by households. One insight text box per chart.</p>
+<p><strong>Page 2 — "Spending analysis":</strong> matrix of Village × FuelCategory with average spend; bar chart "Average spend by village" sorted descending; card showing max-village vs min-village gap. Page-level filter: none — let slicers do the work.</p>
+<p><strong>Page 3 — "Household details" (drillthrough target):</strong> table with HouseholdID, Village, Fuel, MonthlySpend, HHSize, RespSymptoms. Add drillthrough filters for <code>Fuel</code> and <code>Village</code>. Hide this page from navigation. Add Back buttons.</p>
+<p>Run the full Chapter 9 quality checklist and the Chapter 7 filter audit on every page.</p>
+<h3 id="126-phase-5-publish-and-share-20-minutes">12.6 Phase 5 — Publish and share (20 minutes)</h3>
+<ol>
+<li>Save versioned .pbix: <code>pbix/clean-cooking-dashboard-v1.pbix</code>.</li>
+<li>Move the two CSVs to your OneDrive project folder; in Power Query, update the Folder source path to the OneDrive location (so scheduled refresh works without a gateway).</li>
+<li>Home → <strong>Publish</strong> → workspace "Thesis — Clean Cooking Study" (create it first in the Service).</li>
+<li>In the Service: dataset → Settings → Scheduled refresh → daily 6 AM. Check Refresh history after the first run.</li>
+<li>Pin the Page-1 headline tiles into a one-page <strong>dashboard</strong> ("Clean Cooking — Headlines").</li>
+<li>Share the report with your supervisor as Viewer; export a <strong>PDF</strong> to <code>notes/</code> as the frozen citable record.</li>
+<li>Write the methodology paragraph (Chapter 4's template), the filter contract (Chapter 7), and the measure dictionary (Chapter 8) — three short documents that make the dashboard defensible.</li>
+</ol>
+<h3 id="127-what-you-have-built-and-what-comes-next">12.7 What you have built, and what comes next</h3>
+<p>You now own a complete, refreshable, shareable research-data pipeline: raw CSVs → documented Power Query cleaning → star-schema model → DAX measures → interactive report → published dashboard with scheduled refresh. New survey responses dropped into the OneDrive folder flow through the entire pipeline untouched by hand. That is not a student exercise — it is professional-grade BI, and it is exactly the artifact that separates a thesis with "tables pasted from Excel" from one with a living evidence base.</p>
+<p><strong>Next steps beyond this book:</strong> learn <strong>DAX iterators</strong> (<code>SUMX</code>, <code>AVERAGEX</code>) for weighted calculations; explore <strong>calculation groups</strong> for consistent time intelligence; try <strong>Power BI's AI visuals</strong> (Key influencers, Decomposition tree) for exploratory analysis of <em>why</em> patterns occur; connect <strong>Python/R visuals</strong> for custom statistics inside the dashboard; and study <strong>deployment pipelines</strong> if your lab runs dev/test/prod workspaces. The Definitive Guide to DAX (see References) is your next book.</p>
+<h3 id="common-pitfalls-capstone-specific">Common pitfalls (capstone-specific)</h3>
+<ul>
+<li><strong>Skipping checkpoints.</strong> Each phase's checkpoint exists because errors compound — a modeling error found in Phase 5 costs ten times what it costs in Phase 2.</li>
+<li><strong>Cleaning in the combined query instead of the sample query.</strong> In a Folder-combine, transformations belong in the sample-file query so they apply to every file.</li>
+<li><strong>Forgetting to re-point the source to OneDrive before publishing.</strong> Local paths break Service refresh; do the re-pointing <em>before</em> you publish, then refresh once to confirm.</li>
+<li><strong>Publishing v1 and stopping.</strong> The first publish is a draft. Share with your supervisor, collect feedback, iterate — the pipeline makes iteration cheap.</li>
+</ul>
+<h3 id="128-capstone-troubleshooting-when-the-build-fights-back">12.8 Capstone troubleshooting: when the build fights back</h3>
+<p>Even a careful build hits snags. Here are the five you are most likely to meet in this capstone, with the fix for each:</p>
+<ol>
+<li><strong>"Column 'X' not found" after combining files.</strong> The two rounds have slightly different headers ("Village" vs "Village "). The combine used the first file's headers; the second file's variant became an error. Fix: in the <em>sample</em> query, add a rename step mapping every variant to the canonical name <em>before</em> the combine step runs — or better, standardize headers in the raw files' first rows and re-run.</li>
+<li><strong>Row count drops unexpectedly after merge.</strong> You merged the village lookup with an <strong>inner join</strong> instead of left-outer, silently dropping villages missing from the lookup. Fix: change the join kind to Left Outer, then filter the resulting null district values to find which villages lack lookup entries — that gap is data to fix, not rows to lose.</li>
+<li><strong>The date slicer shows months but the line chart is flat.</strong> <code>SurveyDate</code> in the fact is text, or the relationship to <code>DimDate</code> is inactive. Fix: verify the column type is Date in Power Query, verify the relationship line is solid (active) in Model view, and confirm <code>DimDate</code> is marked as the date table.</li>
+<li><strong>Refresh fails in the Service with "credentials" or "privacy" errors.</strong> You published before re-pointing the Folder source to OneDrive, or the privacy levels of the folder source and the combined queries mismatch. Fix: Data source settings in Desktop — set the folder path to the OneDrive location, align privacy levels, republish, re-enter credentials in the Service dataset settings.</li>
+<li><strong>A measure returns blank for one village.</strong> Almost always a data gap (no rows for that village in the filtered context) rather than a DAX bug — verify with a table visual showing the raw rows. If the blank is legitimate, decide how to display it: leave blank (honest), or wrap with <code>COALESCE([Measure], 0)</code> only when zero is truly the right interpretation. Document the choice.</li>
+</ol>
+<p>Work each problem with the diagnostic habits from Chapters 5 and 8: check the model first, then the filters, then the rows. The capstone is not just a build exercise — it is where those habits become reflexes.</p>
+<h3 id="129-presenting-the-capstone-a-ten-minute-demo-script">12.9 Presenting the capstone: a ten-minute demo script</h3>
+<p>Finish by demonstrating your dashboard to someone — a peer, a supervisor, a study group. Use this script:</p>
+<ul>
+<li><strong>Minutes 0–2 (provenance):</strong> "This dashboard covers 298 households across 12 villages, surveyed January to December 2026. Data refreshes automatically when new responses arrive in our shared folder." Show the header band and the data-as-of card.</li>
+<li><strong>Minutes 2–5 (findings):</strong> Walk the KPI strip top to bottom, one sentence per tile: "Sixty-one percent of households rely on biomass fuels. They spend 18% more per month than clean-fuel users. Thirty-four percent report respiratory symptoms — twice the rate among clean-fuel households."</li>
+<li><strong>Minutes 5–7 (exploration):</strong> Click the Kotli bar. "Watch every visual refilter — this is live, not screenshots." Change the date slicer to the last quarter. Reset to the full sample, narrating the reset.</li>
+<li><strong>Minutes 7–9 (depth):</strong> Right-click the charcoal bar → drill through to household details. "Every summary number opens to its underlying rows — nothing is hidden."</li>
+<li><strong>Minutes 9–10 (method):</strong> Show the measure dictionary and the Applied Steps list. "Every cleaning decision and every calculation is documented and replayable."</li>
+</ul>
+<p>Then invite the hardest question in the room and answer it with a slicer. That moment — a live answer from real data — is the entire point of this book.</p>
+<p><strong>For your research:</strong> The capstone is a <strong>rehearsal for your real thesis pipeline</strong>. Replace the survey CSVs with your actual data files and repeat these six phases — you already know every click. Time-box each phase as listed; if a phase overruns, it is telling you where your real data is messiest, which is itself a methodology insight worth writing down. When your supervisor asks "how long until the dashboard is ready?", your answer is now an evidence-based estimate, not a guess.</p>
+<p><strong>Key takeaways:</strong>
+- The end-to-end pipeline: Folder-connect → clean once in the sample query → star-schema model → DAX measures → three report pages → publish → scheduled refresh → pinned dashboard → shared + PDF archived.
+- Checkpoints after every phase catch errors where they are cheap.
+- Source files belong in OneDrive/SharePoint <em>before</em> publishing so refresh works without a gateway.
+- Ship the audit trail with the dashboard: methodology paragraph, filter contract, measure dictionary. That trail is what makes the work defensible.</p>
+<hr />
+<h2 id="learning-dashboard">Learning Dashboard</h2>
+<p>Keep this section open in a second tab while you work through the book — it is the quick-reference companion to the twelve chapters. The visual chooser answers "which chart?", the Power Query table answers "how do I fix this?", the sharing comparison answers "how do I distribute this?", the DAX table answers "which function?", the error decoder answers "what went wrong?", and the workflow map answers "where am I in the project?" Print these pages and pin them above your desk; experienced Power BI users still consult cheat sheets daily, and there is no prize for memorizing what a reference table holds better.</p>
+<h3 id="visual-chooser-matrix">Visual chooser matrix</h3>
+<table>
+<thead>
+<tr>
+<th>If your question is…</th>
+<th>Use this visual</th>
+<th>Key well settings</th>
+<th>Watch out for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Which category is biggest/smallest?</td>
+<td>Clustered bar chart</td>
+<td>Category on axis, measure on values, sort descending</td>
+<td>Start axis at zero; ≤10 categories</td>
+</tr>
+<tr>
+<td>How does it change over time?</td>
+<td>Line chart</td>
+<td>Date on X-axis, measure on Y, markers on</td>
+<td>Keep axis purely temporal; don't mix hierarchies</td>
+</tr>
+<tr>
+<td>What's the headline number?</td>
+<td>Card</td>
+<td>Single measure, large callout value</td>
+<td>One number per card; format units</td>
+</tr>
+<tr>
+<td>Am I on/off target?</td>
+<td>KPI visual</td>
+<td>Indicator measure, trend axis, target value</td>
+<td>Needs a real target, not a guess</td>
+</tr>
+<tr>
+<td>What are the exact values?</td>
+<td>Table</td>
+<td>≤5 columns, sortable headers</td>
+<td>Wide tables become wallpaper</td>
+</tr>
+<tr>
+<td>How do two dimensions cross?</td>
+<td>Matrix</td>
+<td>Rows + columns + values, subtotals on</td>
+<td>Check the aggregation of the values</td>
+</tr>
+<tr>
+<td>What share of the whole?</td>
+<td>Donut chart</td>
+<td>2–4 categories max</td>
+<td>Never for many categories; bars compare better</td>
+</tr>
+<tr>
+<td>Where does it happen?</td>
+<td>Map (bubble/filled)</td>
+<td>Location + size; lat/long preferred</td>
+<td>Verify geocoding; ambiguous names misplace</td>
+</tr>
+<tr>
+<td>Why is this happening?</td>
+<td>Key influencers / Decomposition tree</td>
+<td>Categorical explainers + numeric measure</td>
+<td>Exploratory only; validate statistically</td>
+</tr>
+<tr>
+<td>What does the text say?</td>
+<td>Smart narrative</td>
+<td>Auto-summary of the page's visuals</td>
+<td>Edit the draft; don't publish raw output</td>
+</tr>
+</tbody>
+</table>
+<h3 id="power-query-transformation-quick-reference">Power Query transformation quick-reference</h3>
+<table>
+<thead>
+<tr>
+<th>Messy-data symptom</th>
+<th>Power Query fix</th>
+<th>Where to click</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Title rows above headers</td>
+<td>Remove Top Rows → Use First Row as Headers</td>
+<td>Home tab</td>
+</tr>
+<tr>
+<td>Numbers stored as text / dates as text</td>
+<td>Set data type via column header icon</td>
+<td>Column header icon</td>
+</tr>
+<tr>
+<td>"Kotli" vs "kotli" vs "KOTLI"</td>
+<td>Format → lowercase, then Replace Values</td>
+<td>Transform tab</td>
+</tr>
+<tr>
+<td>Blank cells in numeric column</td>
+<td>Decide: keep null / remove rows / replace value</td>
+<td>Right-click column</td>
+</tr>
+<tr>
+<td>Impossible values (month 13)</td>
+<td>Inspect error rows → Remove Errors or set null</td>
+<td>Home → Remove Rows</td>
+</tr>
+<tr>
+<td>Duplicate submissions</td>
+<td>Remove Duplicates on the ID column</td>
+<td>Home → Remove Rows</td>
+</tr>
+<tr>
+<td>Two facts in one column</td>
+<td>Split Column → By Delimiter</td>
+<td>Transform tab</td>
+</tr>
+<tr>
+<td>Two columns that belong together</td>
+<td>Merge Columns (Ctrl+click both)</td>
+<td>Transform tab</td>
+</tr>
+<tr>
+<td>One column per month/question (wide)</td>
+<td>Unpivot Columns</td>
+<td>Transform tab</td>
+</tr>
+<tr>
+<td>Monthly files to combine</td>
+<td>Folder connector → Combine Files</td>
+<td>Get data → Folder</td>
+</tr>
+<tr>
+<td>Add reference table (districts)</td>
+<td>Merge Queries → Left Outer → Expand</td>
+<td>Home tab</td>
+</tr>
+<tr>
+<td>Only see 1,000 rows in preview</td>
+<td>View → Column quality / Column profile</td>
+<td>View tab</td>
+</tr>
+</tbody>
+</table>
+<h3 id="sharing-options-comparison">Sharing options comparison</h3>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Audience</th>
+<th>License needed</th>
+<th>Data visibility</th>
+<th>Best for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>My Workspace (unshared)</td>
+<td>Just you</td>
+<td>Free</td>
+<td>Private</td>
+<td>Drafting and learning</td>
+</tr>
+<tr>
+<td>Workspace + Viewer role</td>
+<td>Supervisor, committee, team</td>
+<td>Pro (both sides, usually)</td>
+<td>Controlled, login required</td>
+<td>Thesis collaboration</td>
+</tr>
+<tr>
+<td>Direct report sharing</td>
+<td>Named individuals</td>
+<td>Pro</td>
+<td>Controlled link</td>
+<td>One-off reviews</td>
+</tr>
+<tr>
+<td>Publish to web (public)</td>
+<td>Anyone on the internet</td>
+<td>Free</td>
+<td>Fully public — no login</td>
+<td>Demos and teaching only; never real data</td>
+</tr>
+<tr>
+<td>Export to PDF / PowerPoint</td>
+<td>Anyone you send the file</td>
+<td>Free</td>
+<td>Frozen snapshot in the file</td>
+<td>Thesis appendix; defense backup</td>
+</tr>
+<tr>
+<td>Embed in SharePoint/Teams</td>
+<td>Organization members</td>
+<td>Pro / Premium</td>
+<td>Inside institutional walls</td>
+<td>Departmental reporting</td>
+</tr>
+</tbody>
+</table>
+<h3 id="dax-function-quick-reference-the-ones-this-book-used">DAX function quick-reference (the ones this book used)</h3>
+<table>
+<thead>
+<tr>
+<th>Function</th>
+<th>What it does</th>
+<th>Example pattern</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>SUM</code> / <code>AVERAGE</code> / <code>COUNTROWS</code></td>
+<td>Basic aggregation in filter context</td>
+<td><code>Avg Monthly Spend = AVERAGE(SurveyResponses[MonthlySpend])</code></td>
+</tr>
+<tr>
+<td><code>CALCULATE</code></td>
+<td>Evaluates an expression under modified filters</td>
+<td><code>CALCULATE(COUNTROWS(SurveyResponses), DimFuel[FuelCategory]="Clean")</code></td>
+</tr>
+<tr>
+<td><code>DIVIDE</code></td>
+<td>Safe division (blank on divide-by-zero)</td>
+<td><code>DIVIDE([A],[B])</code> — always prefer over <code>/</code></td>
+</tr>
+<tr>
+<td><code>SAMEPERIODLASTYEAR</code></td>
+<td>Shifts dates back one year (needs date table)</td>
+<td><code>CALCULATE([Measure], SAMEPERIODLASTYEAR(DimDate[Date]))</code></td>
+</tr>
+<tr>
+<td><code>SUMX</code> / <code>AVERAGEX</code></td>
+<td>Row-by-row iteration inside a measure</td>
+<td><code>SUMX(SurveyResponses, [MonthlySpend]/[HHSize])</code></td>
+</tr>
+<tr>
+<td><code>FILTER</code></td>
+<td>Returns a filtered table for iterators/CALCULATE</td>
+<td><code>CALCULATE([M], FILTER(DimVillage, [District]="Kotli"))</code></td>
+</tr>
+<tr>
+<td><code>SELECTEDVALUE</code></td>
+<td>The single selected value, or blank/alternate</td>
+<td><code>SELECTEDVALUE(DimVillage[Village], "All villages")</code></td>
+</tr>
+<tr>
+<td><code>MAX</code> / <code>MIN</code></td>
+<td>Latest/earn date or extreme value</td>
+<td><code>MAX(SurveyResponses[SurveyDate])</code> for "data as of"</td>
+</tr>
+</tbody>
+</table>
+<h3 id="dax-error-message-decoder">DAX error-message decoder</h3>
+<table>
+<thead>
+<tr>
+<th>Error message (paraphrased)</th>
+<th>What it usually means</th>
+<th>Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A single value for column X cannot be determined</td>
+<td>You used a bare column where one value was expected</td>
+<td>Wrap in an aggregator: <code>MAX</code>, <code>MIN</code>, or <code>SELECTEDVALUE</code></td>
+</tr>
+<tr>
+<td>Function DIVIDE expects… / division by zero</td>
+<td>A <code>/</code> hit a zero denominator in some filter context</td>
+<td>Replace <code>/</code> with <code>DIVIDE</code></td>
+</tr>
+<tr>
+<td>The expression refers to multiple columns…</td>
+<td>A measure returned a table where a scalar was needed</td>
+<td>Check for a missing aggregator or misplaced <code>FILTER</code></td>
+</tr>
+<tr>
+<td>Column 'X' cannot be found</td>
+<td>Renamed/removed column, or wrong table prefix</td>
+<td>Check the Fields pane name; fix the reference</td>
+</tr>
+<tr>
+<td>SAMEPERIODLASTYEAR returned blank</td>
+<td>No marked date table, or gaps in the date column</td>
+<td>Mark as date table; ensure continuous dates</td>
+</tr>
+<tr>
+<td>Circular dependency detected</td>
+<td>Two calculated columns/measures reference each other</td>
+<td>Break the cycle: compute one from base columns</td>
+</tr>
+<tr>
+<td>The query exceeded available resources</td>
+<td>Cartesian explosion — usually a bad many-to-many</td>
+<td>Fix the relationship cardinality first</td>
+</tr>
+</tbody>
+</table>
+<h3 id="end-to-end-workflow-map-from-raw-data-to-defended-thesis">End-to-end workflow map: from raw data to defended thesis</h3>
+<table>
+<thead>
+<tr>
+<th>Stage</th>
+<th>Book chapter</th>
+<th>Your deliverable</th>
+<th>Done when…</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Plan</td>
+<td>1</td>
+<td>Dataset inventory + sharing plan</td>
+<td>Every file listed; license confirmed</td>
+</tr>
+<tr>
+<td>Set up</td>
+<td>2</td>
+<td>Project folder, versioned .pbix, options set</td>
+<td>Folder structure + notes file exist</td>
+</tr>
+<tr>
+<td>Connect</td>
+<td>3</td>
+<td>Saved queries to all sources</td>
+<td>Refresh re-runs cleanly</td>
+</tr>
+<tr>
+<td>Clean</td>
+<td>4</td>
+<td>Applied Steps audit trail</td>
+<td>Methodology paragraph drafted</td>
+</tr>
+<tr>
+<td>Model</td>
+<td>5</td>
+<td>Star schema diagram</td>
+<td>All 1:*, single-direction; totals reconcile</td>
+</tr>
+<tr>
+<td>Visualize</td>
+<td>6</td>
+<td>Draft report pages</td>
+<td>Every visual has a question-title</td>
+</tr>
+<tr>
+<td>Interact</td>
+<td>7</td>
+<td>Slicers, drillthrough, bookmarks, filter contract</td>
+<td>Filter audit passed</td>
+</tr>
+<tr>
+<td>Measure</td>
+<td>8</td>
+<td>Measure dictionary</td>
+<td>Every number has a defined DAX + definition</td>
+</tr>
+<tr>
+<td>Design</td>
+<td>9</td>
+<td>Quality checklist passed; mobile layout</td>
+<td>Projector + print passes done</td>
+</tr>
+<tr>
+<td>Publish</td>
+<td>10</td>
+<td>Workspace, scheduled refresh, shared report</td>
+<td>Supervisor can open; refresh history green</td>
+</tr>
+<tr>
+<td>Report</td>
+<td>11</td>
+<td>One-page research dashboard + PDF</td>
+<td>5–7 findings, denominators everywhere</td>
+</tr>
+<tr>
+<td>Ship</td>
+<td>12</td>
+<td>Archived PDF + raw files + notes</td>
+<td>Reproducible by a stranger</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="glossary">Glossary</h2>
+<ul>
+<li><strong>Aggregation</strong> — combining many values into one: sum, average, count, minimum, maximum. The operation behind nearly every visual.</li>
+<li><strong>Analytics pane</strong> — the Visualizations-pane section adding reference lines, trend lines, forecasts, and anomaly detection to a visual.</li>
+<li><strong>Applied Steps</strong> — the ordered, replayable list of transformations in Power Query; the audit trail of your data cleaning.</li>
+<li><strong>Bookmark</strong> — a saved state of a report page (filters, selections, visibility) used for guided navigation and presentations.</li>
+<li><strong>Calculated column</strong> — a DAX column computed once per row at refresh time; a fixed property of the row, unaffected by slicers.</li>
+<li><strong>Canvas</strong> — the report-page design surface in Report view where you arrange visuals.</li>
+<li><strong>Cardinality</strong> — how rows relate between tables: one-to-many (healthy), many-to-many (warning sign).</li>
+<li><strong>Cross-filter direction</strong> — which way filters flow across a relationship; single direction (dimension → fact) is the safe default.</li>
+<li><strong>Cross-filtering</strong> — clicking a data point in one visual filters the other visuals on the page.</li>
+<li><strong>Dashboard</strong> (Service) — a single-page collage of pinned tiles from one or more reports; distinct from a Desktop report.</li>
+<li><strong>Data label</strong> — the numeric value printed on or beside a chart element (e.g., on each bar).</li>
+<li><strong>Dataflow</strong> — a cloud-based Power Query pipeline in the Service for shared, reusable data preparation (beyond this book's scope).</li>
+<li><strong>Dataset</strong> — the published data model in the Service (tables, relationships, measures), refreshable on a schedule.</li>
+<li><strong>DAX (Data Analysis Expressions)</strong> — the formula language for measures and calculated columns in Power BI.</li>
+<li><strong>Dimension table</strong> — a table of descriptive categories (village, fuel, date) used for slicing; the points of the star schema.</li>
+<li><strong>DirectQuery</strong> — a storage mode where Power BI queries the source database live instead of importing data.</li>
+<li><strong>Drill down / drill up</strong> — moving to a finer (year → month) or coarser level of a hierarchy inside a visual.</li>
+<li><strong>Drillthrough</strong> — right-clicking a data point to jump to a detail page pre-filtered to that point.</li>
+<li><strong>Fact table</strong> — the central table of measurements (one row per observation) in a star schema.</li>
+<li><strong>Field well</strong> — a slot in the Visualizations pane (X-axis, Values, Legend…) where you drop columns to build a visual.</li>
+<li><strong>Fields pane</strong> — the right-hand list of tables, columns, and measures available for visuals.</li>
+<li><strong>Filter context</strong> — the set of active filters (slicers, axes, CALCULATE) in which a DAX measure is evaluated.</li>
+<li><strong>Filters pane</strong> — the panel showing visual-, page-, and report-level filters and drillthrough filters.</li>
+<li><strong>Gateway (on-premises data gateway)</strong> — a bridge app letting the Service refresh datasets from local files or databases.</li>
+<li><strong>Import mode</strong> — the default storage mode: data is copied into the .pbix and the in-memory engine; fast and fully featured.</li>
+<li><strong>Legend</strong> — the visual key mapping colors/symbols to categories, driven by the field in the Legend well.</li>
+<li><strong>M language</strong> — the formula language behind Power Query steps, visible in the formula bar.</li>
+<li><strong>Measure</strong> — a DAX calculation evaluated in filter context; the correct tool for aggregations that must respond to slicers.</li>
+<li><strong>Model view</strong> — the Desktop view showing tables as boxes and relationships as lines; where model correctness is verified.</li>
+<li><strong>Navigator</strong> — the preview window shown when connecting to Excel, web, or database sources.</li>
+<li><strong>Parameter</strong> — a named value in Power Query (e.g., a folder path) that queries reference, so changes propagate from one place.</li>
+<li><strong>Power Query Editor</strong> — the data-cleaning interface ("Transform Data"); every action becomes a replayable step.</li>
+<li><strong>Query folding</strong> — Power Query's ability to push transformation steps back to the source database as SQL; irrelevant for files, valuable for databases.</li>
+<li><strong>Quick measure</strong> — a prebuilt DAX template for common calculations; useful for learning patterns.</li>
+<li><strong>Report</strong> — a multi-page set of visuals built in Desktop and published to the Service.</li>
+<li><strong>Row-level security (RLS)</strong> — roles restricting which rows each user can see; defined in Desktop, enforced in the Service.</li>
+<li><strong>Selection pane</strong> — the View-tab panel listing every object on a page for selecting, hiding, renaming, and reordering.</li>
+<li><strong>Slicer</strong> — a visual that filters the page (or synced pages) when the reader makes selections.</li>
+<li><strong>Slicer sync</strong> — the View-tab setting controlling which pages a slicer appears on and whether its selections stay in sync.</li>
+<li><strong>Star schema</strong> — a model with one central fact table joined to dimension tables by one-to-many, single-direction relationships.</li>
+<li><strong>Theme</strong> — a JSON-defined palette and style set enforcing consistent colors and fonts across a report.</li>
+<li><strong>Tooltip</strong> — the popup shown on hovering a data point; customizable with additional fields in the Tooltip well.</li>
+<li><strong>Unpivot</strong> — reshaping wide data (one column per month/question) into long format (one row per value); essential for questionnaire data.</li>
+<li><strong>Visualizations pane</strong> — the right-hand panel with the visual gallery, field wells, format, and analytics sections.</li>
+<li><strong>Workspace</strong> — a cloud container in the Service holding datasets, reports, and dashboards, with role-based access.</li>
+</ul>
+<hr />
+<h2 id="practice-exercises">Practice Exercises</h2>
+<ol>
+<li><strong>Install and explore.</strong> Install Power BI Desktop, open it, and identify the Report, Data, and Model views, the Visualizations pane, and the Fields pane. Save an empty .pbix in a new project folder with <code>data/</code>, <code>pbix/</code>, and <code>notes/</code> subfolders.</li>
+<li><strong>Connect.</strong> Create a small CSV (20 rows) mimicking the Chapter 3 survey sample — include two inconsistent spellings, one blank value, and one bad date. Connect via Get data → Text/CSV → Transform Data.</li>
+<li><strong>Clean.</strong> In Power Query, fix all the problems in your CSV: promote headers, set types, standardize text, handle the blank and the bad date, remove duplicates. Rename every Applied Step clearly and write a query description.</li>
+<li><strong>Unpivot.</strong> Build a wide-format CSV with columns <code>Jan_Spend, Feb_Spend, Mar_Spend</code> plus <code>HouseholdID</code>. Unpivot it into <code>Month</code>/<code>Spend</code> long format and verify the row count triples (minus headers).</li>
+<li><strong>Model.</strong> From your cleaned table, create <code>DimVillage</code> and <code>DimFuel</code> via reference-and-dedupe, add a <code>FuelCategory</code> conditional column, and wire a three-table star schema with single-direction one-to-many relationships. Screenshot Model view.</li>
+<li><strong>Visualize.</strong> Build one page with a bar chart (households by fuel), a line chart (average spend by month), two cards, and a table. Give every visual a question-based title and run the Chapter 9 quality checklist.</li>
+<li><strong>Interact.</strong> Add a village slicer synced across two pages, a drillthrough detail page for fuel types with a Back button, and two bookmarks forming a mini g

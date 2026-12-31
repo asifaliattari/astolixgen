@@ -6,6 +6,17 @@ import VideoEmbed from "@/components/VideoEmbed";
 import { impactStories, impactPhotos, company } from "@/lib/data";
 
 export const metadata: Metadata = {
+  openGraph: {
+    title: "Impact | AstolixGen",
+    description: "AstolixGen in the field — spreading AI and IT education across Pakistan, from rural KPK mountain communities to low-cost schools in Karachi. Real visits, real videos.",
+    url: "https://astolixgen.com/impact",
+  },
+  twitter: {
+    card: "summary",
+    title: "Impact | AstolixGen",
+    description: "AstolixGen in the field — spreading AI and IT education across Pakistan, from rural KPK mountain communities to low-cost schools in Karachi. Real visits, real videos.",
+  },
+  alternates: { canonical: "https://astolixgen.com/impact" },
   title: "Impact",
   description:
     "AstolixGen in the field — spreading AI and IT education across Pakistan, from rural KPK mountain communities to low-cost schools in Karachi. Real visits, real videos.",
@@ -25,8 +36,8 @@ export default function ImpactPage() {
               Taking AI education <span className="text-gradient">where it&apos;s needed most.</span>
             </h1>
             <p className="mt-5 max-w-2xl text-lg leading-relaxed text-slate-400">
-              AstolixGen works practically to spread advanced AI and IT education across the
-              world — starting at home in Pakistan, with special focus on rural areas. Our team
+              AstolixGen works practically to spread advanced AI and IT education across Pakistan,
+              with special focus on rural areas. Our team
               has visited remote communities in KPK, run awareness sessions in Karachi&apos;s
               low-cost schools, and represented at ITCN Asia. These are real visits,
               documented on the ground.
@@ -125,14 +136,14 @@ export default function ImpactPage() {
         </div>
       </section>
 
-      {/* Photo gallery */}
+      {/* Photo gallery — rendered only once real field photos exist */}
+      {impactPhotos.length > 0 && (
       <section className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
         <SectionHeading
           eyebrow="Gallery"
           title="Photos from the field"
           description="Real moments from our visits — schools, communities and events."
         />
-        {impactPhotos.length > 0 ? (
           <div className="mt-10 grid grid-cols-2 gap-4 md:grid-cols-3">
             {impactPhotos.map((photo) => (
               <Reveal key={photo.src}>
@@ -148,26 +159,8 @@ export default function ImpactPage() {
               </Reveal>
             ))}
           </div>
-        ) : (
-          <Reveal>
-            <div className="mt-10 rounded-2xl border border-dashed border-white/15 bg-white/[0.02] p-10 text-center">
-              <p className="text-slate-400">
-                Field photos are being added — check back soon, or follow the visits as they
-                happen on{" "}
-                <a
-                  href={company.socials.youtube}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="font-medium text-white underline decoration-accent/60 underline-offset-4 hover:text-accent"
-                >
-                  YouTube
-                </a>
-                .
-              </p>
-            </div>
-          </Reveal>
-        )}
       </section>
+      )}
 
       {/* CTA */}
       <section className="mx-auto max-w-6xl px-4 pb-20 sm:px-6">

@@ -1,0 +1,448 @@
+ a ready-made interpretability project. Pick a trained model in your domain (even a small one you train yourself), visualize each head's attention on domain examples, and catalog what each head tracks. Papers have been published doing exactly this for new languages and modalities ("what do heads learn in Urdu BERT?" is a legitimate research question). If some heads are redundant, head-pruning for your domain's efficient deployment is another publishable angle.</p>
+<p><strong>Key takeaways:</strong>
+- Multi-head attention runs h parallel attention operations with separate learned projections, then concatenates.
+- Different heads specialize emergently: coreference, syntax, local context, delimiters.
+- Splitting costs little extra compute because per-head dimensions shrink (d_k = d_model / h).
+- Multiple heads let the model track several relationship types simultaneously without compromise.
+- Head count ~ d_model/64 is a good rule of thumb; more heads are not automatically better.</p>
+<hr />
+<h2 id="chapter-5-positional-encoding-teaching-the-model-about-order">Chapter 5: Positional Encoding — Teaching the Model About Order</h2>
+<p>Here is a subtle problem. Self-attention treats its input as a <strong>set</strong>, not a sequence: the operation "every token attends to every other token" has no notion of left-to-right order. If you shuffle the words of a sentence, attention computes the same pairwise interactions — only the positions change. But "dog bites man" and "man bites dog" contain the same words in different order with opposite meanings. The transformer needs to know <em>where</em> each token sits.</p>
+<p>RNNs got order for free: they read word 1, then word 2, then word 3 — position was baked into the process. Transformers threw away the sequential process, so they must <strong>inject</strong> order information explicitly. That injection is positional encoding.</p>
+<h3 id="the-requirements-for-a-position-signal">The requirements for a position signal</h3>
+<p>A good positional encoding should:
+1. Give every position a unique signature (position 7 must differ from position 8).
+2. Work for sequences longer than those seen in training (ideally).
+3. Let the model easily learn <strong>relative</strong> positions — "the word 3 positions to my left" matters more in language than "absolute position 42."
+4. Not drown out the word's own meaning — it's a seasoning, not the main dish.</p>
+<h3 id="the-sinusoidal-solution">The sinusoidal solution</h3>
+<p>The original paper proposed a beautiful fixed (non-learned) encoding using sine and cosine waves of different frequencies:</p>
+<p><strong>PE(pos, 2i) = sin(pos / 10000^(2i/d_model))</strong>
+<strong>PE(pos, 2i+1) = cos(pos / 10000^(2i/d_model))</strong></p>
+<p>For each position pos, we generate a d_model-dimensional vector. Dimension pair i uses a wave with wavelength growing geometrically from 2π to 10000·2π. Low dimensions oscillate fast (distinguishing neighboring positions); high dimensions oscillate slowly (giving a coarse sense of where in the sequence you are).</p>
+<p>Why sines and cosines? Three elegant properties:
+- <strong>Uniqueness:</strong> the combination of frequencies makes each position's vector distinct.
+- <strong>Bounded:</strong> values stay in [−1, 1], so they never overwhelm the word embedding.
+- <strong>Relative positions as linear shifts:</strong> for any fixed offset k, PE(pos+k) is a <em>linear function</em> of PE(pos) — a rotation in each 2-D subspace. The model can therefore learn to attend to "k positions away" with a simple linear operation. This is the mathematical gem of the design.</p>
+<h3 id="a-tiny-numeric-taste">A tiny numeric taste</h3>
+<p>Take d_model = 4 (two frequency pairs, i = 0 and i = 1):
+- i=0: divisor = 10000^0 = 1 → PE(pos,0) = sin(pos), PE(pos,1) = cos(pos)
+- i=1: divisor = 10000^(2/4) = 100 → PE(pos,2) = sin(pos/100), PE(pos,3) = cos(pos/100)</p>
+<p>Position 0: [sin0, cos0, sin0, cos0] = [0, 1, 0, 1]
+Position 1: [sin1, cos1, sin0.01, cos0.01] ≈ [0.841, 0.540, 0.010, 1.000]
+Position 2: [sin2, cos2, sin0.02, cos0.02] ≈ [0.909, −0.416, 0.020, 1.000]</p>
+<p>Each position gets a unique fingerprint. The fast pair (dims 0–1) already separates positions 0, 1, 2 clearly; the slow pair (dims 2–3) barely moves — it will distinguish position 5 from position 500.</p>
+<h3 id="how-it-joins-the-model">How it joins the model</h3>
+<p>The positional vector is <strong>added</strong> to the token's embedding (not concatenated): input = word_embedding + positional_encoding. Addition keeps the dimension at d_model (no growth), and the model learns to disentangle "what the word is" from "where it sits" — the embedding space is large enough to carry both signals.</p>
+<p>A frequent beginner worry: "doesn't adding corrupt the word meaning?" In practice, no. The embedding dimensions are numerous (512+), the positional signal is structured and bounded, and training adjusts the word embeddings to coexist with it. Think of it as writing the page number lightly in the margin of each word — the text remains readable.</p>
+<h3 id="the-learned-alternative">The learned alternative</h3>
+<p>Instead of fixed sines, you can simply <strong>learn</strong> a vector per position (a lookup table: position 7 → learned vector p₇), trained with the rest of the model. GPT and BERT both did this. Learned encodings often perform slightly better on the training distribution, but they cannot handle positions beyond the maximum seen in training — position 600 has no learned vector if you only trained on length ≤ 512. Sinusoidal encodings extrapolate more gracefully (though not perfectly).</p>
+<p>Practical rule: for fixed-maximum-length applications, learned encodings are fine and simple. For variable or very long sequences, fixed or relative schemes generalize better.</p>
+<h3 id="relative-positions-the-modern-refinement">Relative positions: the modern refinement</h3>
+<p>Later research (notably Shaw et al., 2018) argued that what really matters is <em>relative</em> distance — in "the cat sat," the model cares that "cat" is 1 position left of "sat," not that they sit at absolute positions 12 and 13. Relative schemes inject the distance (i − j) directly into the attention score. Modern large models use rotary embeddings (RoPE), which rotate query/key vectors by an angle proportional to position — a clever descendant of the sinusoidal idea that bakes relative distance into the dot product itself. The details are beyond this book, but the lineage is clear: position as rotation, from 2017 to today.</p>
+<h3 id="in-pytorch_1">In PyTorch</h3>
+<pre><code class="language-python">import torch
+import math
+
+def sinusoidal_positional_encoding(max_len, d_model):
+    pe = torch.zeros(max_len, d_model)
+    position = torch.arange(max_len).unsqueeze(1).float()
+    div = torch.exp(torch.arange(0, d_model, 2).float()
+                    * -(math.log(10000.0) / d_model))
+    pe[:, 0::2] = torch.sin(position * div)
+    pe[:, 1::2] = torch.cos(position * div)
+    return pe  # shape (max_len, d_model); add to embeddings
+
+# usage
+x = token_embeddings + sinusoidal_positional_encoding(seq_len, d_model)[:seq_len]
+</code></pre>
+<h3 id="learned-encodings-in-code-for-comparison">Learned encodings in code (for comparison)</h3>
+<pre><code class="language-python">import torch.nn as nn
+# learned alternative: one vector per position, trained with the model
+pos_embed = nn.Embedding(max_len, d_model)   # max_len = e.g. 512
+positions = torch.arange(seq_len)
+x = token_embeddings + pos_embed(positions)  # same &quot;add&quot; pattern
+</code></pre>
+<p>Same addition pattern, different source of the vectors. BERT uses exactly this. The trade-off from the chapter bears repeating in code terms: <code>nn.Embedding(512, ...)</code> has no row 600 — ask for position 600 and you get an error (or garbage). Sinusoidal encoding computes position 600 on the fly. Choose based on whether your sequences have a hard maximum length.</p>
+<h3 id="relative-positions-a-worked-mini-example">Relative positions: a worked mini-example</h3>
+<p>Shaw et al. (2018) inject the <em>distance</em> between tokens directly into the score: score(i,j) = q_i·k_j + q_i·r_{i−j}, where r_{i−j} is a learned vector for each possible offset (clipped to a range like ±16). Example: in "the cat sat," for i = "sat" (position 2):</p>
+<ul>
+<li>j = "cat" (position 1): offset −1 → add q_sat·r_{−1}</li>
+<li>j = "the" (position 0): offset −2 → add q_sat·r_{−2}</li>
+</ul>
+<p>The model learns r_{−1} = "immediately left" as a reusable concept: whatever words occupy positions (i, i−1), the same offset vector applies. Absolute encodings must relearn "left neighbor" separately at every position; relative encodings learn it once. This parameter sharing is why relative schemes generalize better to longer sequences — and why modern models (via RoPE and relatives) all moved in this direction.</p>
+<h3 id="rope-in-one-paragraph">RoPE in one paragraph</h3>
+<p><strong>Rotary Position Embedding (RoPE)</strong> is the current standard in large language models, and it's a direct descendant of the sinusoidal idea. Instead of adding position vectors, RoPE <em>rotates</em> each query and key vector by an angle proportional to its position (different rotation speeds per dimension pair — the same geometric wavelengths as 2017). The dot product of a rotated q_i and rotated k_j then depends only on (i − j): relative position falls out of the math automatically, with no extra terms. Elegant, extrapolation-friendly, and cheap — which is why it won. You don't need its matrix form yet; remember the slogan: <em>2017 added waves; RoPE rotates by them.</em></p>
+<h3 id="2-d-positions-for-images-tying-to-chapter-8">2-D positions for images (tying to Chapter 8)</h3>
+<p>Flat 1-D position numbers work for ViT, but images are 2-D: patch (row 3, col 7) is "near" patch (row 3, col 8) in a way 1-D numbering obscures. Options researchers use: separate learned row-embeddings plus column-embeddings (summed), or 2-D sinusoidal encodings (half the dimensions encode row, half encode column). For document understanding (forms, receipts), 2-D position is nearly mandatory — reading order alone doesn't capture "the total is at the bottom right." Another instance of the chapter's lesson: match the position scheme to the data's true geometry.</p>
+<h3 id="the-extrapolation-experiment-try-this">The extrapolation experiment (try this)</h3>
+<p>Train a tiny transformer (d_model=64, 2 layers) on a copying task with sequences of length ≤ 32, using (a) sinusoidal and (b) learned positional encodings. Test on length 64. You'll typically see (a) degrade gracefully while (b) collapses — its position-33+ vectors were never trained. This 30-minute experiment teaches more about positional encoding than any textbook paragraph, and it's the template for the ablation section of a methods paper: same model, same data, one factor varied, mechanism explained.</p>
+<h3 id="the-papers-ablation-sinusoidal-vs-learned-a-tie-honestly-reported">The paper's ablation: sinusoidal vs. learned (a tie, honestly reported)</h3>
+<p>Vaswani et al. actually tried both and reported the result: learned positional embeddings performed <em>nearly identically</em> to sinusoidal on their translation task. They chose sinusoidal anyway — for its extrapolation behavior and because it <em>might</em> help the model attend by relative positions. This is exemplary science: run the comparison, report the tie, choose on principled secondary grounds, and say so. Too many papers bury tied ablations. When your experiment shows "no significant difference," that sentence belongs in the paper — it saves the next researcher a month.</p>
+<h3 id="no-position-at-all-the-bag-of-words-transformer">No position at all: the bag-of-words transformer</h3>
+<p>What if you skip positional encoding entirely? Self-attention becomes <strong>permutation-equivariant</strong>: shuffle the input tokens, and the outputs shuffle identically — the model provably cannot distinguish "dog bites man" from "man bites dog." It's a bag-of-words model with extra steps. This is actually a useful diagnostic: if your model performs suspiciously well <em>without</em> positional encoding, your task may not need order at all (some classification tasks barely do) — and you should say so, because it reframes what the model is learning. Conversely, the Chapter 5 extrapolation experiment (train ≤32, test at 64) shows how much order-sensitivity the encoding provides.</p>
+<h3 id="alibi-in-one-paragraph">ALiBi in one paragraph</h3>
+<p><strong>ALiBi</strong> (Attention with Linear Biases, Press et al., 2022) takes a radically simple approach: no positional vectors at all. Instead, subtract a fixed penalty proportional to distance from each attention score: score(i,j) −= m·|i−j|, with a per-head slope m. Nearby tokens get full scores; distant tokens are penalized linearly. It extrapolates to longer sequences beautifully (the penalty just keeps growing) and costs nothing to compute. The lesson: positional <em>information</em> can live in the scores, not just the embeddings — another point in the design space your custom-encoding project (Chapter 5's research box) can explore.</p>
+<h3 id="positions-in-the-decoder-same-scheme-different-mask">Positions in the decoder: same scheme, different mask</h3>
+<p>The decoder uses the same positional encodings as the encoder — position 5 means "fifth token" on both sides. What differs is the causal mask (Chapter 3), which enforces that generation only uses the past. A subtle point: because the decoder's input during training is the <em>target</em> sequence shifted right (it predicts token t+1 from tokens ≤ t), position t's encoding must align with "I have seen t tokens." Off-by-one errors here are a classic implementation bug — if your from-scratch decoder generates gibberish while the encoder works, check the target shifting before anything else.</p>
+<h3 id="wavelengths-concretely">Wavelengths, concretely</h3>
+<p>For d_model = 512, dimension pair i has wavelength 2π·10000^(2i/512):</p>
+<table>
+<thead>
+<tr>
+<th>Pair i</th>
+<th>Wavelength (tokens)</th>
+<th>Role</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>~6.3</td>
+<td>Distinguishes immediate neighbors</td>
+</tr>
+<tr>
+<td>64</td>
+<td>~25</td>
+<td>Words within a phrase</td>
+</tr>
+<tr>
+<td>128</td>
+<td>~628</td>
+<td>Sentences and paragraphs</td>
+</tr>
+<tr>
+<td>192</td>
+<td>~15,800</td>
+<td>Whole documents</td>
+</tr>
+<tr>
+<td>255</td>
+<td>~62,800</td>
+<td>Corpus-scale coarse position</td>
+</tr>
+</tbody>
+</table>
+<p>The geometric spacing means the encoding simultaneously represents position at <em>every scale</em> — like having rulers marked in millimeters, centimeters, and meters all at once. A head that needs "the previous word" reads the fast pairs; a head tracking "which paragraph" reads the slow ones. This multi-scale property is the real reason sinusoids beat a simple counter (position = one number): a single number forces the model to decode scale itself.</p>
+<p><strong>For your research:</strong> Positional encoding is an under-explored lever in applied work. If your data has natural structure beyond flat order — timestamps on sensor readings, 2-D layout of document pages, hierarchical sections — a custom positional scheme that reflects that structure is a legitimate, publishable contribution. "We replaced 1-D sinusoidal encoding with time-gap-aware encoding for irregular medical time series and gained X" is exactly the kind of focused paper students publish. Always ablate: compare against plain sinusoidal and learned baselines so reviewers see the gain comes from your idea.</p>
+<p><strong>Key takeaways:</strong>
+- Self-attention is order-blind; position must be injected explicitly.
+- Sinusoidal encoding gives each position a unique, bounded fingerprint of mixed-frequency waves.
+- PE(pos+k) is a linear function of PE(pos), letting the model learn relative offsets easily.
+- The encoding is added to (not concatenated with) token embeddings.
+- Learned positional embeddings work well within training length but don't extrapolate; relative schemes (Shaw 2018, RoPE) are the modern refinement.</p>
+<hr />
+<h2 id="chapter-6-the-full-architecture-encoder-decoder-encoderdecoder">Chapter 6: The Full Architecture — Encoder, Decoder, Encoder–Decoder</h2>
+<p>We have built attention (Chapters 2–4) and position (Chapter 5). Now we assemble the complete transformer: stacks of identical layers, residual connections, normalization, and feed-forward networks — in three classic configurations.</p>
+<h3 id="the-big-picture">The big picture</h3>
+<p>The original transformer has two stacks:
+- <strong>Encoder</strong> (left): reads the entire input sequence at once and builds rich, context-aware representations of it. Used for understanding tasks.
+- <strong>Decoder</strong> (right): generates the output sequence one token at a time, looking back at its own past outputs and at the encoder's representations. Used for generation tasks.</p>
+<p>Each stack is made of N = 6 identical <strong>layers</strong> (blocks) piled on top of each other. Representations get progressively more abstract as they rise: early layers track local patterns, later layers track long-range meaning.</p>
+<h3 id="inside-one-encoder-layer">Inside one encoder layer</h3>
+<p>An encoder layer does three things, in order:</p>
+<ol>
+<li><strong>Multi-head self-attention</strong> (unmasked — every token sees every token).</li>
+<li><strong>Add &amp; Norm:</strong> add the layer's input to its output (<strong>residual connection</strong>), then apply <strong>layer normalization</strong>.</li>
+<li><strong>Position-wise feed-forward network (FFN):</strong> the same small two-layer network applied independently to each position: FFN(x) = ReLU(xW₁ + b₁)W₂ + b₂, expanding to d_ff = 2048 then contracting back to 512.</li>
+<li><strong>Add &amp; Norm</strong> again around the FFN.</li>
+</ol>
+<p>In code-shaped pseudocode:</p>
+<pre><code>x = x + MultiHeadAttention(LayerNorm(x))   # (pre-norm variant, modern)
+x = x + FFN(LayerNorm(x))
+</code></pre>
+<p>(The original paper applied norm <em>after</em> the residual add — "post-norm." Modern implementations usually normalize <em>before</em> each sub-layer — "pre-norm" — because it trains more stably in deep models. Know both; expect pre-norm in code you read.)</p>
+<p>Each piece has a job:
+- <strong>Attention</strong> mixes information <em>across</em> positions (communication).
+- <strong>FFN</strong> transforms information <em>within</em> each position (computation). With 2048 hidden units, it holds most of the layer's parameters — researchers think of FFNs as the model's factual memory.
+- <strong>Residual connections</strong> (from ResNets, He et al., 2016) let gradients flow straight through the stack, enabling deep networks. Without them, 6+ layers would barely train.
+- <strong>Layer normalization</strong> (Ba et al., 2016) rescales each token's vector to stable statistics, preventing activations from drifting as they pass through layers.</p>
+<h3 id="inside-one-decoder-layer">Inside one decoder layer</h3>
+<p>A decoder layer has <strong>three</strong> sub-layers instead of two:</p>
+<ol>
+<li><strong>Masked multi-head self-attention</strong> — like the encoder's, but with the causal mask from Chapter 3: position i can only attend to positions ≤ i. This preserves the left-to-right generation order during training.</li>
+<li><strong>Cross-attention (encoder–decoder attention)</strong> — the decoder's queries attend to the <strong>encoder's</strong> keys and values. This is how the translation decoder "looks at" the source sentence while producing each target word. It is the direct descendant of Bahdanau attention, now inside a transformer.</li>
+<li><strong>Position-wise FFN</strong> — same as the encoder's.</li>
+</ol>
+<p>Each sub-layer is wrapped in its own residual + normalization. The decoder is deeper per layer because it juggles two information sources: its own past and the encoder's output.</p>
+<h3 id="how-generation-works-inference">How generation works (inference)</h3>
+<p>Training feeds the whole target sentence at once (with masking to prevent cheating — this parallelism is a huge speedup over RNN training). But <strong>inference</strong> is still sequential: to translate, the decoder generates one token, appends it to its input, and repeats. The encoder runs once; the decoder runs once per output token, reusing cached keys/values from previous steps (the <strong>KV cache</strong> — an important inference optimization you'll meet in deployment work).</p>
+<h3 id="the-three-architectural-families">The three architectural families</h3>
+<p>Nearly every transformer model is one of:</p>
+<table>
+<thead>
+<tr>
+<th>Family</th>
+<th>Uses</th>
+<th>Examples</th>
+<th>Best for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Encoder-only</strong></td>
+<td>Encoder stack alone</td>
+<td>BERT (Devlin et al., 2019)</td>
+<td>Understanding: classification, question answering, embeddings</td>
+</tr>
+<tr>
+<td><strong>Decoder-only</strong></td>
+<td>Decoder stack alone (no cross-attention)</td>
+<td>GPT series (Radford et al., 2018; Brown et al., 2020)</td>
+<td>Generation: chat, completion, code — and, surprisingly, almost everything else at scale</td>
+</tr>
+<tr>
+<td><strong>Encoder–decoder</strong></td>
+<td>Full original design</td>
+<td>T5 (Raffel et al., 2020), original transformer</td>
+<td>Sequence-to-sequence: translation, summarization</td>
+</tr>
+</tbody>
+</table>
+<p>A historical note for your literature reviews: the field <em>started</em> with encoder–decoder (2017), split into encoder-only BERT and decoder-only GPT (2018–2019), and then decoder-only models unexpectedly came to dominate — scaling a simple next-token predictor turned out to cover translation, summarization, and reasoning too. T5 showed encoder–decoder remains competitive when the task is explicitly framed as text-to-text.</p>
+<h3 id="putting-it-together-the-translation-walkthrough">Putting it together: the translation walkthrough</h3>
+<p>Input (German): <em>"Die Katze sitzt auf der Matte."</em> Target (English): <em>"The cat sits on the mat."</em></p>
+<ol>
+<li>German tokens → embeddings + positional encoding.</li>
+<li>Six encoder layers build context-aware German representations (each token now "knows" its sentence context).</li>
+<li>Decoder starts with a start-symbol. Masked self-attention processes generated-so-far English; cross-attention queries the German representations.</li>
+<li>After six decoder layers, a final linear layer + softmax predicts the next English token: "The."</li>
+<li>"The" is fed back in; the model predicts "cat"; and so on until the end symbol.</li>
+</ol>
+<p><img alt="Encoder-decoder architecture" src="media-generation-book-14-fig3-0-8e76ca4b-9696-40b7-b02e-73a018d3417c.webp" />
+<em>Figure 3: The full transformer — an encoder stack (left) feeding a decoder stack (right), with residual connections around every sub-layer.</em></p>
+<h3 id="training-objectives-what-each-family-learns-from">Training objectives: what each family learns from</h3>
+<p>Architecture is half the story; the <strong>pretraining objective</strong> (what the model is asked to predict) is the other half:</p>
+<ul>
+<li><strong>Encoder-only (BERT): masked language modeling.</strong> Randomly mask 15% of input tokens; predict them using <em>both</em> directions of context. Also (originally) next-sentence prediction. Result: deep bidirectional understanding — ideal for classification, QA, embeddings. The model never learns to generate, because it always sees both sides.</li>
+<li><strong>Decoder-only (GPT): causal language modeling.</strong> Predict the next token given only previous tokens (causal mask always on). Result: a generator. Surprisingly, at large scale this simple objective also produces strong understanding — the model must grasp grammar, facts, and reasoning to predict well.</li>
+<li><strong>Encoder–decoder (T5): span corruption.</strong> Mask spans of the input; the decoder generates the missing spans. Result: a flexible text-to-text machine — prefix the input with "translate English to German:" or "summarize:" and the same model does many tasks.</li>
+</ul>
+<p>When you choose a pretrained model, match the objective to your task: understanding → BERT-style; generation → GPT-style; explicit input→output mapping → T5-style. Mismatching (e.g., forcing BERT to generate) fights the model's training.</p>
+<h3 id="pre-norm-vs-post-norm-the-full-story">Pre-norm vs. post-norm: the full story</h3>
+<p>The original paper: <code>x = LayerNorm(x + Sublayer(x))</code> (<strong>post-norm</strong> — normalize after adding). Modern code: <code>x = x + Sublayer(LayerNorm(x))</code> (<strong>pre-norm</strong> — normalize before). Why did the field switch? In post-norm, the residual stream's magnitude grows with depth (each layer adds unnormalized outputs), so gradients at early layers get scaled down relative to late layers — deep models (24+ layers) train unstably or need careful LR tuning. Pre-norm keeps the residual stream's scale controlled: each sub-layer reads a normalized input, and its contribution is added cleanly. Gradients flow evenly to all layers. Rule: post-norm can score slightly better on shallow models with tuned hyperparameters; pre-norm trains reliably at depth. For anything you build, use pre-norm.</p>
+<h3 id="the-kv-cache-a-worked-inference-example">The KV cache: a worked inference example</h3>
+<p>Translating "Die Katze sitzt" → generating "The cat sits": the decoder runs once per output token. Naively, generating token 3 recomputes keys/values for tokens 1–2 from scratch — O(n) wasted work per step, O(n²) total. The <strong>KV cache</strong> stores each step's K and V: at step t, compute only the new token's q/k/v, append k/v to the cache, and attend over the cached keys/values. Per-step cost drops because the projections (the expensive d×d multiplications) run once per token instead of t times. Memory cost: 2 (K and V) × layers × heads × d_k × n floats — for long generations this cache, not the weights, dominates GPU memory. Every serving system (vLLM, TensorRT-LLM) is largely KV-cache engineering.</p>
+<h3 id="parameter-table-the-base-model-accounted">Parameter table: the base model, accounted</h3>
+<table>
+<thead>
+<tr>
+<th>Component</th>
+<th>Parameters (base: 6 layers, d=512)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Token embeddings (37k vocab × 512)</td>
+<td>~19M</td>
+</tr>
+<tr>
+<td>Encoder: 6 × (attention ~1.05M + FFN ~2.1M)</td>
+<td>~19M</td>
+</tr>
+<tr>
+<td>Decoder: 6 × (2 attentions ~2.1M + FFN ~2.1M)</td>
+<td>~25M</td>
+</tr>
+<tr>
+<td>Output softmax (tied with embeddings)</td>
+<td>0 (shared)</td>
+</tr>
+<tr>
+<td><strong>Total</strong></td>
+<td><strong>~65M</strong></td>
+</tr>
+</tbody>
+</table>
+<p>Two lessons: the FFN (~2.1M/layer = 2×512×2048) is twice the attention — the "memory" dominates the "mixing." And embeddings are huge for large vocabularies — which is why subword vocabularies (~30–50k) are a sweet spot, not character-level (too long sequences) or word-level (too many rare words).</p>
+<h3 id="a-note-on-activations-relu-then-gelu-now">A note on activations: ReLU then, GELU now</h3>
+<p>The original FFN used ReLU. BERT switched to <strong>GELU</strong> (Hendrycks and Gimpel, 2016) — a smooth, probabilistic variant (x·Φ(x)) that weights inputs by how likely they are to be "on" rather than hard-thresholding at zero. Empirically slightly better for transformers; now the default in nearly all implementations. When porting old code or reading ablations, treat ReLU→GELU as a small-but-real upgrade, not a cosmetic choice.</p>
+<h3 id="the-residual-stream-viewpoint-modern-interpretability">The residual stream viewpoint (modern interpretability)</h3>
+<p>Recent interpretability research reframes the architecture: think of the residual connections as a single shared <strong>residual stream</strong> — a conveyor belt of dimension d_model running through all layers. Each attention head and FFN <em>reads</em> from the stream (via layer norm) and <em>writes</em> back into it (via its output projection). Layers don't hand off private representations; they all annotate one shared workspace. This view (developed in work on transformer circuits, e.g., Elhage et al., 2021) explains why you can sometimes "read" predictions directly from intermediate layers, and why ablating one head often barely matters — the stream carries redundant annotations. For interpretability projects, probe the residual stream at each layer boundary: it's where the model's evolving beliefs live.</p>
+<h3 id="what-cross-attention-learns-alignment-rediscovered">What cross-attention learns: alignment, rediscovered</h3>
+<p>In translation models, cross-attention weights often form clean <strong>word alignments</strong>: when generating the English word "cat," the head puts heavy weight on the German "Katze." Researchers plot these as heatmaps — and they look strikingly like the alignments from 1990s statistical machine translation (IBM models), learned here with no explicit supervision. Not all cross-attention heads align words (some track syntax, some spread broadly), but the alignment heads are a gift for analysis: they let you <em>see</em> what the model thinks corresponds to what. If your encoder–decoder project involves two sequences (speech-to-text, image captioning), visualizing cross-attention is step one of understanding it.</p>
+<h3 id="why-six-layers-depth-width-and-the-scaling-ladder">Why six layers? Depth, width, and the scaling ladder</h3>
+<p>The original N=6 was a pragmatic choice for 2017 hardware, not a law. The pattern since: <strong>depth</strong> (layers) builds abstraction hierarchies, <strong>width</strong> (d_model) builds representational capacity per level. BERT-base: 12 layers × 768; BERT-large: 24 × 1024; GPT-3: 96 × 12288. Rough empirical wisdom: for a fixed parameter budget, balanced depth and width beat extremes — very deep + narrow starves each layer of capacity; very shallow + wide can't build hierarchies. When scaling down for your hardware, shrink both proportionally (e.g., 4 layers × 256) rather than keeping 12 paper-thin layers.</p>
+<h3 id="the-final-linear-layer-and-softmax-the-output-head">The final linear layer and softmax (the output head)</h3>
+<p>After the decoder stack, one linear layer maps d_model → vocabulary size (e.g., 512 → 37,000), and softmax turns it into next-token probabilities. With <strong>weight tying</strong>, this matrix is shared with the input embedding (transposed) — the model uses the same vectors to <em>read</em> tokens in and <em>predict</em> tokens out, saving millions of parameters and slightly improving quality. At inference, you don't need the full 37k-way softmax per step if you only want the top token — greedy decoding takes the argmax, beam search keeps the top-k hypotheses. Generation strategy (greedy vs. beam vs. sampling) is a whole topic of its own, but architecturally it's all "read the output head."</p>
+<p><strong>For your research:</strong> Architecture choice is a first-class research decision, not a default. For classification of fixed inputs, encoder-only (BERT-style) is the natural baseline. For generation, decoder-only. For tasks with distinct input and output sequences (translation, summarization, speech-to-text), encoder–decoder. In your paper's methodology, one sentence justifying the family ("we use an encoder-only architecture because the task is classification over complete inputs") signals competence to reviewers. And when resources are tight, remember: a well-tuned small model in the right family beats a poorly-trained large one in the wrong family.</p>
+<p><strong>Key takeaways:</strong>
+- Encoder layers: self-attention → FFN, each wrapped in residual + norm. Decoder layers add masked self-attention and cross-attention.
+- Attention mixes information across positions; the FFN (most parameters) transforms within positions.
+- Residuals enable depth; layer norm stabilizes training (modern code uses pre-norm).
+- Three families: encoder-only (understanding), decoder-only (generation), encoder–decoder (sequence-to-sequence).
+- Training is parallel (masked targets); inference generates one token at a time with a KV cache.</p>
+<hr />
+<h2 id="chapter-7-training-transformers-what-differs">Chapter 7: Training Transformers — What Differs</h2>
+<p>A transformer with random weights is useless; a transformer trained well is a revolution. Training is where many student projects silently fail — not because the architecture was wrong, but because the training recipe was. This chapter gives you the recipe: the handful of choices that separate "it doesn't learn" from "it works."</p>
+<h3 id="why-transformers-are-finicky-to-train">Why transformers are finicky to train</h3>
+<p>Two properties make transformers harder to train than, say, a small CNN:</p>
+<ol>
+<li><strong>No built-in assumptions.</strong> CNNs assume nearby pixels relate (locality); RNNs assume order matters (sequentiality). Transformers assume almost nothing — attention can connect anything to anything. That flexibility is powerful but means the model must <em>learn</em> basic structure (like locality) from data, which needs more data and more careful optimization.</li>
+<li><strong>Deep stacks of attention.</strong> Early in training, attention weights are nearly uniform — every token blends everything into mush. Gradients through deep uniform-attention stacks are weak and noisy. The optimizer needs a gentle start (warmup) to find useful attention patterns before taking big steps.</li>
+</ol>
+<h3 id="the-learning-rate-schedule-warmup-then-decay">The learning-rate schedule: warmup then decay</h3>
+<p>The single most famous training detail from the original paper: <strong>don't start at full learning rate.</strong> Instead:</p>
+<ol>
+<li><strong>Warmup:</strong> linearly increase the learning rate from 0 to its peak over the first ~4,000 steps. Early steps are exploratory; small updates let attention patterns form without being destroyed by giant gradient steps.</li>
+<li><strong>Decay:</strong> after warmup, decrease the rate proportional to 1/√step. Late training needs fine steps to settle into a good minimum.</li>
+</ol>
+<p>The original formula: lr = d_model^(−0.5) · min(step^(−0.5), step · warmup_steps^(−1.5)). You don't need to memorize it — every library implements <code>get_linear_schedule_with_warmup</code> or cosine variants. What you must remember: <strong>if your transformer loss explodes or flatlines in the first epoch, the warmup is the first suspect.</strong> This one trick rescues more student training runs than any other.</p>
+<h3 id="optimizer-adam-and-its-better-dressed-sibling-adamw">Optimizer: Adam (and its better-dressed sibling AdamW)</h3>
+<p>Transformers are almost always trained with <strong>Adam</strong> (Kingma and Ba, 2014) — an optimizer that adapts the step size per parameter using running averages of gradients and their squares. The original paper used β₁=0.9, β₂=0.98, ε=10⁻⁹. Modern practice prefers <strong>AdamW</strong> (Loshchilov and Hutter, 2019), which handles weight decay correctly (decay applied to the weights themselves, not folded into the gradient). Practical effect: slightly better generalization, and it's the default in Hugging Face trainers. Use AdamW unless you have a reason not to.</p>
+<h3 id="large-batches-stability-through-averaging">Large batches: stability through averaging</h3>
+<p>Transformer training uses <strong>very large batches</strong> — the original paper used ~25,000 tokens per batch; large language models use millions. Why? Attention gradients are noisy (each token's update depends on all others), and large batches average out that noise, giving the optimizer a reliable direction. If your hardware can't fit a big batch, use <strong>gradient accumulation</strong>: run several small batches, sum their gradients, and update once — mathematically close to one big batch, fitting in small GPU memory. This is the standard student trick for training on a single GPU.</p>
+<h3 id="regularization-dropout-label-smoothing-weight-decay">Regularization: dropout, label smoothing, weight decay</h3>
+<p>Three regularizers appear in nearly every transformer recipe:</p>
+<ul>
+<li><strong>Dropout</strong> (rate 0.1 in the original): randomly zeroes 10% of activations during training — applied to attention weights, sub-layer outputs, and embeddings. It prevents co-adaptation: no neuron can rely on any other being present. Always disable it at evaluation.</li>
+<li><strong>Label smoothing</strong> (ε=0.1): instead of training the model to output probability 1.0 for the correct token, train it toward 0.9, spreading 0.1 across all other tokens. This discourages overconfidence, which improves generalization and calibration. Small change, consistent gains.</li>
+<li><strong>Weight decay</strong> (via AdamW, ~0.01): gently pulls weights toward zero, favoring simpler solutions.</li>
+</ul>
+<h3 id="data-scale-and-the-more-data-lesson">Data scale and the "more data" lesson</h3>
+<p>The original transformer trained on WMT 2014: 4.5 million English–German sentence pairs. That was large for 2017. The bitter lesson since: transformer quality scales remarkably predictably with data and compute — a finding that drove the entire large-language-model era. For your work, the practical reading is: <strong>before tuning the architecture, check whether you simply need more (or cleaner) data.</strong> Many student "architecture improvements" vanish when the baseline gets the same data budget.</p>
+<h3 id="mixed-precision-the-free-speedup">Mixed precision: the free speedup</h3>
+<p>Modern GPUs compute in 16-bit floating point (FP16/BF16) roughly twice as fast as 32-bit, using half the memory. <strong>Mixed-precision training</strong> keeps a 32-bit master copy of weights but computes forward/backward passes in 16-bit, with loss scaling to protect tiny gradients. In PyTorch it's a few lines (<code>torch.cuda.amp</code>), in Hugging Face Trainer it's a flag. There is almost no reason not to use it — it roughly doubles your effective batch size.</p>
+<h3 id="a-minimal-training-loop-pytorch-sketch">A minimal training loop (PyTorch sketch)</h3>
+<pre><code class="language-python">import torch
+from torch.optim import AdamW
+from transformers import get_linear_schedule_with_warmup
+
+model = MyTransformer().cuda()
+optimizer = AdamW(model.parameters(), lr=5e-4, weight_decay=0.01)
+scheduler = get_linear_schedule_with_warmup(optimizer,
+                num_warmup_steps=4000, num_training_steps=100000)
+scaler = torch.cuda.amp.GradScaler()  # mixed precision
+
+model.train()
+for step, batch in enumerate(dataloader):
+    optimizer.zero_grad()
+    with torch.cuda.amp.autocast():          # 16-bit compute
+        loss = model(batch)                   # your forward + loss
+    scaler.scale(loss).backward()
+    scaler.step(optimizer)                     # gradient accumulation:
+    scaler.update()                           #  call step() every k batches
+    scheduler.step()                          # warmup then decay
+</code></pre>
+<h3 id="debugging-checklist-tape-this-to-your-wall">Debugging checklist (tape this to your wall)</h3>
+<ol>
+<li><strong>Loss not decreasing?</strong> Check warmup is active; try lowering peak LR 10×.</li>
+<li><strong>Loss explodes to NaN?</strong> Reduce LR, enable gradient clipping (clip norm ~1.0), check mixed-precision loss scaling.</li>
+<li><strong>Train loss falls, validation doesn't?</strong> More dropout / weight decay / data; smaller model.</li>
+<li><strong>Attention maps uniform?</strong> Normal early in training; if persistent, LR may be too low to break symmetry.</li>
+<li><strong>Out of memory?</strong> Smaller batch + gradient accumulation + mixed precision, in that order.</li>
+</ol>
+<h3 id="the-schedule-in-code-and-picture">The schedule in code and picture</h3>
+<p>Picture the learning rate over 100,000 steps with 4,000 warmup steps and peak lr = 5e-4: a straight ramp from 0 up to 5e-4 (steps 0–4,000), then a long gentle curve down proportional to 1/√step, ending near 5e-4 × √(4000/100000) ≈ 1e-4. The ramp is short but critical — it's where attention patterns crystallize. The decay is long and boring — that's fine; boring is stable.</p>
+<pre><code class="language-python">from transformers import get_linear_schedule_with_warmup
+# linear warmup, then linear decay to zero (a common modern choice)
+scheduler = get_linear_schedule_with_warmup(
+    optimizer, num_warmup_steps=4000, num_training_steps=100000)
+</code></pre>
+<p>Cosine decay (smooth cosine curve down to near-zero) is equally popular and sometimes slightly better. The choice between 1/√step, linear, and cosine decay matters far less than <em>having a warmup at all</em>. When reviewing papers, check warmup first, decay shape second.</p>
+<h3 id="tokens-not-sentences-counting-batch-size-right">Tokens, not sentences: counting batch size right</h3>
+<p>"Batch size 32" means little for transformers if sentences vary in length — 32 tweets vs. 32 long paragraphs differ 10× in compute. Practitioners count <strong>tokens per batch</strong> instead: e.g., "25,000 tokens/batch" (the original paper). Implementation: pack sequences, or bucket by length and pad within buckets. Padding wastes compute on meaningless pad tokens, so <strong>packing</strong> (concatenating short sequences to fill the length budget, with attention masks keeping them separate) is standard in serious training. For your experiments, at least report tokens/batch — it makes your setup comparable across papers.</p>
+<h3 id="perplexity-the-training-compass">Perplexity: the training compass</h3>
+<p>For language-model training, the headline metric is <strong>perplexity</strong> = e^(average negative log-likelihood). Intuition: a perplexity of 50 means the model is as confused as if choosing uniformly among 50 options at each step. It always decreases as training progresses (on training data), and its validation curve tells you when to stop: when validation perplexity rises while training perplexity falls, you're overfitting. For translation, BLEU is the final judge, but perplexity is the day-to-day compass — cheaper to compute and smoother to read. Log both.</p>
+<h3 id="a-tale-of-two-training-runs">A tale of two training runs</h3>
+<p>Two students train the same 6-layer transformer on the same translation data. Student A uses constant lr = 1e-3, no warmup. Student B uses warmup 4,000 steps to peak 5e-4, then decay. After 2 hours: A's loss oscillates wildly and NaNs at step 9,000 — the early giant steps shattered the fragile initial attention patterns, and the model never recovered. B's loss descends smoothly; by hour 6 it beats A's best checkpoint by 4 BLEU. Same architecture, same data, same GPU — the <em>schedule</em> was the difference. This story replays in labs constantly. When a run dies young, suspect the first 4,000 steps before suspecting the model.</p>
+<h3 id="gradient-clipping-the-safety-net">Gradient clipping: the safety net</h3>
+<p>Even with warmup, occasional batches produce huge gradients (a weird sentence, a rare token). <strong>Gradient clipping</strong> caps the gradient norm: if ||g|| &gt; 1.0, scale g down to norm 1.0. It doesn't change healthy updates (their norms are small) but prevents freak batches from undoing hours of training. One line in PyTorch (<code>torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)</code>), placed before <code>optimizer.step()</code>. Use it always — it's free insurance.</p>
+<h3 id="adam-in-one-paragraph-what-m-and-v-actually-do">Adam in one paragraph (what m and v actually do)</h3>
+<p>Adam keeps two running averages per parameter: <strong>m</strong> (momentum — the average of recent gradients, smoothing out noise) and <strong>v</strong> (the average of squared gradients — measuring how <em>volatile</em> each parameter's gradients are). The update is roughly m / √v: parameters with steady gradients take confident steps; parameters with wild gradients get scaled down automatically. That's why Adam tolerates one global learning rate across embeddings (sparse updates), attention (dense, noisy), and FFNs (huge matrices) — it adapts per parameter. The original paper's β₂=0.98 (vs. the usual 0.999) makes v forget faster, reacting quicker to the shifting gradient landscape of early transformer training. You don't need to tune these; you need to know <em>why</em> Adam is the default: heterogeneous layers need per-parameter adaptation.</p>
+<h3 id="adamw-the-weight-decay-fix-that-matters">AdamW: the weight-decay fix that matters</h3>
+<p>In classic Adam, L2 regularization was implemented by adding λ·w to the gradient — but Adam then <em>adapts</em> that term per parameter, so the effective decay varies unpredictably. <strong>AdamW</strong> (Loshchilov and Hutter, 2019) decouples it: update with Adam, then separately shrink weights by (1 − λ·lr). Same idea, correct mechanics — and consistently better generalization for transformers. Practical note: with AdamW, the <em>learning rate interacts with the decay strength</em>, so retune λ (0.01 is the usual start) if you change lr drastically. Every Hugging Face Trainer uses AdamW by default; if you hand-roll training, import it, not Adam.</p>
+<h3 id="checkpointing-and-resuming-training-is-a-marathon">Checkpointing and resuming: training is a marathon</h3>
+<p>Transformer runs take hours to days — machines crash, preemptions happen. Save <strong>checkpoints</strong> regularly: model weights <em>plus</em> optimizer state (m, v), scheduler step, and RNG state. Resuming from weights alone restarts the optimizer cold — m and v reset to zero, effectively a new warmup the schedule doesn't know about, often causing a visible loss spike. <code>Trainer</code> handles this with <code>save_steps</code> and <code>resume_from_checkpoint</code>. Rule: checkpoint every N steps to two rotating files (so a crash mid-write doesn't corrupt your only copy), and always verify a checkpoint <em>resumes</em> bit-identically before trusting a week-long run to it.</p>
+<h3 id="seeds-determinism-and-honest-variance">Seeds, determinism, and honest variance</h3>
+<p>Set Python, NumPy, and PyTorch seeds for reproducibility — but know their limits: cuDNN's fastest convolution/attention kernels are nondeterministic, so exact bit-reproducibility needs <code>torch.use_deterministic_algorithms(True)</code> at a speed cost. For papers, the honest standard isn't bit-identical reruns — it's <strong>multiple seeds with mean ± std</strong>. If your "improvement" is smaller than the seed variance, it's noise. Report both; reviewers increasingly demand it.</p>
+<h3 id="early-stopping-knowing-when-to-quit">Early stopping: knowing when to quit</h3>
+<p>Training loss always falls; validation metrics eventually turn. <strong>Early stopping</strong> monitors a validation metric (perplexity, BLEU, F1) and halts after <em>patience</em> epochs without improvement, keeping the best checkpoint. It fights overfitting and saves compute — but set patience generously (transformers plateau before improving again) and monitor the <em>task</em> metric, not just loss. Combined with <code>load_best_model_at_end</code>, it's the standard recipe: train long, keep the peak.</p>
+<p><strong>For your research:</strong> Training details belong in your paper — reviewers increasingly check them. Report optimizer, peak learning rate, warmup steps, batch size (in tokens if sequences vary), dropout, and hardware/steps. A "reproducibility checklist" paragraph costs you five lines and buys credibility. Better: publish your training script alongside the paper. And when comparing against a baseline, give both the <em>same</em> training budget — nothing undermines a paper faster than a baseline that was obviously undertrained.</p>
+<p><strong>Key takeaways:</strong>
+- Warmup (gradual LR increase) then decay is the most important transformer training trick.
+- Use AdamW; large effective batches (via gradient accumulation if needed) stabilize noisy attention gradients.
+- Dropout (0.1), label smoothing (0.1), and weight decay are the standard regularization trio.
+- Quality scales with data — check data quantity/quality before blaming the architecture.
+- Mixed precision (~2× speedup, half memory) and gradient clipping are essentially free wins.</p>
+<hr />
+<h2 id="chapter-8-vision-transformers-vit-transformers-beyond-text">Chapter 8: Vision Transformers (ViT) — Transformers Beyond Text</h2>
+<p>In 2020, the transformer escaped language. Dosovitskiy and colleagues asked: if attention works on word sequences, why not on image patches? The <strong>Vision Transformer (ViT)</strong> treated an image as a sequence — and matched or beat state-of-the-art CNNs. This chapter explains how, and why it matters far beyond images.</p>
+<h3 id="the-core-trick-images-as-sequences-of-patches">The core trick: images as sequences of patches</h3>
+<p>A transformer needs a sequence of vectors. An image is a grid of pixels — so ViT cuts it into fixed patches:</p>
+<ol>
+<li>Take a 224×224 image, split into 16×16 patches → 14×14 = <strong>196 patches</strong>.</li>
+<li>Flatten each patch (16×16×3 = 768 numbers) and project it with a learned linear layer to d_model dimensions. Each patch becomes one "token" — exactly like a word embedding.</li>
+<li>Prepend a special learnable <strong>[CLS] token</strong> (borrowed from BERT). Its final representation serves as the whole-image summary for classification.</li>
+<li>Add <strong>positional encodings</strong> — but now they encode 2-D patch positions (learned 1-D encodings over the 196 positions worked fine in practice).</li>
+<li>Feed the 197 tokens through a standard transformer <strong>encoder</strong> (no decoder — classification needs understanding only).</li>
+<li>Classify from the final [CLS] representation.</li>
+</ol>
+<p>That's it. No convolutions anywhere. The model must <em>learn</em> from data that neighboring patches relate — the locality that CNNs get for free.</p>
+<h3 id="why-it-works-and-when-it-doesnt">Why it works (and when it doesn't)</h3>
+<p>ViT's bet: with enough data, learned attention beats hand-designed locality. On JFT-300M (300 million images), ViT-Huge outperformed the best CNNs. But on small datasets like CIFAR-scale or a few thousand images, CNNs still win — their built-in assumptions (local patterns, translation invariance) are exactly right for small data, while ViT flounders without enough examples to learn those patterns from scratch.</p>
+<p>The practical rule, confirmed across dozens of studies: <strong>ViT for large data or transfer learning; CNNs (or hybrids) for small data from scratch.</strong> And in practice, almost nobody trains ViT from scratch — you fine-tune a pretrained one (Chapter 10), which erases most of the data-hunger problem.</p>
+<h3 id="what-attention-learns-in-images">What attention learns in images</h3>
+<p>Visualizations of ViT attention heads show the same emergent specialization as language models: early layers attend locally (a patch looks at its neighbors — the model <em>rediscovers</em> convolution-like behavior), while deeper layers attend globally (a patch of a dog's ear attends to the dog's tail across the image). Some heads track object boundaries; the [CLS] token's attention often highlights the foreground object. The architecture discovered, from pixels and labels alone, the local-to-global processing that vision scientists designed by hand.</p>
+<h3 id="beyond-images-the-tokenize-everything-movement">Beyond images: the "tokenize everything" movement</h3>
+<p>ViT's deeper message: <strong>anything you can cut into a sequence of tokens can go through a transformer.</strong> This launched a wave:</p>
+<ul>
+<li><strong>Audio:</strong> spectrograms split into patches (like ViT on sound images).</li>
+<li><strong>Video:</strong> tubes of space-time patches.</li>
+<li><strong>Time series:</strong> windows of sensor readings as tokens.</li>
+<li><strong>Proteins:</strong> amino-acid sequences (AlphaFold 2's Evoformer uses attention over sequences and residue pairs).</li>
+<li><strong>Multimodal:</strong> text tokens and image patches in one sequence (the architecture behind vision-language models).</li>
+</ul>
+<p>For a researcher, this is liberating: your domain's data probably tokenizes somehow, and then the entire transformer toolkit — pretraining, fine-tuning, efficient attention — becomes available.</p>
+<h3 id="deit-the-data-efficiency-fix-briefly">DeiT: the data-efficiency fix (briefly)</h3>
+<p>A landmark follow-up, <strong>DeiT</strong> (Touvron et al., 2021), showed ViT could be trained on ImageNet-1k alone (1.3M images, no giant JFT dataset) by <strong>distilling</strong> from a CNN teacher: the student transformer learns to mimic the teacher's outputs via a special distillation token. Lesson for students: when data is scarce, distillation from a stronger model in a related modality is a principled, publishable strategy — not a hack.</p>
+<h3 id="pytorch-sketch">PyTorch sketch</h3>
+<pre><code class="language-python">import torch.nn as nn
+
+class PatchEmbed(nn.Module):  # the &quot;tokenizer&quot; for images
+    def __init__(self, img_size=224, patch=16, in_ch=3, d_model=768):
+        super().__init__()
+        self.proj = nn.Conv2d(in_ch, d_model,
+                              kernel_size=patch, stride=patch)
+        self.n_patches = (img_size // patch) ** 2
+    def forward(self, x):            # x: (B, 3, 224, 224)
+        x = self.proj(x)             # (B, d_model, 14, 14)
+        return x.flatten(2).transpose(1, 2)  # (B, 196, d_model)
+
+# then: prepend CLS, add pos. embedding, run transformer encoder
+</code></pre>
+<p>(A convolution with kernel=stride=patch is exactly "cut into patches and linearly project each" — neat, and GPU-friendly.)</p>
+<h3 id="patch-math-concretely">Patch math, concretely</h3>
+<p>For a 224×224 image with 16×16 patches: 224/16 = 14 patches per side → 14×14 = <strong>196 patch tokens</strong>, plus 1 [CLS] token = 197 tokens into the encoder. Each patch flattens to 16×16×3 = 768 numbers, projected to d_model (768 for ViT-Base — a coincidence of numbers, not a requirement). Attention cost per layer: 197² × 768 ≈ 30M operations — trivial for a GPU. Now try 1024×1024 with 16×16 patches: 4,096 tokens → 4096² × 768 ≈ 13B operations per layer — painful. This is why high-resolution vision transformers need the efficient attention of Chapter 9, or hierarchical designs that merge patches as they go deeper.</p>
+<p>Try other patch sizes on 224×224: 32×32 patches → 49 tokens (coarse, fast, loses detail); 8×8 → 784 tokens (fine, slow). Patch size is a resolution-vs-cost knob, and the right setting depends on how small your objects of interest are — a tumor in a medical scan needs small patches; scene classification doesn't.</p>
+<h3 id="fine-tuning-vit-code-sketch">Fine-tuning ViT: code sketch</h3>
+<pre><code class="language-python">from transformers import ViTForImageClassification, ViTImageProcessor
+
+proc = ViTImageProcessor.from_pretrained(&quot;google/vit-base-patch16-224&quot;)
+model = ViTForImageClassification.from_pretrained(
+    &quot;google/vit-base-patch16-224&quot;, num_labels=5)  # your 5 classes
+
+inputs = proc(images=[img1, img2], return_tensors=&quot;pt&quot;)  # resize+normalize
+outputs = model(**inputs)          # logits: (2, 5)
+# freeze the body, train only the head (feature-extraction mode):
+for p in model.vit.parameters(): p.requires_grad = False
+</code></pre>
+<p>The processor handles the fiddly bits — resizing to 224, normalizing with ImageNet mean/std. <strong>Match the processor to the model</strong> (same rule as tokenizers in Chapter 10): a model pretrained with one normalization will silently underperform with another.</p>
+<h3 id="deit-distillation-in-detail">DeiT distillation in detail</h3>
+<p>DeiT's trick: train the student ViT with two objectives — the normal classification loss, plus a <strong>distillation loss</strong> matching the CNN teacher's soft predictions, routed through a dedicated <strong>distillation token</strong> (a second special token alongside [CLS]; the two tokens' predictions are averaged at test time). The teacher's soft targets ("70% cat, 25% dog, 5% fox") carry far more information than hard labels ("cat") — they teach the student <em>which confusions are reasonable</em>. Result: DeiT trained competitively on ImageNet-1k alone (1.3M images) with no giant proprietary dataset. The general principle travels: whenever you lack data but can access a strong teacher (even in another modality), distillation compresses its knowledge into your student.</p>
+<h3 id="when-vit-struggles-small-data-fine-detail">When ViT struggles: small data, fine detail</h3>
+<p>Two honest failure modes to know before you commit:</p>
+<ol>
+<li><strong>Small datasets from scratch.</strong> With a few thousand images and no pretraining, a ResNet will beat ViT — the CNN's locality bias is correct and ViT can't learn it from so little data. Fix: always fine-tune from pretrained weights; only compare from-scratch if your paper is <em>about</em> data efficiency.</li>
+<li><strong>Fine-grained detail.</strong> 16×16 patches blur tiny features (a small lesion, a distant vehicle). Fixes: smaller patches (costlier), hierarchical models, or hybrid CNN-stem + transformer designs where early convolutions preserve detail before attention takes over.</li>
+</ol>
+<h3 id="hybrid-architectures-the-pragmatic-middle">Hybrid architectures: the pragmatic middle</h3>
+<p>Pure ViT vs. pure CNN is a false choice. Many strong models use a <strong>convolutional stem</strong> (a few conv layers that turn pixels into feature maps) followed by transformer layers over the resulting tokens — convolutions handle local detail efficiently, attention handles global reasoning. For applied work, hybrids often give the best quality-per-compute on mid-size datasets. Don't let architectural purity override results.</p>
+<h3 id="training-recipe-why-augmentation-matters-more-for-vit">Training recipe: why augmentation matters more for ViT</h3>
+<p>Because ViT must <em>learn</em> locality instead of assuming it, training augmentation is load-bearing, not optional. The DeiT recipe: <strong>RandAugment</strong> (random photometric transforms), <strong>Mixup/CutMix</strong> (blending image pairs and their labels — forcing the model to use global evidence, since local patches may come from two images), <strong>stochastic depth</strong> (randomly dropping whole layers during training — the layer-wise cousin of dropout), and repeated augmentation. Ablations show ViT-Base trained <em>without</em> this recipe loses several accuracy points; a ResNet loses far less. Lesson: when your ViT underperforms, suspect the training recipe before the architecture — and when you publish ViT results, report the augmentation stack as carefully as the model.</p>
+<h3 id="swin-windows-for-high-resolution">Swin: windows for high resolution</h3>
+<p><strong>Swin Transformer</strong> (Liu et al., 2021) tackles the high-resolution cost problem hierarchically: it computes attention only <em>within</em> local windows (e.g., 7×7 patches), then <strong>shifts</strong> the windows each layer so information crosses boundaries, while progressively merging patches (like CNN downsampling) to build a pyramid. Cost stays linear in image size, and the model handles detection/segmentation natively — tasks where plain ViT's single-scale tokens struggle. Conceptually it's "local attention + shifting + merging" — a hybrid of CNN wisdom and transformer machinery. For dense prediction tasks (find <em>where</em>, not just <em>what</em>), Swin-style hierarchical models are usually the stronger baseline than plain ViT.</p>
+<h3 id="positional-embedding-interpolation-changing-image-size">Positional embedding interpolation: changing image size</h3>
+<p>ViT's learned positional embeddings are fixed at 196 positions — what if you fine-tune on 384×384 images (576 patches)? <strong>Interpolate</strong> the 14×14 position grid to 24×24 (bicubic), then fine-tune briefly. The model adapts in a few epochs and accuracy <em>rises</em> (higher resolution helps). This trick — pretrained at 224, fine-tuned at 384 — is standard practice and a good example of the field's pragmatism: the theory says positions are learned for 196 slots; practice says smooth interpolation plus fine-tuning just works. Always try the simple hack before designing a new positional scheme.</p>
+<h3 id="detr-detection-with-transformers-the-idea-in-brief">DETR: detection with transformers (the idea in brief)</h3>
+<p><strong>DETR</strong> (Carion et al., 2020) rebuilt object detection on transformers: a CNN backbone feeds image features to a transformer encoder–decoder, and the decoder takes learned <strong>object queries</strong> (like slots asking "is there an object for me?") and outputs boxes directly — no anchors, no non-maximum suppression, 

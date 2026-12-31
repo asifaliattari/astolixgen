@@ -19,6 +19,11 @@ export default function Reveal({ children, delay = 0, className = "" }: RevealPr
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
+    // No IntersectionObserver (very old browser): show content, never hide it.
+    if (!("IntersectionObserver" in window)) {
+      el.classList.add("is-visible");
+      return;
+    }
     const observer = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
@@ -28,7 +33,11 @@ export default function Reveal({ children, delay = 0, className = "" }: RevealPr
           }
         });
       },
-      { threshold: 0.12, rootMargin: "0px 0px -40px 0px" }
+      // Threshold 0: any visible part reveals the element. A fixed fraction
+      // (e.g. 0.12) can NEVER be reached by a very tall element — 12% of a
+      // long article body is taller than the viewport, so it stayed hidden
+      // forever (seen on the scam-call-centres article, 2026-11-08).
+      { threshold: 0, rootMargin: "0px 0px -40px 0px" }
     );
     observer.observe(el);
     return () => observer.disconnect();

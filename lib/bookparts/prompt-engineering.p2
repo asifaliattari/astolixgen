@@ -1,0 +1,608 @@
+es on the same failure — the problem is likely the task's difficulty or the model's capability (#8), not your wording.
+- The cost of more iteration exceeds the cost of manual fixing. A prompt that gets you 90% of the way on a one-off task is a success; polish is for templates you will reuse (Chapter 9).</p>
+<h2 id="more-worked-debugging-sessions">More worked debugging sessions</h2>
+<p><strong>Session 2: the model is confidently wrong about a fact.</strong></p>
+<p>Task: "List three optimizers suitable for sparse gradients and their original papers."</p>
+<p>Attempt 1 → Output lists Adam, AdaGrad, RMSprop with plausible-looking citations — two of which have wrong years. <strong>Failure (one sentence):</strong> citations have incorrect years. <strong>Diagnosis:</strong> checklist #8 — the model is recalling from memory, and memory of bibliographic details is unreliable. This is not fixable by rewording. <strong>Fix:</strong> change the approach — "List the three optimizers. For each, describe the key idea in one sentence. Do NOT provide citations; write [verify citation] instead." Then look up the real citations yourself. The debugged prompt stops asking the model to do something it cannot do reliably.</p>
+<p>Lesson: some failures are not prompt bugs but <em>task-model mismatches</em>. The checklist's step 8 exists to catch exactly this: stop tuning the prompt, change what you ask for.</p>
+<p><strong>Session 3: the slow drift.</strong></p>
+<p>Task: a weekly template that summarizes new arXiv papers in your area. It worked for a month, then outputs got noticeably worse — vaguer, missing the "relevance" section.</p>
+<p><strong>Failure:</strong> gradual quality decay on a previously good template. <strong>Diagnosis:</strong> this is not in the ten steps as a prompt bug — it is a <em>model change</em> (providers update models) or <em>input drift</em> (papers got longer/more varied). <strong>Fix:</strong> (a) check whether the model version changed; pin a version if your access allows; (b) re-run your eval (Chapter 10) to quantify the drop; (c) inspect recent failures — in this case, abstracts had gotten longer and the fixed length budget no longer fit, so the model dropped the relevance section to fit. Fix: raise the length budget and re-prioritize ("if space is tight, cut background, never cut relevance").</p>
+<p>Lesson: deployed prompts need monitoring. A template is not "done" when it works once; it is done when it works <em>repeatedly</em>, which requires periodic re-evaluation.</p>
+<p><strong>Session 4: the contradiction hunt.</strong></p>
+<p>Prompt: "Be thorough but concise. Give a complete detailed explanation in as few words as possible."</p>
+<p>Output: erratic — sometimes a paragraph, sometimes an essay. <strong>Failure:</strong> unpredictable length and depth. <strong>Diagnosis:</strong> checklist #10 — "thorough/complete/detailed" and "concise/as few words as possible" pull in opposite directions, and the model resolves the conflict differently each run. <strong>Fix:</strong> specify the actual trade-off you want: "Explain completely but tightly: cover all 4 causes, max 40 words each, total under 200 words." The fix replaces two warring adjectives with a concrete budget that satisfies both intents.</p>
+<h2 id="bisecting-the-fastest-diagnostic-for-long-prompts">Bisecting: the fastest diagnostic for long prompts</h2>
+<p>When a long, complex prompt misbehaves and the checklist does not immediately identify the cause, <strong>bisect</strong>: cut the prompt in half and test each half separately.</p>
+<ol>
+<li>Remove the second half of the prompt (keep instruction + input, drop examples and detailed specs). Does the failure persist?</li>
+<li>Yes → the bug is in the first half. Bisect again.</li>
+<li>No → the bug is in the removed half. Restore it piece by piece until the failure returns.</li>
+<li>The last restored piece is the culprit.</li>
+</ol>
+<p>This is the same technique programmers use to find bugs in code, and it works because prompt failures are usually caused by <em>one</em> bad sentence interacting with the rest. Example: a researcher bisected a failing extraction prompt and found the culprit was a single example whose output used a slightly different date format — the model was faithfully copying the inconsistency (checklist #5). One fixed example, problem gone.</p>
+<p><strong>Bisecting rules:</strong> change one thing per test; keep a note of what you removed (so you can restore); stop when the failure is isolated to a single sentence or example. Most diagnoses take 3–4 bisections — under ten minutes.</p>
+<h2 id="debugging-checklist-pocket-version">Debugging checklist, pocket version</h2>
+<p>For quick reference, the ten steps compressed:</p>
+<ol>
+<li>Instruction vague? → concrete deliverable.</li>
+<li>Output spec missing? → format + length + prohibitions.</li>
+<li>Context missing? → audience, purpose, situation.</li>
+<li>Input messy? → delimit, trim, point at the relevant part.</li>
+<li>Examples flawed? → audit; every example output must be exemplary.</li>
+<li>Task too big? → decompose into a pipeline.</li>
+<li>Needs reasoning? → add chain-of-thought.</li>
+<li>Model limitation? → change the approach, not the wording.</li>
+<li>Settings wrong? → temperature 0 for determinism.</li>
+<li>Contradiction? → find it, resolve explicitly.</li>
+</ol>
+<p>Print this. Tape it near your desk. In a month you will not need it — the diagnoses will be automatic.</p>
+<h2 id="the-5-minute-triage">The 5-minute triage</h2>
+<p>When you are in a hurry, run this compressed version before the full checklist:</p>
+<ol>
+<li><strong>Read your prompt aloud.</strong> Awkward or ambiguous phrasing you skimmed silently becomes obvious when spoken. Fix what sounds unclear.</li>
+<li><strong>Check the last line.</strong> Models weight recent text heavily; make sure your prompt <em>ends</em> with the actual task or the hanging cue ("Output:"), not with background material.</li>
+<li><strong>Count the tasks.</strong> If your prompt asks for more than three distinct things, split it.</li>
+<li><strong>Look for the missing number.</strong> Length, count, and format failures are the most common of all — add the number ("3 bullets," "under 100 words," "exactly these columns").</li>
+</ol>
+<p>These four steps fix the majority of everyday failures in under five minutes. The full ten-step checklist is for the stubborn remainder.</p>
+<h2 id="when-the-user-is-the-bug-asking-clarifying-questions">When the user is the bug: asking clarifying questions</h2>
+<p>Sometimes the right debugging move is not to fix the prompt but to recognize it cannot be fixed — the request is genuinely ambiguous. "Summarize this" of a 50-page thesis could mean ten different things. Teach your system prompt (Chapter 5) to ask:</p>
+<pre><code>When a request has more than one reasonable interpretation that would lead to substantially different outputs, ask ONE clarifying question with 2-3 concrete options before answering. Do not ask about trivial details.
+</code></pre>
+<p><strong>Before:</strong> "Analyze this dataset." → model guesses, usually wrong about what "analyze" means to you.
+<strong>After (model asks):</strong> "I can analyze this several ways — which is most useful? (a) data quality report (missing values, outliers), (b) exploratory patterns related to a target variable, (c) a specific hypothesis test. Which, and what is the target variable if (b) or (c)?"</p>
+<p>One question, three options, and the subsequent analysis hits the mark. The skill here is meta: prompt the model to debug <em>your</em> request before executing it. For genuinely ambiguous one-off tasks, this beats even the best static prompt — because the missing information was in your head, not in any wording trick.</p>
+<blockquote>
+<p><strong>For your research:</strong> The checklist is also a lab skill. When a colleague says "the model gave me garbage," walk them through the ten steps instead of rewriting their prompt for them. Teaching diagnosis scales; doing their prompting does not. And every failure you log is a candidate test case for the mini-evals in Chapter 10.</p>
+</blockquote>
+<h3 id="key-takeaways_7">Key takeaways</h3>
+<ul>
+<li>Describe the failure in one precise sentence before changing anything.</li>
+<li>Debug block by block: instruction → output spec → context → input → examples → decomposition → reasoning → model limits → settings → contradictions.</li>
+<li>Fix one thing at a time and re-test; never rewrite the whole prompt on a hunch.</li>
+<li>Decompose mega-tasks into pipelines of simple prompts.</li>
+<li>Recognize capability gaps: no prompt fixes missing knowledge or exact-computation limits — change the approach instead.</li>
+<li>Keep a failure log; stop iterating when the output is good enough or the task is one-off.</li>
+</ul>
+<hr />
+<h1 id="chapter-9-reusable-prompt-templates-and-prompt-libraries">Chapter 9. Reusable Prompt Templates and Prompt Libraries</h1>
+<p>A good prompt used once is a trick. A good prompt saved, named, versioned, and reused a hundred times is infrastructure. This chapter is about turning your best prompts into templates and your templates into a library — the step that converts prompting skill into lasting research productivity.</p>
+<h2 id="from-prompt-to-template">From prompt to template</h2>
+<p>A template is a prompt with named slots for the parts that change. Compare:</p>
+<p><strong>One-off prompt:</strong></p>
+<blockquote>
+<p>"Summarize the following abstract in 3 bullets for my thesis on efficient transformers: …"</p>
+</blockquote>
+<p><strong>Template:</strong></p>
+<pre><code>Summarize the following {document_type} in {n} bullets for my thesis on {thesis_topic}. Each bullet max {max_words} words. Focus on: {focus_areas}.
+
+&lt;{document_type}&gt;
+{input_text}
+&lt;/{document_type}&gt;
+</code></pre>
+<p>The slots (<code>{document_type}</code>, <code>{n}</code>, <code>{thesis_topic}</code>, <code>{focus_areas}</code>, <code>{input_text}</code>) are the variables; everything else is the tested, debugged prompt you keep. Fill the slots per use — by hand, or with a script when processing many items.</p>
+<p><strong>Template design rules:</strong>
+1. <strong>Slot only what varies.</strong> Fixed instructions stay fixed; that is the point.
+2. <strong>Give slots defaults.</strong> <code>{n=3}</code>, <code>{max_words=30}</code> — so quick uses need no decisions.
+3. <strong>Constrain slot values.</strong> If <code>{document_type}</code> should be one of abstract/introduction/conclusion, say so in a comment. Unconstrained slots invite inconsistent use.
+4. <strong>Keep the template self-contained.</strong> Anyone (including future-you) should be able to use it without tribal knowledge. A one-line comment at the top stating purpose and expected slot values is enough.</p>
+<h2 id="a-worked-template-paper-screening">A worked template: paper screening</h2>
+<p>Here is a complete, reusable template for screening papers — the kind of thing a survey author runs hundreds of times:</p>
+<pre><code># TEMPLATE: paper-screen v1.2
+# Purpose: decide INCLUDE/EXCLUDE for a literature survey
+# Slots: topic, inclusion_criteria, abstract
+
+You are screening papers for a survey on {topic}.
+INCLUSION CRITERIA (a paper must meet ALL to be included):
+{inclusion_criteria}
+
+Read the abstract below. Think step by step: (1) what does the paper claim to contribute? (2) does it meet each criterion? Quote the relevant phrase for each. (3) final decision.
+
+Return ONLY this JSON:
+{&quot;decision&quot;: &quot;INCLUDE&quot; or &quot;EXCLUDE&quot;, &quot;criterion_quotes&quot;: {&quot;criterion_1&quot;: &quot;&lt;quote or 'not addressed&gt;&quot;, ...}, &quot;confidence&quot;: &quot;high/medium/low&quot;, &quot;one_line_reason&quot;: &quot;&lt;max 20 words&gt;&quot;}
+
+Rules: judge only what the abstract states. Do not infer beyond the text. When in doubt, EXCLUDE with confidence low.
+
+&lt;abstract&gt;
+{abstract}
+&lt;/abstract&gt;
+</code></pre>
+<p>Note the version number (<code>v1.2</code>). Templates evolve; versioning lets you compare v1.2 against v1.3 on your eval set (Chapter 10) and know which is better — instead of arguing from memory.</p>
+<h2 id="building-your-prompt-library">Building your prompt library</h2>
+<p>A prompt library is a collection of templates organized for retrieval. For an individual researcher, a single markdown file or a folder of text files is enough. For a lab, a shared document or repository works.</p>
+<p><strong>Organize by task, not by cleverness.</strong> Folders like <code>summarization/</code>, <code>coding/</code>, <code>writing/</code>, <code>data-extraction/</code>, <code>review/</code> beat folders like <code>clever-tricks/</code>. You retrieve by the job you need done.</p>
+<p><strong>Each library entry should contain:</strong>
+- Name and version (<code>abstract-polisher v2.0</code>)
+- One-line purpose
+- The template itself with documented slots
+- 1–2 filled examples (input → output) showing correct use
+- Known limitations ("fails on abstracts over 500 words; trim first")
+- Date last tested + model used</p>
+<p><strong>Starter set for a researcher</strong> (build these first; they cover 80% of needs):
+1. <code>summarize-for-purpose</code> — summarize any text for a stated audience and purpose
+2. <code>paper-screen</code> — include/exclude with criteria (above)
+3. <code>extract-to-schema</code> — extract fields into your JSON schema (Chapter 6)
+4. <code>code-debug</code> — the debugging evidence template (Chapter 7)
+5. <code>reviewer-simulator</code> — critical review with severity-ordered issues
+6. <code>explain-concept</code> — explain at a stated level with analogy + formalism
+7. <code>rebuttal-drafter</code> — structured response to a reviewer comment
+8. <code>email-professional</code> — rewrite draft text in professional tone (for the admin side of research life)</p>
+<h2 id="templates-at-scale-batch-processing">Templates at scale: batch processing</h2>
+<p>The real power of templates appears when you apply one template to many inputs programmatically. The pattern:</p>
+<ol>
+<li>Write and debug the template on 5–10 examples by hand.</li>
+<li>Build your eval set (Chapter 10) and confirm the template passes.</li>
+<li>Write a small script: for each input, fill the slots, call the model API, validate the structured output (Chapter 6), log failures.</li>
+<li>Review a sample of outputs; feed failures back into template v-next.</li>
+</ol>
+<p>Example: screening 300 abstracts for a survey. Manual screening takes days; a templated pipeline takes an hour plus verification time. But — and this is critical — the pipeline is only as trustworthy as your eval. Never run a template at scale on the basis of "it worked on two examples." Chapter 10 tells you how to earn that trust.</p>
+<h2 id="sharing-and-documenting-templates">Sharing and documenting templates</h2>
+<p>If your lab shares templates, treat them like shared code:
+- <strong>README</strong> explaining each template's purpose and slots.
+- <strong>Changelog</strong> when templates change ("v1.3: added 'never infer beyond the text' after observing hallucinated criteria matches").
+- <strong>Ownership:</strong> someone maintains each template; unmaintained templates rot as models change.</p>
+<p>And when templates contribute to published work, they belong in the paper or its supplementary material (Chapter 11). A template is a method; methods get reported.</p>
+<h2 id="template-gallery">Template gallery</h2>
+<p>A ready-to-copy starter gallery lives in the Learning Dashboard at the end of this book — eight templates covering summarization, screening, extraction, debugging, reviewing, explaining, rebuttals, and structured self-critique. Copy them into your library and adapt the slots to your field.</p>
+<h2 id="two-more-production-ready-templates">Two more production-ready templates</h2>
+<p><strong>Template: related-work gap finder</strong></p>
+<pre><code># TEMPLATE: gap-finder v1.0
+# Purpose: identify what a set of papers collectively misses
+# Slots: paper_summaries (one line each), my_approach (1-2 sentences)
+
+I am writing a paper using this approach: {my_approach}.
+Here are one-line summaries of the closest related papers:
+{paper_summaries}
+
+Think step by step: (1) What problem does each paper solve? (2) What limitation or scope restriction does each acknowledge or imply? (3) What problem does NONE of them solve that my approach addresses?
+
+Return:
+- &quot;shared_limitations&quot;: 2-3 bullets, each citing which papers share it
+- &quot;candidate_gaps&quot;: 2-3 bullets, each a gap my approach could claim — mark each [strong] or [weak] with one sentence why
+- &quot;caution&quot;: one paragraph on the strongest counter-argument (why a reviewer might say the gap does not matter) and how to address it
+
+Rules: ground every claim in the summaries above. Do not invent paper content.
+</code></pre>
+<p>The "caution" section is the template's best feature: it forces the model to steelman the opposition, which is exactly what a good related-work section must preempt.</p>
+<p><strong>Template: experiment planner</strong></p>
+<pre><code># TEMPLATE: experiment-planner v1.0
+# Purpose: turn a research question into an experiment plan
+# Slots: question, resources, constraints
+
+Research question: {question}
+Available resources: {resources}
+Constraints: {constraints}
+
+Design the MINIMAL experiment that answers the question. Return:
+1. &quot;hypothesis&quot;: one sentence, falsifiable
+2. &quot;design&quot;: the experimental setup in 5 numbered steps
+3. &quot;metrics&quot;: what to measure and why each metric matters (max 3 metrics)
+4. &quot;controls&quot;: what to hold constant or compare against, and why
+5. &quot;failure_modes&quot;: 3 ways the experiment could give a misleading answer, and how to prevent each
+6. &quot;stop_rule&quot;: when to stop and declare the question answered (or unanswerable with these resources)
+
+Rules: respect the constraints strictly. Prefer the smallest experiment that could work over the most impressive one.
+</code></pre>
+<p>The "stop_rule" and "failure_modes" sections encode hard-won experimental wisdom: most failed research projects fail from vague stopping criteria and unexamined failure modes, not from lack of effort.</p>
+<h2 id="maintaining-the-library-a-lightweight-process">Maintaining the library: a lightweight process</h2>
+<p>A library nobody maintains becomes a junk drawer. Keep it alive with a quarterly 30-minute review:</p>
+<ol>
+<li><strong>Re-run evals</strong> for your top 5 templates (Chapter 10). Note any score changes — model updates cause silent drift.</li>
+<li><strong>Prune ruthlessly.</strong> Delete templates you have not used in 3 months. A library of 8 trusted templates beats 40 stale ones.</li>
+<li><strong>Promote successes.</strong> When a one-off prompt works brilliantly, templatize it within 48 hours or the knowledge evaporates.</li>
+<li><strong>Record provenance.</strong> For each template, note which model it was built on. A template tuned for one model family may behave differently on another — flag it when you switch.</li>
+</ol>
+<p><strong>Library README sketch</strong> (for a lab-shared library):</p>
+<pre><code># Lab Prompt Library
+Each folder = one task. Each template file starts with: purpose, slots, version, last-tested (model + date), known limitations.
+## Folders
+- screening/ — paper-screen v1.3 (tested 2026-09 on llama-3.1-8b)
+- extraction/ — extract-to-schema v2.1, table-compare v1.0
+- writing/ — abstract-polish v1.2, rebuttal-draft v1.0
+- code/ — debug-evidence v1.1, analysis-plan v1.0
+## Rules
+- Never commit a template without a filled example.
+- Bump the version on ANY wording change; note it in CHANGELOG.md.
+- Templates used in papers: freeze the version and cite it in the appendix.
+</code></pre>
+<p>This is deliberately boring infrastructure — and boring infrastructure is what makes a lab's prompting reliable instead of folkloric.</p>
+<h2 id="sharing-templates-beyond-your-lab">Sharing templates beyond your lab</h2>
+<p>If you publish templates (blog post, GitHub, paper supplement), include what a stranger needs: purpose, slot documentation, 2+ filled examples with real inputs, known limitations, and the model + date tested. The most common failure of shared prompts is missing context that was obvious to the author ("oh, that template assumes abstracts under 300 words"). Write the README for someone who knows nothing about your project.</p>
+<p>And expect adaptation: a good template is a starting point, not a finished product. The best shared templates invite modification — clear slots and documented assumptions make that easy.</p>
+<h2 id="template-anti-patterns">Template anti-patterns</h2>
+<p>Watch for these when building or reviewing templates:</p>
+<ul>
+<li><strong>The mega-slot:</strong> a single <code>{input}</code> slot containing five different things (the paper, your notes, the reviewer's comment, your question). Split into named slots (<code>{paper}</code>, <code>{notes}</code>, <code>{question}</code>) — named slots get filled consistently; blob slots get filled randomly.</li>
+<li><strong>The hidden default:</strong> a slot with no default and no documentation, so users guess. Every slot needs either a default or a one-line description of valid values.</li>
+<li><strong>The clever template:</strong> chains, conditionals, and nested logic expressed in prose ("if the paper is about X, do Y, unless Z…"). Models follow simple linear instructions far better than branching logic. If the logic is genuinely complex, implement the branching in code (Chapter 9's batch pattern) with one simple template per branch.</li>
+<li><strong>The untested share:</strong> a template copied from the internet with no eval behind it. Treat borrowed templates as drafts: run your eval before trusting them.</li>
+<li><strong>The fossil:</strong> a template that worked on last year's model and nobody re-tested. Date-stamp every template; re-test on model changes.</li>
+</ul>
+<h2 id="from-templates-to-tools-knowing-when-to-graduate">From templates to tools: knowing when to graduate</h2>
+<p>Templates carry you far, but recognize the graduation points:</p>
+<ul>
+<li><strong>When the logic branches heavily</strong> ("if JSON invalid, repair; if repair fails twice, escalate") → move the control flow into code; keep prompts as the leaves.</li>
+<li><strong>When you need guarantees</strong> (valid JSON every time, no exceptions) → use provider structured-output enforcement (Chapter 6), not just prompting.</li>
+<li><strong>When the task needs memory across calls</strong> (multi-step agents, tool use) → you are building an agent, not a prompt. Frameworks exist for this; the prompting skills transfer directly (clear instructions, structured outputs, evals), but the architecture changes.</li>
+</ul>
+<p>Graduating is not abandoning prompting — it is putting prompting inside a larger engineered system. The best agent builders are the best prompt engineers, because every agent is ultimately a collection of prompts with control flow around them.</p>
+<p><strong>Documenting template decisions.</strong> For each template in your library, keep a one-paragraph "design note": why the slots are what they are, which alternatives you tried, what the eval showed. Example: "Tried 5-shot for paper-screen; 3-shot scored identically on dev (28/30 both) so kept 3 for cost. Negative example added after spam-urgency failures in v1.1." These notes prevent future-you from re-running experiments past-you already ran — and they are the raw material for the methods section when the template enters a paper.</p>
+<blockquote>
+<p><strong>For your research:</strong> This week, convert your three most-used prompts into templates: add slots, defaults, version numbers, and one filled example each. Store them where you will actually find them. Next month, you will have stopped re-typing instructions and started reusing tested ones — and your prompting will have become measurably more consistent, which is exactly what Chapter 10 will let you prove.</p>
+</blockquote>
+<h3 id="key-takeaways_8">Key takeaways</h3>
+<ul>
+<li>Templates are prompts with named slots for variable parts; slot only what varies.</li>
+<li>Give slots defaults and constrain their values; keep templates self-contained with a purpose comment.</li>
+<li>Version your templates (v1.0, v1.1…) so improvements are comparable.</li>
+<li>Organize your library by task; each entry needs purpose, template, examples, limitations, and test date.</li>
+<li>Earn the right to run templates at scale with an eval set — never scale on two good examples.</li>
+<li>Shared templates are shared code: README, changelog, ownership.</li>
+</ul>
+<hr />
+<h1 id="chapter-10-measuring-prompt-quality-evals-for-prompts">Chapter 10. Measuring Prompt Quality (Evals for Prompts)</h1>
+<p>Everything so far has been craft: write better prompts, debug them, templatize them. This chapter is about science: how do you <em>know</em> a prompt is good? How do you know v1.3 beats v1.2? The answer is evaluation — "evals" — small, honest test sets that turn prompt opinions into prompt evidence.</p>
+<h2 id="why-evals-matter">Why evals matter</h2>
+<p>Without evals, prompt improvement is vibes. You try a new wording, it works on the one example you tested, you adopt it — and silently break three cases you did not test. Every prompt engineer has done this. Evals are the seatbelt: a fixed set of test cases you run every time the prompt changes, so improvements are real and regressions are caught.</p>
+<p>You do not need a thousand examples or a GPU cluster. For most research prompts, <strong>20–50 well-chosen test cases</strong> beat a thousand random ones. What matters is that the cases cover the situations you care about, including the tricky ones.</p>
+<h2 id="building-a-mini-eval-the-recipe">Building a mini-eval: the recipe</h2>
+<p><strong>Step 1: Collect test cases from real use.</strong> Your failure log (Chapter 8) is the seed. Each logged failure becomes a test case: the input that broke, plus the correct output. Add typical cases (the common, easy ones) and edge cases (the weird inputs from Chapter 6). Aim for 20+ to start.</p>
+<p><strong>Step 2: Define the correct answer for each case.</strong> This is the hard, valuable work. For classification/extraction tasks, label them by hand — this is your "gold set." For open-ended tasks (summaries, reviews), define a rubric instead of a single right answer: e.g., "summary must mention the method, must be under 100 words, must not contain claims absent from the source."</p>
+<p><strong>Step 3: Define how you score.</strong> Three levels, in order of rigor:
+- <strong>Exact/structural checks</strong> (automatic): does the JSON parse? Are all required keys present? Is the label one of the allowed values? Is the length within bounds? These run in code, instantly, on every output.
+- <strong>Rubric checks</strong> (human or model-assisted): does the summary mention the method? Is the criticism actionable? Score 0/1 per rubric item.
+- <strong>Human preference</strong> (for quality judgments): show two outputs blind, pick the better one. Slow; reserve for final comparisons.</p>
+<p><strong>Step 4: Run the prompt on all cases, score, record.</strong> This is your baseline score. Write it down with the prompt version, model name, and date.</p>
+<p><strong>Step 5: Change one thing, re-run, compare.</strong> This is the whole game. One variable at a time — new instruction wording, added example, different output spec — then the full eval. If the score improves with no regressions on previously-passing cases, keep the change.</p>
+<h2 id="worked-example-eval-for-the-paper-screening-template">Worked example: eval for the paper-screening template</h2>
+<p>Recall the <code>paper-screen</code> template from Chapter 9. Here is its mini-eval:</p>
+<p><strong>Test set (24 abstracts):</strong>
+- 8 clear INCLUDEs (propose efficient attention mechanisms)
+- 8 clear EXCLUDEs (apply attention, survey it, or unrelated)
+- 8 near-misses (the hard ones: papers that <em>mention</em> proposing something but only apply; papers with "efficient" in the title about something else; non-English abstracts; abstracts that are actually introductions)</p>
+<p><strong>Gold labels:</strong> hand-labeled by you, with one-line reasons.</p>
+<p><strong>Scoring:</strong>
+- Automatic: JSON parses; decision is INCLUDE/EXCLUDE; confidence is high/medium/low. (Structural.)
+- Correctness: decision matches gold label. (Accuracy = correct / 24.)
+- Calibration check: on wrong decisions, was confidence "low"? (A model that is wrong but uncertain is safer than one that is wrong and confident.)</p>
+<p><strong>Running it:</strong> a script fills the template per abstract, calls the API at temperature 0, parses the JSON, and prints a table: accuracy overall, accuracy on near-misses, structural failure count, and the list of misclassified cases for inspection.</p>
+<p><strong>Iterating:</strong> v1.2 scores 20/24. The 4 errors are all near-misses where the model inferred beyond the abstract. You add "judge only what the abstract states; do not infer" → v1.3 scores 23/24 with no regressions. That sentence earned its place with evidence, not intuition.</p>
+<h2 id="eval-hygiene-the-rules-that-keep-evals-honest">Eval hygiene: the rules that keep evals honest</h2>
+<ol>
+<li><strong>Separate dev from test.</strong> Tune your prompt on a development set; report final numbers on a held-out test set you did not iterate against. Otherwise you are overfitting your prompt to the eval — the prompting equivalent of testing on training data.</li>
+<li><strong>Freeze the eval.</strong> Once built, do not edit test cases to make a new prompt version look better. If a gold label was wrong, fix it openly and note the change.</li>
+<li><strong>Record everything:</strong> prompt version, model name <em>and version/date</em>, temperature, date, scores. A score without these is not reproducible.</li>
+<li><strong>Include adversarial cases.</strong> The near-misses, the weird inputs, the cases from your failure log. An eval of only easy cases proves nothing.</li>
+<li><strong>Re-run when the model changes.</strong> Providers update models silently; a prompt that scored 95% in January may score 88% in June on the same eval. Schedule periodic re-runs for templates you depend on.</li>
+</ol>
+<h2 id="using-a-model-to-evaluate-llm-as-judge">Using a model to evaluate (LLM-as-judge)</h2>
+<p>For rubric-style scoring at scale, you can use a strong model as the judge: give it the rubric, the input, and the output, and ask it to score. This works reasonably for well-defined rubrics ("does the summary mention the method? yes/no") and poorly for subtle quality judgments. Rules:</p>
+<ul>
+<li>Write the judge prompt as carefully as any other template — the judge is a prompt too, and needs its own eval.</li>
+<li>Validate the judge against human scores on a sample (e.g., 30 cases). If judge–human agreement is below ~85%, do not trust the judge alone.</li>
+<li>Never let the same model grade its own outputs in a high-stakes comparison without disclosure — it is a conflict of interest you must report.</li>
+</ul>
+<h2 id="what-good-enough-looks-like">What "good enough" looks like</h2>
+<p>Not every prompt needs 95%. Match rigor to stakes:
+- <strong>One-off draft help:</strong> no eval needed; eyeball the output.
+- <strong>Template used weekly:</strong> 20-case eval, re-run on changes.
+- <strong>Template in a published paper's method:</strong> 50+ cases, held-out test set, full reporting (Chapter 11).
+- <strong>Automated pipeline over hundreds of items:</strong> eval plus ongoing sampling — re-check a random sample of live outputs monthly, because data drifts.</p>
+<h2 id="designing-a-good-rubric-worked-example">Designing a good rubric (worked example)</h2>
+<p>Rubrics are where evals of open-ended tasks succeed or fail. A vague rubric ("is the summary good?") just moves the subjectivity around. A good rubric has 4–6 binary or 3-point items, each checkable from the output alone.</p>
+<p><strong>Task:</strong> evaluate AI-generated summaries of paper abstracts for a survey.</p>
+<p><strong>Bad rubric:</strong> "Rate the summary 1–5 for quality." (What is quality? Different raters disagree; the model-judge disagrees with itself across runs.)</p>
+<p><strong>Good rubric</strong> (each item scored 0/1):</p>
+<ol>
+<li>Mentions the paper's main method or approach by name.</li>
+<li>Mentions the key result with its magnitude (number, %, "outperforms X").</li>
+<li>100 words or fewer.</li>
+<li>Contains no claim absent from the abstract (check each sentence).</li>
+<li>Ends with a relevance judgment for the survey topic ("relevant because…").</li>
+</ol>
+<p><strong>Why this works:</strong> items 1–3 are mechanical (a script or judge can score them reliably); item 4 is the critical anti-hallucination check; item 5 ties the output to its purpose. Total score /5 per summary. Two raters scoring 20 summaries with this rubric will agree far more than with a 1–5 "quality" scale — and agreement is what makes the eval trustworthy.</p>
+<p><strong>Rubric design rules:</strong>
+- Each item must be decidable from the output + source alone (no mind-reading).
+- Prefer binary (present/absent) over scales; use 0/1/2 only when partial credit is meaningful.
+- Include at least one "negative" item (absence of bad behavior: no hallucination, no forbidden content).
+- Pilot the rubric: score 10 outputs yourself, note where you hesitated, rewrite those items.</p>
+<h2 id="a-worked-llm-judge-prompt">A worked LLM-judge prompt</h2>
+<p>Suppose you want a strong model to score summaries against the rubric above at scale:</p>
+<pre><code>You are an evaluator. Score the SUMMARY against the rubric using ONLY the ABSTRACT as ground truth.
+
+Rubric (score each 0 or 1):
+1. Names the main method/approach.
+2. States the key result with magnitude.
+3. 100 words or fewer.
+4. Every claim in the summary is supported by the abstract.
+5. Ends with a relevance judgment for efficient-attention research.
+
+Return ONLY JSON: {&quot;r1&quot;: 0/1, &quot;r2&quot;: 0/1, &quot;r3&quot;: 0/1, &quot;r4&quot;: 0/1, &quot;r5&quot;: 0/1, &quot;total&quot;: &lt;sum&gt;, &quot;notes&quot;: &quot;&lt;10 words on any 0 score&gt;&quot;}.
+
+&lt;abstract&gt;{abstract}&lt;/abstract&gt;
+&lt;summary&gt;{summary}&lt;/summary&gt;
+</code></pre>
+<p><strong>Validating the judge:</strong> score 30 summaries yourself with the rubric, run the judge on the same 30, and compute agreement per item. Typical outcome: items 1–3 agree ~95%, item 4 (hallucination detection) agrees ~80% — the judge is lenient about subtle rephrasings. Decision: trust the judge for items 1–3 and 5, but hand-check a sample for item 4. This is honest, calibrated automation: you know exactly what the judge is good at.</p>
+<h2 id="how-many-test-cases-sample-size-intuition">How many test cases? (Sample-size intuition)</h2>
+<p>You do not need statistics-heavy power analysis for prompt evals, but some intuition helps:</p>
+<ul>
+<li><strong>20 cases:</strong> enough to catch big differences (90% vs. 60%) and most regressions. The minimum viable eval.</li>
+<li><strong>50 cases:</strong> enough to distinguish moderate differences (85% vs. 70%) with reasonable confidence. Good for templates used in papers.</li>
+<li><strong>200+ cases:</strong> needed for small differences (82% vs. 78%) or publication-grade claims. At this scale, automate scoring fully.</li>
+</ul>
+<p><strong>The near-miss principle:</strong> 10 well-chosen hard cases teach you more than 100 easy ones. When expanding an eval, add cases that previously failed or nearly failed — not more of what already passes. An eval where everything passes is a comfort blanket, not a measurement.</p>
+<h2 id="tracking-results-over-time">Tracking results over time</h2>
+<p>Keep a simple log — a spreadsheet or markdown table:</p>
+<table>
+<thead>
+<tr>
+<th>Date</th>
+<th>Prompt version</th>
+<th>Model</th>
+<th>Temp</th>
+<th>Dev (n=30)</th>
+<th>Test (n=50)</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>2026-09-01</td>
+<td>screen v1.2</td>
+<td>llama-3.1-8b</td>
+<td>0</td>
+<td>27/30</td>
+<td>44/50</td>
+<td>baseline</td>
+</tr>
+<tr>
+<td>2026-09-14</td>
+<td>screen v1.3</td>
+<td>llama-3.1-8b</td>
+<td>0</td>
+<td>29/30</td>
+<td>47/50</td>
+<td>added "judge only the abstract"</td>
+</tr>
+<tr>
+<td>2026-10-02</td>
+<td>screen v1.3</td>
+<td>llama-3.1-8b</td>
+<td>0</td>
+<td>28/30</td>
+<td>45/50</td>
+<td>model updated? investigating</td>
+</tr>
+</tbody>
+</table>
+<p>The third row is the payoff: a score drop with no prompt change signals external drift (model update, data change), not a prompt bug. Without the log, you would have "fixed" a prompt that was never broken.</p>
+<h2 id="comparing-two-prompts-rigorously-the-paired-test">Comparing two prompts rigorously: the paired test</h2>
+<p>"I ran both prompts on the test set; the new one scored higher" is a good start, but prompt scores are noisy — the same prompt can vary run to run. For a trustworthy comparison:</p>
+<ol>
+<li><strong>Run both prompts on the same test cases</strong> (paired design — each case is scored under both prompts).</li>
+<li><strong>Run each 3 times</strong> (temperature &gt; 0) or once at temperature 0, and record per-case results.</li>
+<li><strong>Look at the disagreement cases,</strong> not just the totals: cases where v1.3 wins and cases where v1.2 wins. If v1.3 fixes 8 cases but breaks 5, the "improvement" is really a trade-off — inspect whether the broken 5 share a pattern.</li>
+<li><strong>For publication-grade claims,</strong> use a paired statistical test (McNemar's test for binary outcomes) and report the p-value alongside the raw counts.</li>
+</ol>
+<p><strong>Worked example:</strong> v1.2: 44/50. v1.3: 47/50. Disagreement analysis: v1.3 fixed 5 cases, broke 2. The 2 broken cases are both non-English abstracts — v1.3's new "judge only the abstract" sentence interacts badly with the translation instruction. Fix: scope the sentence ("judge only the abstract text as written"). v1.4: 48/50, zero regressions. The paired analysis caught a regression the headline numbers hid.</p>
+<h2 id="qualitative-eval-reading-outputs-like-a-reviewer">Qualitative eval: reading outputs like a reviewer</h2>
+<p>Numbers miss things. Complement every eval with a qualitative pass: read 10–15 outputs in full and ask:</p>
+<ul>
+<li>Is the <em>reasoning</em> sound, or is the right answer reached for wrong reasons? (Right-for-wrong-reasons outputs are eval time bombs — they pass today and fail on the next distribution shift.)</li>
+<li>Is the tone and style appropriate for the use case?</li>
+<li>Are there subtle biases — e.g., harsher judgments for certain topics, or verbosity that correlates with confidence?</li>
+<li>Would you be comfortable showing this output to your supervisor unedited?</li>
+</ul>
+<p>Keep notes from these reads; they generate the hypotheses your next quantitative eval tests. The best eval regimes alternate: qualitative reading suggests what to measure, quantitative evals measure it, and the numbers send you back to reading.</p>
+<blockquote>
+<p><strong>For your research:</strong> Pick one prompt you use repeatedly and build a 20-case eval this week. It takes an afternoon, and it will change how you think about prompting: from "this feels better" to "this scores 23/24 vs. 20/24 on the held-out set." That sentence — with numbers — is also exactly the kind of evidence that strengthens a methods section or a workshop paper on prompt-based techniques (Chapter 12).</p>
+</blockquote>
+<h3 id="key-takeaways_9">Key takeaways</h3>
+<ul>
+<li>Evals turn prompt opinions into evidence: fixed test sets run on every prompt change.</li>
+<li>20–50 well-chosen cases (typical + edge + failures) beat a thousand random ones.</li>
+<li>Score in layers: automatic structural checks, rubric checks, human preference.</li>
+<li>Change one thing at a time; keep a change only if the eval improves with no regressions.</li>
+<li>Keep dev and test sets separate; freeze the eval; record model, version, temperature, date.</li>
+<li>Validate any LLM judge against human scores before trusting it.</li>
+<li>Match eval rigor to stakes; re-run evals when models update.</li>
+</ul>
+<hr />
+<h1 id="chapter-11-prompt-engineering-in-research-reproducibility-and-reporting-prompts-in-papers">Chapter 11. Prompt Engineering in Research: Reproducibility and Reporting Prompts in Papers</h1>
+<p>Here is an uncomfortable truth about much published work that uses language models: the methods sections say things like "we used ChatGPT to generate summaries" or "prompts were designed to extract features." That is not a method. It is an anecdote. No reader can reproduce it, no reviewer can evaluate it, and in six months even the authors cannot reconstruct what they did.</p>
+<p>This chapter is about doing better: treating prompts as research artifacts that get versioned, archived, and reported with the same care as code and data.</p>
+<h2 id="why-prompts-must-be-reported">Why prompts must be reported</h2>
+<p>Three reasons, in increasing order of importance:</p>
+<ol>
+<li><strong>Reproducibility.</strong> A result obtained with one prompt may not hold with a slightly different one (Chapter 1). If the prompt is not reported, the result is not reproducible — and irreproducible results are not science.</li>
+<li><strong>Evaluation of the claim.</strong> When a paper says "the model achieved 85% accuracy," the reviewer needs to know whether that number reflects the model's capability or the authors' prompting skill — and whether the prompt gave the model unfair advantages (like examples drawn from the test set).</li>
+<li><strong>Cumulative science.</strong> Reported prompts let the next researcher build on your work instead of re-deriving it. Your well-engineered extraction template, published in an appendix, saves the field hundreds of hours.</li>
+</ol>
+<h2 id="what-to-report-the-checklist">What to report: the checklist</h2>
+<p>For any paper where prompting materially affects the results, report:</p>
+<ul>
+<li>[ ] <strong>Model identity:</strong> exact model name and version (e.g., "GPT-4o, version 2024-08-06" or "Llama-3.1-8B-Instruct, Hugging Face revision abc123"). "ChatGPT" is not a version.</li>
+<li>[ ] <strong>Access date or API version:</strong> models change; state when you ran the experiments.</li>
+<li>[ ] <strong>Full prompt text:</strong> every system prompt, user prompt template, and few-shot example, verbatim. Put long prompts in an appendix or supplementary material, not summarized in prose.</li>
+<li>[ ] <strong>Few-shot example sources:</strong> where the examples came from, and critically, whether they overlap with the test data. Examples drawn from the test set inflate results and must be disclosed.</li>
+<li>[ ] <strong>Sampling parameters:</strong> temperature, top-p, max tokens, seed (if set). For deterministic tasks, state temperature 0.</li>
+<li>[ ] <strong>Post-processing:</strong> any parsing, filtering, or re-prompting of outputs (e.g., "outputs that failed JSON parsing were re-prompted once; 2.1% required this").</li>
+<li>[ ] <strong>Failure handling:</strong> what you did with refusals, empty outputs, or malformed responses — excluded, retried, counted as wrong? Each choice affects the numbers.</li>
+<li>[ ] <strong>Eval design:</strong> your test set construction, gold labels, scoring rubric, and dev/test separation (Chapter 10).</li>
+<li>[ ] <strong>Cost/scale notes (optional but appreciated):</strong> number of model calls, approximate cost — helps others replicate within budget.</li>
+</ul>
+<p><strong>Minimal honest reporting</strong> (when the model was used for assistance, not as the experimental subject — e.g., polishing prose): a statement like "We used [model, version] to assist with prose editing and code debugging; all scientific content, experiments, and interpretations are the authors' own." Put it in the acknowledgments or a methods note, per your venue's policy.</p>
+<h2 id="worked-example-a-methods-paragraph">Worked example: a methods paragraph</h2>
+<blockquote>
+<p>"We extracted method metadata from 312 paper abstracts using Llama-3.1-8B-Instruct (Hugging Face revision 8e2a…) via the Transformers library, temperature 0, max 512 tokens, in March 2026. The extraction prompt template (Appendix A) specifies a fixed JSON schema with four keys; outputs failing schema validation (1.8%) were re-prompted once with the schema repeated, and the 3 remaining failures were hand-coded. Few-shot examples (n=3) were drawn from papers excluded from the analysis set. Extraction accuracy was validated against 60 hand-labeled abstracts (Cohen's κ = 0.87 between model output and annotator)."</p>
+</blockquote>
+<p>Every sentence answers a reviewer's question before it is asked. Compare with "we used an LLM to extract metadata" — which tells the reviewer nothing and invites rejection.</p>
+<h2 id="versioning-prompts-like-code">Versioning prompts like code</h2>
+<p>During a project, prompts change constantly. Treat them accordingly:
+- Store prompt templates in text files in your project repository, not scattered across chat histories.
+- Version them (v1.0, v1.1…) with a changelog noting what changed and why ("v1.2: added missing-data rule after eval showed 6% hallucinated values").
+- When you report results, cite the exact version used for each experiment.
+- Archive the chat/API logs for key runs. Most providers let you export conversation history; API users should log requests and responses.</p>
+<p>A practical habit: at the start of each experiment, save a <code>prompts/</code> folder snapshot with the date. Future-you, writing the paper six months later, will be able to answer "which prompt produced Table 3?" in seconds.</p>
+<h2 id="the-ethics-and-disclosure-layer">The ethics and disclosure layer</h2>
+<p>Beyond reproducibility, there are honesty obligations:</p>
+<ol>
+<li><strong>Disclose model assistance in writing.</strong> Most venues now require it. A short statement suffices; hiding it risks far more than disclosing it.</li>
+<li><strong>Do not present model output as your analysis.</strong> If the model suggested the interpretation, say so — or better, verify it independently and then own it as yours.</li>
+<li><strong>Watch for contamination in few-shot examples.</strong> If your examples come from the same distribution as your test data (or worse, from it), your "few-shot learning" result may just be memorization with extra steps. Disclose example sources; prefer examples from clearly separate data.</li>
+<li><strong>Report negative results.</strong> If a prompting approach failed, say so briefly. "Chain-of-thought prompting did not improve accuracy on this task (72.1% vs. 71.8%, n=200)" is valuable information that saves others the experiment.</li>
+</ol>
+<h2 id="reviewer-perspective-what-they-will-ask">Reviewer perspective: what they will ask</h2>
+<p>Anticipate these questions and answer them preemptively:
+- "Would the results hold with a different prompt?" → Show a prompt-ablation: your main prompt vs. a minimal variant, reporting both scores (this is Chapter 12's territory).
+- "How much of the performance is prompt engineering vs. the model?" → Report a zero-shot baseline alongside your engineered prompt.
+- "Can I reproduce this?" → Appendix with full prompts, model versions, parameters.</p>
+<p>Papers that answer these questions get cited. Papers that hide them get questioned.</p>
+<h2 id="venue-policies-what-journals-and-conferences-expect">Venue policies: what journals and conferences expect</h2>
+<p>Expectations are converging across venues, and the direction is clear: disclose, document, reproduce.</p>
+<ul>
+<li><strong>Disclosure of AI assistance in writing</strong> is now required or strongly encouraged by most major publishers (ACM, IEEE, Nature-family journals, and ML conferences). The standard form is a short statement in the acknowledgments or methods: which tool, which version, what it was used for.</li>
+<li><strong>Methods using LLMs as experimental subjects</strong> face the full reproducibility bar: model versions, prompts, parameters, data — the Chapter 11 checklist, essentially.</li>
+<li><strong>Authorship:</strong> no major venue permits listing a language model as an author. The humans are responsible for everything in the paper, including model-assisted parts — which is precisely why verification matters.</li>
+</ul>
+<p><strong>Practical advice:</strong> check your target venue's current AI policy before submission (they evolve yearly). When in doubt, over-disclose: a clear assistance statement never hurt a paper, while a discovered omission can trigger an ethics inquiry.</p>
+<h2 id="structuring-the-prompt-appendix">Structuring the prompt appendix</h2>
+<p>A good appendix is skimmable and complete. Recommended structure:</p>
+<pre><code>Appendix A: Prompts and Model Configuration
+A.1 Model and parameters
+    - Model: &lt;exact name + version/revision&gt;
+    - Access: API / local, dates of runs
+    - Parameters: temperature, top-p, max tokens, seed
+A.2 System prompt (verbatim)
+A.3 Task templates (verbatim, with version numbers)
+    - Template 1: extraction (v2.1)
+    - Template 2: screening (v1.3)
+A.4 Few-shot examples
+    - Source of examples; statement of non-overlap with test data
+    - The examples themselves, verbatim
+A.5 Post-processing and failure handling
+    - Parsing code (or pseudocode), repair policy, exclusion counts
+A.6 Validation
+    - Eval design summary, gold-set size, agreement metrics
+</code></pre>
+<p>If prompts are long, the appendix can live in supplementary material with a pointer in the paper ("full prompts in supplementary §S3"). What matters is that a reader <em>can</em> find them, verbatim.</p>
+<h2 id="the-prompts-folder-a-concrete-layout">The prompts/ folder: a concrete layout</h2>
+<p>For a project that uses prompting in its experiments:</p>
+<pre><code>project/
+├── prompts/
+│   ├── CHANGELOG.md            # v1.0 → v1.1: what changed and why
+│   ├── system-prompt-v3.txt
+│   ├── extract-metadata-v2.1.txt
+│   ├── screen-papers-v1.3.txt
+│   └── examples/
+│       ├── few-shot-set-A.jsonl   # examples used in prompts
+│       └── gold-labels-dev.jsonl  # dev set (NOT test)
+├── evals/
+│   ├── test-set.jsonl             # held-out; never tune against this
+│   └── results-log.md             # the tracking table from Ch.10
+└── paper/
+    └── appendix-prompts.md        # generated from prompts/ at submission
+</code></pre>
+<p><strong>Key disciplines this layout enforces:</strong> prompts are files (not chat history), versions are explicit, examples are separated from test data, and the appendix is generated from the same files that ran the experiments — so the paper cannot accidentally describe a different prompt than the one used.</p>
+<h2 id="a-note-on-reproducibility-vs-exact-replicability">A note on reproducibility vs. exact replicability</h2>
+<p>Be honest about a hard truth: exact replicability of LLM experiments is often impossible. Providers retire models, update weights silently, and even temperature-0 runs can vary across hardware. What you owe the reader is not bit-identical reproduction but <strong>scientific reproducibility</strong>: enough documentation that an independent researcher, with the same prompts and a comparable model, can test whether your findings hold. Report the model version and date precisely, note known nondeterminism, and where possible use open-weight models with pinned revisions for the core experiments — they are the only ones that can still be run identically years later.</p>
+<h2 id="citing-models-and-prompts-in-text">Citing models and prompts in-text</h2>
+<p>How do you cite a language model in the body of a paper? Current best practice:</p>
+<ul>
+<li><strong>In-text mention:</strong> "We used GPT-4o (OpenAI, version 2024-08-06) for metadata extraction…" — model name, provider, version, just like software.</li>
+<li><strong>Reference list:</strong> some venues now accept software-style citations for models (provider, year, version, URL). Follow your venue's author guidelines; when none exist, an in-text version statement plus a footnote with access dates is the honest minimum.</li>
+<li><strong>Prompt citations:</strong> prompts do not get bibliographic citations — they get appendix placement. Refer to them by name and version: "…using the extraction template (v2.1, Appendix A.3)."</li>
+</ul>
+<p>Never bury the model version in a footnote nobody reads. If the model materially affects results, its identity belongs in the methods section proper.</p>
+<p><strong>Disclosing prompts used during peer review.</strong> If you use a language model to help write a peer review (where permitted by the venue — many now restrict this), the confidentiality stakes are higher: pasting an unpublished manuscript into a third-party service may violate the venue's confidentiality rules. Check the policy first; when in doubt, use a local model or do not use one at all. Prompt engineering skill does not override professional obligations.</p>
+<h2 id="supplementary-material-checklist">Supplementary material checklist</h2>
+<p>When prompts, logs, or code accompany the paper as supplementary material, verify:</p>
+<ul>
+<li>[ ] Every prompt referenced in the paper exists verbatim in the supplement, with matching version numbers.</li>
+<li>[ ] Few-shot examples are included verbatim, with their sources stated.</li>
+<li>[ ] The prompts/ folder (or equivalent) is archived — e.g., a zip with the submission or a repository snapshot with a commit hash cited in the paper.</li>
+<li>[ ] API logs for key runs are included or their absence is noted (some providers do not allow log export — say so).</li>
+<li>[ ] A README explains the file layout: which prompt produced which table/figure.</li>
+<li>[ ] Nothing in the supplement contradicts the paper (e.g., the paper says temperature 0, the log shows 0.7 — reviewers check).</li>
+</ul>
+<p>The README-to-table mapping is the item authors forget most and reviewers appreciate most: "Table 2 was produced by extract-metadata-v2.1.txt run on 2026-09-20; script: run_extraction.py (commit a1b2c3d)." That one line makes your work auditable in seconds.</p>
+<blockquote>
+<p><strong>For your research:</strong> Start a <code>prompts/</code> folder in your current project today. Save every prompt that touches your results, with version numbers and dates. When you write the paper, you will have the appendix half-written — and you will be ahead of 90% of authors using language models.</p>
+</blockquote>
+<h3 id="key-takeaways_10">Key takeaways</h3>
+<ul>
+<li>"We used ChatGPT" is not a method. Report model version, dates, full prompt text, examples, parameters, post-processing, and failure handling.</li>
+<li>Put full prompts in an appendix or supplement; summarize honestly in the methods section.</li>
+<li>Version prompts like code; archive the version used for each experiment.</li>
+<li>Disclose example sources and any overlap with test data.</li>
+<li>Disclose model assistance in writing per venue policy; never present model output as your own analysis.</li>
+<li>Report negative prompting results — they are valuable.</li>
+<li>Anticipate reviewer questions: prompt ablations, zero-shot baselines, reproducibility.</li>
+</ul>
+<hr />
+<h1 id="chapter-12-from-prompts-to-publishable-methods">Chapter 12. From Prompts to Publishable Methods</h1>
+<p>The final step in this book's arc: turning prompting from a personal productivity skill into a research contribution. Prompt-based experiments — done rigorously — can be baselines, ablations, and even the core method of a publication. This chapter shows how to design them so reviewers take them seriously.</p>
+<h2 id="the-opportunity">The opportunity</h2>
+<p>Many research questions today are, at heart, prompting questions: Can a language model perform this task? Which prompting strategy works best? What are the failure modes? These are legitimate empirical questions, and papers answering them get published — but only when they are executed with experimental rigor. A "we tried some prompts and it worked" paper gets rejected. A paper with controlled comparisons, ablations, error analysis, and honest reporting gets cited.</p>
+<h2 id="design-1-prompt-based-baselines">Design 1: Prompt-based baselines</h2>
+<p>When your paper introduces a new method (a fine-tuned model, a new architecture, a pipeline), reviewers will ask: "How does a plain prompted LLM do?" A prompt-based baseline answers this — and it is often stronger than researchers expect, which makes it an important comparison.</p>
+<p><strong>How to build a credible prompt baseline:</strong>
+1. Choose the strongest reasonable prompt, not a strawman. Use few-shot examples, chain-of-thought if the task needs reasoning, and structured output. A deliberately weak baseline ("we asked the model once with no instructions") is dishonest and reviewers see through it.
+2. Document everything per Chapter 11.
+3. Run it on the same test split as your method, with the same metric.
+4. Report variance: run 3+ times (or with 3+ example sets for few-shot) and report mean and spread. Prompt results vary; a single run is anecdote.</p>
+<p><strong>Example framing in a paper:</strong> "As a baseline, we evaluate GPT-4o with a 5-shot chain-of-thought prompt (Appendix B) on the test set, achieving 78.2 ± 1.1% accuracy. Our fine-tuned model reaches 84.6%, a gain attributable to…" The baseline is strong, documented, and the comparison is meaningful.</p>
+<h2 id="design-2-prompt-ablations">Design 2: Prompt ablations</h2>
+<p>An ablation removes or changes one component to measure its contribution. For prompts, ablate the techniques from this book:</p>
+<table>
+<thead>
+<tr>
+<th>Ablation</th>
+<th>Question it answers</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Zero-shot vs. few-shot (k=1, 3, 5)</td>
+<td>How much do examples help? Is there a saturation point?</td>
+</tr>
+<tr>
+<td>With vs. without chain-of-thought</td>
+<td>Does reasoning help on this task? (Chapter 4's when-it-hurts applies)</td>
+</tr>
+<tr>
+<td>With vs. without role/system prompt</td>
+<td>Does the persona add anything beyond the task instruction?</td>
+</tr>
+<tr>
+<td>Example selection: random vs. curated</td>
+<td>How sensitive is few-shot to which examples?</td>
+</tr>
+<tr>
+<td>Output spec: free-form vs. structured</td>
+<td>Does constraining the format change accuracy or just parsability?</td>
+</tr>
+<tr>
+<td>Model size: small vs. large, same prompt</td>
+<td>Is the capability in the model or the prompt?</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Reporting ablations:</strong> a simple table with one row per variant, same test set, same metric, plus a sentence per row interpreting the delta. This table is often the most cited part of a prompting paper, because it tells the next researcher exactly which techniques are worth their time.</p>
+<p><strong>Worked mini-example:</strong> "Ablating the system prompt changed accuracy from 81.3% to 80.9% (n=500, p=0.42, n.s.), while removing few-shot examples dropped it to 68.4%. Conclusion: examples carry the performance; the persona is cosmetic on this task." One paragraph, two numbers, a clear conclusion — this is publishable evidence.</p>
+<h2 id="design-3-failure-mode-analysis">Design 3: Failure-mode analysis</h2>
+<p>Reviewers love error analysis because it shows you understand your method's limits. For prompt-based work:</p>
+<ol>
+<li>Sample 50–100 errors from your eval.</li>
+<li>Code them into categories using a schema (Chapter 6's structured prompting can help, with human verification).</li>
+<li>Report the distribution: "Of 87 errors, 41% were misread criteria (model ignored the second inclusion rule), 28% were over-inference beyond the abstract, 19% were format violations, 12% other."</li>
+<li>For the largest category, show 2–3 examples and propose a fix (a prompt change, tested on the eval).</li>
+</ol>
+<p>This analysis does double duty: it strengthens the paper and it directly improves your prompt. Many researchers find that the error taxonomy becomes the paper's most useful contribution.</p>
+<h2 id="design-4-the-prompt-as-the-method">Design 4: The prompt as the method</h2>
+<p>Sometimes the prompting strategy <em>is</em> the contribution: a new way to decompose a task, a novel self-correction loop, a template that unlocks a capability. Examples from the literature include chain-of-thought itself [2], ReAct's interleaving of reasoning and action [8], and self-consistency sampling [9].</p>
+<p>If your contribution is a prompting method:
+- <strong>Name it precisely</strong> and describe it as an algorithm: inputs, steps, outputs. Pseudocode beats prose.
+- <strong>Compare against the right baselines:</strong> standard prompting, not just your method vs. nothing. The field's default question is "is this better than chain-of-thought with the same model?" — answer it.
+- <strong>Test across models and tasks.</strong> A technique that works on one model and one dataset is a curiosity; one that holds acr

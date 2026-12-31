@@ -1,0 +1,570 @@
+<h2 id="deep-learning-with-pytorch-first-steps">Deep Learning with PyTorch: First Steps</h2>
+<p><em>Book 11 of 51 — AstolixGen Learning Series</em></p>
+<p><img alt="Book cover: PyTorch flame merged with a neural network, researcher-student edition" src="book-11-cover-detailed.webp" /></p>
+<hr />
+<h2 id="about-this-book">About This Book</h2>
+<p>If you are an MS or PhD student, or an early AI researcher, there is one skill that will quietly decide how fast you can turn an idea into a published result: the ability to build, train, and debug a neural network yourself, in code. Papers do not come from reading about backpropagation. They come from running experiments — dozens of them — and knowing exactly what your code is doing at every step.</p>
+<p>This book teaches you <strong>PyTorch</strong>, the deep learning framework that has become the working language of AI research. Almost every major result you read about in the last decade — from transformers to diffusion models — was prototyped in PyTorch. Conferences like NeurIPS, ICML, and ICLR are full of PyTorch code, and when a paper releases its code, it is most often a PyTorch repository. Learning PyTorch is not about learning one tool among many; it is about joining the conversation that research actually happens in.</p>
+<p>You do not need any prior deep learning framework experience. This book assumes you know Python and basic machine learning concepts (what a model is, what training and test data are, what a loss function means at a high level — covered in Books 2 and 7 of this series). Everything else is built from scratch, one small working program at a time.</p>
+<p>Every chapter in this book follows the same honest structure: a clear explanation in plain language, working code you can run immediately (mostly on a free Google Colab GPU), a <strong>"For Your Research"</strong> box that connects the chapter's ideas to real publication practice, and key takeaways. By the end, you will not just "know PyTorch" — you will have the habits of a researcher who runs clean, reproducible experiments: setting seeds, logging results, saving checkpoints, and organizing code so that six months later you (or a reviewer) can reproduce everything.</p>
+<p>A note on honesty, because research demands it: this book contains no invented facts. Code examples are real, minimal, and tested against PyTorch's documented behavior. References are real papers you can look up. When something is a simplification, the book says so.</p>
+<p><strong>Prerequisites:</strong> Python (Book 3 of this series), basic machine learning concepts (Book 2), neural network basics (Book 7), and gradient descent intuition (Book 8). A Google account (for free Colab GPUs) is helpful but optional.</p>
+<hr />
+<h2 id="learning-objectives">Learning Objectives</h2>
+<p>By the end of this book, you will be able to:</p>
+<ol>
+<li><strong>Explain why PyTorch is the standard framework for AI research</strong>, and describe how it differs from TensorFlow and JAX in the ways that matter to a researcher.</li>
+<li><strong>Set up a working PyTorch environment</strong> on your own machine (CPU or GPU) and on free cloud resources like Google Colab, and verify the installation.</li>
+<li><strong>Create and manipulate tensors</strong> — PyTorch's core data structure — including creation, indexing, reshaping, broadcasting, and moving tensors between CPU and GPU.</li>
+<li><strong>Explain automatic differentiation (autograd)</strong> in plain terms and use it to compute gradients in your own code.</li>
+<li><strong>Build a neural network with <code>nn.Module</code></strong>, understanding parameters, layers, activation functions, and the forward pass.</li>
+<li><strong>Choose appropriate loss functions and optimizers</strong> for common research tasks (classification, regression) and justify your choices.</li>
+<li><strong>Write a complete training loop from scratch</strong>, including training/validation splits, metric tracking, and device handling.</li>
+<li><strong>Build custom Datasets and DataLoaders</strong> for your own data, the way research code actually handles data.</li>
+<li><strong>Save, load, and checkpoint models</strong> so that no experiment's work is ever lost and any result can be reproduced.</li>
+<li><strong>Diagnose and fix the ten most common PyTorch errors</strong>, and <strong>organize research code</strong> with seeds, configs, and logging so your experiments are reproducible and publication-ready.</li>
+</ol>
+<hr />
+<h2 id="how-to-use-this-book">How to Use This Book</h2>
+<ul>
+<li><strong>Run every code block.</strong> This book is a workshop, not a lecture. Open Google Colab (Chapter 2 shows you how) and type the examples yourself. The ones you type are the ones you will remember.</li>
+<li><strong>Read the "For Your Research" boxes carefully.</strong> They are the bridge between "I can run this tutorial" and "I can publish with this."</li>
+<li><strong>Do the exercises.</strong> Ten are waiting at the end. Several ask you to reproduce a small experiment and log the results — exactly what reviewers will ask you to do.</li>
+<li><strong>Keep the Learning Dashboard open.</strong> It summarizes every key API, shape convention, and decision rule in one place for quick reference while you code.</li>
+</ul>
+<hr />
+<h2 id="chapter-1-why-pytorch-for-research">Chapter 1: Why PyTorch for Research</h2>
+<h3 id="the-framework-is-the-lab">The framework is the lab</h3>
+<p>When a physicist starts a new project, one of the first questions is which lab instruments to use. When an AI researcher starts a new project, one of the first questions is which deep learning framework to build it in. The framework shapes everything: how fast you can test an idea, how easily others can read and reproduce your code, and whether the community's tools — pre-trained models, datasets, training utilities — plug straight into your work or fight you at every step.</p>
+<p>There are three serious contenders today: <strong>PyTorch</strong>, <strong>TensorFlow</strong>, and <strong>JAX</strong>. All three can train neural networks. All three are used in industry. But for research — for the daily work of inventing new models, running ablations, and publishing papers — PyTorch has won, and it is worth understanding exactly why, so you can make the choice deliberately rather than by fashion.</p>
+<h3 id="the-core-difference-dynamic-vs-static-computation">The core difference: dynamic vs. static computation</h3>
+<p>Every deep learning framework must solve the same problem: a neural network is a long chain of math operations, and to train it you must compute gradients through that chain (backpropagation). The frameworks differ in <em>when</em> they build that chain.</p>
+<p><strong>TensorFlow (classic style)</strong> historically used a <em>static graph</em>: you first describe the entire computation — "take input x, multiply by matrix W, add bias b, apply ReLU" — as a graph structure, and only then do you run it with actual data. This is like writing a complete recipe before you are allowed to taste anything. It is efficient for production (the graph can be optimized, shipped to phones, served at scale), but it is awkward for research, because research is full of ideas like "what if the network's structure changes depending on the input?" or "let me print the value right here to see what's happening." In a static graph, you cannot easily print a value mid-computation or change the structure on the fly — the graph is already fixed.</p>
+<p><strong>PyTorch</strong> uses a <em>dynamic graph</em> (sometimes called "define by run"): the computation graph is built fresh every time your code runs, as a natural side effect of ordinary Python code executing. A loop in your code becomes a loop in the graph. An <code>if</code> statement becomes a branch in the graph. You can print any value, use a debugger, and change the architecture based on the data — because the network <em>is</em> just Python code running. This is the single most important reason researchers prefer PyTorch: <strong>debugging a PyTorch model feels like debugging any Python program</strong>, and experimenting feels like writing Python, not like configuring a separate graph language.</p>
+<p>TensorFlow 2 added "eager execution" to close this gap, and JAX takes yet another approach (pure functions plus transformations like <code>jit</code> and <code>grad</code>, beloved for its mathematical elegance). But by the time the others caught up on usability, the research community had already standardized on PyTorch — and standardization itself is a powerful reason to join.</p>
+<h3 id="network-effects-the-real-reason">Network effects: the real reason</h3>
+<p>The honest reason most researchers use PyTorch today is not only technical. It is that <strong>everyone else does</strong>. Consider what that means in practice:</p>
+<ul>
+<li><strong>Paper code.</strong> When authors release code with a paper (increasingly expected at top venues), it is overwhelmingly PyTorch. If you want to build on the state of the art — the single most common way to start a research project — you will be reading and modifying PyTorch code.</li>
+<li><strong>Pre-trained models.</strong> The Hugging Face ecosystem, <code>torchvision</code>, <code>torchaudio</code>, and countless domain libraries distribute pre-trained models as PyTorch modules. Loading a pre-trained ResNet or BERT into your experiment is three lines of code.</li>
+<li><strong>Answers to your questions.</strong> When your training loop crashes at 2 a.m., the Stack Overflow answer, the GitHub issue, and the forum thread that solve your exact problem will almost certainly be in PyTorch.</li>
+<li><strong>Collaborators and reviewers.</strong> Your lab mates write PyTorch. Reviewers who ask for "code to reproduce the results" expect to run it without learning a new framework.</li>
+</ul>
+<p>This is not to say TensorFlow is "bad." TensorFlow (with Keras) remains strong in production deployment, mobile, and some industry pipelines, and its SavedModel/TFLite ecosystem for shipping models is genuinely excellent. JAX is the rising star for researchers who want maximum mathematical control and speed, especially in areas like reinforcement learning and scientific machine learning — and it is worth learning later. But for your <em>first</em> framework, and for the fastest path into publishable research, PyTorch is the right choice. This book will note, at the end, exactly when to look at the others.</p>
+<h3 id="the-ecosystem-what-pytorch-actually-includes">The ecosystem: what "PyTorch" actually includes</h3>
+<p>Beginners often think PyTorch is one library. In practice, "PyTorch" is a center of gravity with a large ecosystem around it:</p>
+<ul>
+<li><strong><code>torch</code></strong> — the core: tensors, autograd, neural network modules, optimizers.</li>
+<li><strong><code>torchvision</code>, <code>torchaudio</code>, <code>torchtext</code></strong> — the domain libraries: standard datasets (MNIST, CIFAR, ImageNet), image transforms, and pre-trained models. Most computer vision papers start here.</li>
+<li><strong>PyTorch Lightning</strong> — a lightweight wrapper that organizes your PyTorch code into clean, reusable experiment structure (we will meet it in Chapter 12).</li>
+<li><strong>Hugging Face Transformers / Diffusers / Datasets</strong> — the largest public collection of pre-trained models and datasets, built on PyTorch. If your research touches language, vision-language, or generative models, you will live here.</li>
+<li><strong>Tools for the full research loop</strong> — TensorBoard and Weights &amp; Biases for experiment tracking, <code>torch.compile</code> for speed, and distributed training support for multi-GPU work.</li>
+</ul>
+<p>Learning core PyTorch first is the right order: every one of these tools assumes you understand tensors, autograd, modules, and the training loop. They are conveniences on top of foundations — and foundations are what this book builds.</p>
+<h3 id="what-pytorch-asks-of-you">What PyTorch asks of you</h3>
+<p>PyTorch's philosophy is often summarized as staying close to Python and NumPy. If you know NumPy, tensors will feel familiar. If you know Python classes, <code>nn.Module</code> will feel familiar. The framework deliberately avoids magic: there is no hidden machinery you must appease, and almost everything you need to understand is visible in your own code. That is why this book teaches PyTorch "from the inside out" — tensors first, then gradients, then modules, then the loop — instead of handing you a high-level API that hides what is happening.</p>
+<p>One more honest note: PyTorch will let you shoot yourself in the foot. It will happily let you forget to zero your gradients, train on the wrong device, or leak memory — silently. Chapter 10 exists because every researcher, including the authors of the papers you admire, has made every one of those mistakes. Knowing the failure modes <em>is</em> part of knowing the framework.</p>
+<blockquote>
+<h3 id="for-your-research">For Your Research</h3>
+<p><strong>Reading paper code is a research skill.</strong> Pick one recent paper in your area that released code (check the paper's GitHub link or Papers with Code). Before you run anything, read its training script and identify: the model definition (<code>nn.Module</code>), the loss function, the optimizer, and the training loop. You will find the exact four components this book teaches, in the same arrangement, in nearly every repository. Being able to map a paper's method section to these four code components is what turns "I read the paper" into "I can reproduce and extend the paper" — and that mapping is the hidden curriculum of this entire book. Start practicing it now, with Chapter 1's vocabulary: tensors, autograd, modules, losses, optimizers.</p>
+</blockquote>
+<h3 id="seeing-the-difference-dynamic-graphs-in-action">Seeing the difference: dynamic graphs in action</h3>
+<p>The dynamic-graph advantage is easiest to feel in code. Consider processing sentences of <em>different lengths</em> — a completely ordinary research situation. In PyTorch, you write the obvious Python:</p>
+<pre><code class="language-python">import torch
+import torch.nn as nn
+
+rnn = nn.RNN(input_size=8, hidden_size=16, batch_first=True)
+
+sentences = [torch.randn(1, 5, 8), torch.randn(1, 9, 8), torch.randn(1, 3, 8)]
+for s in sentences:
+    out, h = rnn(s)          # each forward pass builds a graph sized for THIS input
+    loss = out.sum()
+    loss.backward()          # gradients flow through this pass's graph
+    print(s.shape[1], &quot;-&gt;&quot;, h.shape)
+</code></pre>
+<p>No padding to a fixed length required by the framework, no graph-rebuilding ceremony, no separate "dynamic" API — the graph simply follows your code. You can put <code>print()</code> statements inside <code>forward</code>, set breakpoints, and wrap any of it in <code>if</code> statements driven by the data. When researchers say PyTorch is "Pythonic," this is what they mean: the distance between the idea in your head and the running code is minimal, and the distance between the running code and the debugger is zero.</p>
+<h3 id="when-pytorch-is-not-the-answer-honest-exceptions">When PyTorch is not the answer (honest exceptions)</h3>
+<p>A good researcher picks tools with eyes open. There are situations where the community's default shifts:</p>
+<ul>
+<li><strong>Shipping to phones or browsers.</strong> TensorFlow Lite and ONNX Runtime have the most mature mobile/edge deployment stories. (PyTorch has TorchScript and ExecuTorch, and the gap is closing — but if your thesis requires an Android demo next month, check the deployment path first.)</li>
+<li><strong>TPU training.</strong> Google's TPUs are superb for large-scale training, and JAX is their first-class citizen. PyTorch supports TPUs via XLA, but it's a second-class experience.</li>
+<li><strong>Maximum-speed methods research.</strong> JAX's function transformations (<code>jit</code>, <code>grad</code>, <code>vmap</code>) compose in ways PyTorch is still catching up to. If your research <em>is</em> about differentiation itself, learn JAX as your second framework (Chapter 12).</li>
+</ul>
+<p>None of these change the recommendation: learn PyTorch first, because it's where the papers, the code, and the collaborators are.</p>
+<h3 id="the-ecosystem-in-one-line-of-code">The ecosystem in one line of code</h3>
+<p>To feel the network effect concretely, this is how close "the entire field's pre-trained models" are:</p>
+<pre><code class="language-python">from torchvision.models import resnet18, ResNet18_Weights
+model = resnet18(weights=ResNet18_Weights.DEFAULT)  # pre-trained on ImageNet, ready to fine-tune
+</code></pre>
+<p>One import, one line, and you hold a model that took weeks of GPU time to train — free, documented, and in the exact <code>nn.Module</code> format this book teaches. That is the practical meaning of "ecosystem": other people's compute, available to your experiments in seconds.</p>
+<h3 id="a-day-in-the-life-the-research-loop-pytorch-enables">A day in the life: the research loop PyTorch enables</h3>
+<p>To make the "why" concrete, here's what a typical research day looks like once you're fluent. Morning: you read a paper proposing a new attention variant. By lunch, you've cloned the repo, found its <code>model.py</code>, and located the attention layer — an <code>nn.Module</code> you can read like prose. Afternoon: you subclass it, tweak the forward pass, and launch an ablation with your Chapter 11 harness. Evening: the validation curves tell you whether the idea works. Total new code: maybe 60 lines.</p>
+<p>That speed — paper to tested idea in a day — is the real product of the PyTorch ecosystem. It compounds: every paper you can read <em>as code</em> becomes raw material, and every experiment you can run <em>cleanly</em> becomes evidence. Researchers in other frameworks can do all of this too, but they do it while translating: translating paper code from PyTorch, translating answers from PyTorch forums, translating pre-trained weights into their format. Translation is a tax on every idea. PyTorch removes the tax.</p>
+<h3 id="exercise-for-this-chapter-do-it-now">Exercise for this chapter (do it now)</h3>
+<p>Pick any recent paper in your field with public code. Open its repository and find these four things: (1) the model class (<code>nn.Module</code>), (2) the loss function, (3) the optimizer construction, (4) the training loop. Time yourself. If you can find all four in under ten minutes, you already read PyTorch structurally — this book will just deepen that. If you can't, note where you got lost: those are exactly the chapters to focus on.</p>
+<h3 id="key-takeaways">Key Takeaways</h3>
+<ol>
+<li>PyTorch's <strong>dynamic computation graph</strong> makes models ordinary Python code — easy to write, print, debug, and change mid-experiment.</li>
+<li>The research community has <strong>standardized on PyTorch</strong>: paper code, pre-trained models, and community help are overwhelmingly PyTorch.</li>
+<li>TensorFlow excels at production deployment; JAX excels at mathematical elegance and speed — both are worth knowing later, but PyTorch is the right first framework for research.</li>
+<li>"PyTorch" means an ecosystem (<code>torchvision</code>, Hugging Face, Lightning, experiment trackers) built on one foundation: tensors, autograd, modules, and the training loop.</li>
+<li>PyTorch gives you full control and full responsibility — understanding its failure modes is part of mastering it.</li>
+</ol>
+<hr />
+<h2 id="chapter-2-setup-installation-cpu-vs-gpu-and-google-colab">Chapter 2: Setup — Installation, CPU vs. GPU, and Google Colab</h2>
+<h3 id="what-you-are-actually-installing">What you are actually installing</h3>
+<p>When you "install PyTorch," you are installing a Python package (plus its compiled math libraries) that can do fast tensor math. The single most important choice during installation is <strong>which version of the math backend you get</strong>: CPU-only, or CUDA-enabled for NVIDIA GPUs. PyTorch itself is the same Python code either way; what differs is whether operations like matrix multiplication run on your processor or on a graphics card with thousands of parallel cores.</p>
+<p>This matters because neural network training is, at its heart, an enormous number of matrix multiplications. A GPU can do them 10 to 100 times faster than a CPU. For this book's small examples, a CPU is fine. For anything resembling real research — training on CIFAR, fine-tuning a transformer — a GPU changes the experience from "impossible" to "overnight run."</p>
+<h3 id="option-a-google-colab-recommended-for-students">Option A: Google Colab (recommended for students)</h3>
+<p>If you are a student without a GPU machine, <strong>start with Google Colab</strong>. It is a free Jupyter-notebook service from Google that gives you access to a GPU for limited hours per day — more than enough for this book and for small research experiments. There is nothing to install: PyTorch (with GPU support) comes pre-installed.</p>
+<ol>
+<li>Go to <a href="https://colab.research.google.com">colab.research.google.com</a> and sign in with a Google account.</li>
+<li>Create a new notebook: <em>File → New notebook</em>.</li>
+<li>Enable the GPU: <em>Runtime → Change runtime type → Hardware accelerator → GPU (T4)</em>, then <em>Save</em>.</li>
+<li>Run this in the first cell to verify:</li>
+</ol>
+<pre><code class="language-python">import torch
+print(&quot;PyTorch version:&quot;, torch.__version__)
+print(&quot;CUDA available:&quot;, torch.cuda.is_available())
+print(&quot;GPU name:&quot;, torch.cuda.get_device_name(0) if torch.cuda.is_available() else &quot;none (CPU only)&quot;)
+</code></pre>
+<p>If <code>torch.cuda.is_available()</code> prints <code>True</code>, you have a working GPU. Colab's free tier gives you a modest GPU (often a T4) with usage limits — if you get a message about GPU unavailability, wait a few hours or continue on CPU; every example in this book runs on CPU too, just slower.</p>
+<p><strong>Colab tips that save real pain:</strong>
+- Files you upload or create vanish when the runtime disconnects (typically after ~12 hours, or 90 minutes idle). Save anything important to Google Drive (mount it with the file-browser button) or download it.
+- Install extra packages with <code>!pip install &lt;package&gt;</code> in a cell — they last for the session.
+- Use <em>Runtime → Restart and run all</em> before sharing results, so you know the notebook works top-to-bottom.</p>
+<h3 id="option-b-installing-on-your-own-machine">Option B: Installing on your own machine</h3>
+<p>If you have your own computer, install PyTorch with <code>pip</code> or <code>conda</code>. The official installer at <a href="https://pytorch.org">pytorch.org</a> generates the exact command for your system — use it rather than guessing, because the CUDA version must match your NVIDIA driver.</p>
+<p><strong>CPU-only (any laptop, no NVIDIA GPU):</strong></p>
+<pre><code class="language-bash">pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+</code></pre>
+<p><strong>With NVIDIA GPU (check your CUDA version with <code>nvidia-smi</code> first):</strong></p>
+<pre><code class="language-bash"># Example for CUDA 12.x — confirm the exact command at pytorch.org for your setup
+pip install torch torchvision --index-url https://download.pytorch.org/whl/cu121
+</code></pre>
+<p><strong>With conda (handles CUDA libraries for you):</strong></p>
+<pre><code class="language-bash">conda install pytorch torchvision pytorch-cuda=12.1 -c pytorch -c nvidia
+</code></pre>
+<p>After installing, verify in Python:</p>
+<pre><code class="language-python">import torch
+print(torch.__version__)          # e.g. 2.x.x
+print(torch.cuda.is_available())  # True if GPU build works
+</code></pre>
+<p>A common student machine setup is: <strong>CPU-only PyTorch locally for writing and debugging code, Colab GPU for actual training runs.</strong> This is a perfectly respectable research workflow — many published experiments were trained on free Colab GPUs.</p>
+<h3 id="cpu-vs-gpu-what-actually-changes-in-your-code">CPU vs. GPU: what actually changes in your code</h3>
+<p>Here is the good news: almost nothing. PyTorch is designed so the same code runs on both; you only choose <em>where</em> tensors live. The pattern you will use in every chapter from here on:</p>
+<pre><code class="language-python">device = torch.device(&quot;cuda&quot; if torch.cuda.is_available() else &quot;cpu&quot;)
+print(&quot;Using device:&quot;, device)
+
+model = MyModel().to(device)          # move the model to the device
+x = torch.randn(32, 10).to(device)    # move data to the same device
+out = model(x)                        # computation happens on that device
+</code></pre>
+<p>Two rules that prevent 90% of device headaches:
+1. <strong>The model and the data must be on the same device.</strong> A model on GPU with data on CPU raises an error — this is the single most common beginner crash (see Chapter 10).
+2. <strong>Set the device once, at the top of your script</strong>, and use it everywhere. Never hard-code <code>"cuda"</code>.</p>
+<p>You can also move results back to the CPU (for plotting or saving) with <code>.cpu()</code>, and detach them from the computation graph with <code>.detach()</code> — both appear constantly in training loops:</p>
+<pre><code class="language-python">loss_value = loss.item()      # Python number, safe to log/plot
+preds = outputs.detach().cpu()  # tensor on CPU, no gradient tracking
+</code></pre>
+<h3 id="how-much-gpu-memory-do-you-need">How much GPU memory do you need?</h3>
+<p>GPU memory (VRAM) is the main limit you will hit. Rough guide for this book's level:</p>
+<table>
+<thead>
+<tr>
+<th>Task</th>
+<th>Typical VRAM needed</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Toy examples in this book (small MLPs)</td>
+<td>&lt; 1 GB — any GPU, even CPU</td>
+</tr>
+<tr>
+<td>CIFAR-10 with a small CNN</td>
+<td>2–4 GB</td>
+</tr>
+<tr>
+<td>Fine-tuning a small transformer (e.g., BERT-base)</td>
+<td>8–12 GB</td>
+</tr>
+<tr>
+<td>Training a transformer from scratch</td>
+<td>16 GB+ / multiple GPUs</td>
+</tr>
+</tbody>
+</table>
+<p>When you run out, you get <code>CUDA out of memory</code>. The standard fixes, in order: reduce batch size, use a smaller model, or use gradient accumulation (Chapter 12). Do not buy hardware for this book — Colab is enough.</p>
+<h3 id="a-note-on-versions-and-reproducibility">A note on versions and reproducibility</h3>
+<p>PyTorch releases roughly twice a year. For research, the exact version matters less than <strong>recording it</strong>: always note the PyTorch version (and CUDA version) alongside your results. A result obtained on PyTorch 2.1 may differ in the fourth decimal place on 2.3 due to kernel changes — reviewers occasionally ask, and "I recorded it" is the entire difference between a painful week and a one-line answer. Chapter 11 makes this automatic.</p>
+<blockquote>
+<h3 id="for-your-research_1">For Your Research</h3>
+<p><strong>Your environment is part of your method.</strong> Published papers increasingly include a "reproducibility" note or appendix listing software versions. Start the habit now: at the top of every experiment notebook or script, print and log <code>torch.__version__</code>, <code>torch.cuda.is_available()</code>, and the GPU name. Better yet, export your environment once per project with <code>pip freeze &gt; requirements.txt</code> (or <code>conda env export &gt; environment.yml</code>) and commit it with your code. When a reviewer — or your future self — asks "what exactly did you run?", the answer should be a file, not a memory.</p>
+</blockquote>
+<h3 id="a-diagnostic-script-prove-your-install-works">A diagnostic script: prove your install works</h3>
+<p>After installing, don't just check the version — run a script that exercises the whole stack (tensor math, GPU, and a tiny training step). Save this as <code>check_install.py</code> and run it once per machine:</p>
+<pre><code class="language-python">import torch
+
+print(&quot;torch:&quot;, torch.__version__)
+print(&quot;cuda available:&quot;, torch.cuda.is_available())
+if torch.cuda.is_available():
+    print(&quot;gpu:&quot;, torch.cuda.get_device_name(0))
+    print(&quot;capability:&quot;, torch.cuda.get_device_capability(0))
+
+device = torch.device(&quot;cuda&quot; if torch.cuda.is_available() else &quot;cpu&quot;)
+
+# tensor math on the device
+x = torch.randn(1000, 1000, device=device)
+print(&quot;matmul ok:&quot;, (x @ x.T).shape)
+
+# autograd + optimizer smoke test
+w = torch.randn(10, 1, device=device, requires_grad=True)
+opt = torch.optim.AdamW([w], lr=1e-2)
+for _ in range(5):
+    opt.zero_grad()
+    loss = (w ** 2).sum()
+    loss.backward()
+    opt.step()
+print(&quot;train step ok, loss:&quot;, loss.item())
+print(&quot;ALL CHECKS PASSED&quot;)
+</code></pre>
+<p>If this runs clean, your environment can do everything in this book. If it fails, the failure location tells you exactly which layer is broken (import → install problem; CUDA lines → GPU build problem; optimizer lines → deeper issue).</p>
+<h3 id="common-installation-failures-and-fixes">Common installation failures and fixes</h3>
+<ul>
+<li><strong><code>torch.cuda.is_available()</code> is False on a machine with an NVIDIA GPU.</strong> Almost always a CUDA/driver mismatch: the PyTorch build's CUDA version must be ≤ your driver's supported version (<code>nvidia-smi</code> shows the max supported CUDA at top-right). Fix: reinstall using the exact command from pytorch.org for your CUDA version.</li>
+<li><strong><code>pip</code> installs the wrong variant.</strong> The default <code>pip install torch</code> now usually picks correctly, but on some systems it grabs CPU-only while you wanted GPU (or vice versa). Fix: use the explicit <code>--index-url</code> from pytorch.org, and verify with the diagnostic script.</li>
+<li><strong>conda vs pip conflicts.</strong> Mixing conda-installed and pip-installed PyTorch in one environment produces bizarre import errors. Fix: pick one package manager per environment; when in doubt, create a fresh environment (<code>conda create -n torch python=3.11</code> or <code>python -m venv torch-env</code>).</li>
+<li><strong>"No module named torch" in Jupyter/Colab.</strong> The notebook kernel is using a different Python than the one you installed into. Fix: in Colab use <code>!pip install</code> (installs into the notebook's environment); locally, run <code>python -c "import sys; print(sys.executable)"</code> in both the terminal and the notebook and make them match.</li>
+</ul>
+<h3 id="other-platforms-apple-silicon-windows">Other platforms: Apple Silicon, Windows</h3>
+<ul>
+<li><strong>Apple Silicon Macs (M1/M2/M3):</strong> PyTorch supports the MPS backend — GPU acceleration via <code>torch.device("mps")</code>. Install the standard macOS build from pytorch.org, then use <code>"mps"</code> in your device selection (<code>torch.backends.mps.is_available()</code> to check). Most of this book works unchanged; a few exotic ops fall back to CPU automatically.</li>
+<li><strong>Windows:</strong> CPU and CUDA builds work fine; the main gotcha is <code>DataLoader(num_workers &gt; 0)</code> requiring the <code>if __name__ == "__main__":</code> guard in scripts (Chapter 8/10).</li>
+</ul>
+<h3 id="beyond-free-colab-when-you-need-more">Beyond free Colab: when you need more</h3>
+<p>Free Colab is enough for this book, but real projects outgrow it. Know the ladder before you need it:</p>
+<ul>
+<li><strong>Colab Pro/Pro+</strong> — paid tiers with better GPUs (A100s), longer runtimes, and more memory. The cheapest way to rent serious compute by the month.</li>
+<li><strong>Kaggle Notebooks</strong> — free GPU/TPU hours weekly, similar to Colab; a good second free quota when Colab's runs out.</li>
+<li><strong>University clusters</strong> — if your university has one, learn its job scheduler (usually Slurm) early; it's the cheapest "big GPU" most students ever get.</li>
+<li><strong>Cloud spot instances</strong> (AWS/GCP/Azure) — powerful but billed by the minute and operationally heavy; worth it only for large, well-debugged runs.</li>
+</ul>
+<p>Whichever you use, the Chapter 9 + 11 habits (checkpoints to persistent storage, configs, logging) are what make cloud training survivable — a preempted spot instance without checkpoints is money burned.</p>
+<h3 id="disk-and-environment-hygiene">Disk and environment hygiene</h3>
+<p>Two mundane things that bite everyone once:</p>
+<ol>
+<li><strong>Disk space.</strong> Datasets, checkpoints, and logs accumulate fast. On Colab, mount Drive and write <code>runs/</code> there for anything important; locally, keep a <code>runs/</code> git-ignore and clean it monthly. A run you can't find is a run you didn't do.</li>
+<li><strong>One environment per project.</strong> A single global Python with every package becomes unresolvable conflicts within months. <code>python -m venv</code> or <code>conda create -n &lt;project&gt;</code> per project, with its own <code>requirements.txt</code> — Chapter 11's layout assumes this.</li>
+<li><strong>Reinstall PyTorch deliberately.</strong> When upgrading, uninstall first (<code>pip uninstall torch torchvision</code>) rather than layering installs — mixed-version leftovers are a classic source of phantom import errors that waste an afternoon.</li>
+</ol>
+<h3 id="colab-survival-drive-timeouts-and-keeping-your-work">Colab survival: Drive, timeouts, and keeping your work</h3>
+<p>Colab's two harshest realities are the idle timeout (~90 minutes) and the 12-hour runtime limit — either can vaporize unsaved work. The defense is one cell at the top of every important notebook:</p>
+<pre><code class="language-python">from google.colab import drive
+drive.mount('/content/drive')
+
+import os
+WORK = &quot;/content/drive/MyDrive/pytorch-book&quot;
+os.makedirs(f&quot;{WORK}/checkpoints&quot;, exist_ok=True)
+os.makedirs(f&quot;{WORK}/runs&quot;, exist_ok=True)
+print(&quot;work dir:&quot;, WORK)
+</code></pre>
+<p>Then point all saves at <code>WORK</code>: checkpoints, metrics CSVs, configs. The Chapter 9 <code>last.pt</code> pattern matters doubly here — set it to save every epoch into Drive, so a disconnect costs you at most one epoch. Two more Colab habits: (1) <em>Runtime → Restart and run all</em> before trusting any result (out-of-order cell execution is a classic source of "it worked yesterday" mysteries); (2) keep a <code>notes.md</code> in the Drive folder logging what each notebook run was for — Colab notebooks proliferate and their names lie.</p>
+<h3 id="key-takeaways_1">Key Takeaways</h3>
+<ol>
+<li><strong>Start with Google Colab</strong> if you lack a GPU: free, pre-installed PyTorch, GPU enabled in two clicks. Save important files to Drive.</li>
+<li>On your own machine, use the <strong>official installer at pytorch.org</strong> to get the right CPU/CUDA build — do not guess the command.</li>
+<li>CPU vs. GPU changes almost no code: pick a <code>device</code> once, move model and data with <code>.to(device)</code>, and keep them on the same device.</li>
+<li>GPU memory is your main constraint; the first fix for "out of memory" is a smaller batch size.</li>
+<li><strong>Record your environment</strong> (PyTorch version, CUDA, GPU) with every experiment — it is part of reproducible research.</li>
+</ol>
+<hr />
+<h2 id="chapter-3-tensors-the-core-data-structure">Chapter 3: Tensors — The Core Data Structure</h2>
+<h3 id="what-a-tensor-is-and-isnt">What a tensor is (and isn't)</h3>
+<p>A <strong>tensor</strong> is PyTorch's fundamental object: a multi-dimensional array of numbers. If you know NumPy, you already understand 90% of it — a PyTorch tensor is like a NumPy array with two superpowers: it can live on a GPU, and it can track operations for automatic differentiation (Chapter 4).</p>
+<p>The word "tensor" sounds intimidating, but the idea is simple. You already know the ranks:</p>
+<ul>
+<li>A <strong>scalar</strong> (single number, e.g., a loss value) is a 0-dimensional tensor.</li>
+<li>A <strong>vector</strong> (a list of numbers, e.g., one data sample's features) is a 1-dimensional tensor.</li>
+<li>A <strong>matrix</strong> (a table of numbers, e.g., a batch of samples) is a 2-dimensional tensor.</li>
+<li>Anything with 3+ dimensions — an image (height × width × color channels), a batch of images, a batch of sentences — is a higher-dimensional tensor.</li>
+</ul>
+<p><img alt="Tensor shapes: scalar cube, matrix grid, and batched grids illustrating 0D to 4D tensors" src="book-11-fig1-tensors.webp" /></p>
+<p>In deep learning, nearly everything is a tensor: your input data, the model's weights, the gradients, the outputs. Learning to think in tensors — and especially in <strong>shapes</strong> — is the single most transferable skill in this book. Most PyTorch errors are shape errors, and most shape errors come from not tracking what each dimension means.</p>
+<h3 id="creating-tensors">Creating tensors</h3>
+<pre><code class="language-python">import torch
+
+# From Python data
+t1 = torch.tensor([1.0, 2.0, 3.0])                 # 1-D, shape (3,)
+t2 = torch.tensor([[1, 2], [3, 4]])                # 2-D, shape (2, 2)
+
+# Standard initializations
+z = torch.zeros(2, 3)        # all zeros, shape (2, 3)
+o = torch.ones(2, 3)         # all ones
+r = torch.rand(2, 3)         # uniform random in [0, 1)
+rn = torch.randn(2, 3)       # standard normal (mean 0, std 1) — the workhorse
+eye = torch.eye(3)           # 3x3 identity matrix
+seq = torch.arange(0, 10, 2) # like Python range: [0, 2, 4, 6, 8]
+</code></pre>
+<p>Two creation functions deserve special attention because they appear in almost every research script:</p>
+<ul>
+<li><strong><code>torch.randn(...)</code></strong> — random numbers from a standard normal distribution. This is how weights are initialized (Chapter 5) and how noise is sampled in generative models.</li>
+<li><strong><code>torch.zeros(...)</code> / <code>torch.ones(...)</code></strong> — how you pre-allocate accumulators, masks, and counters.</li>
+</ul>
+<p>Every tensor has three attributes you should check constantly while learning:</p>
+<pre><code class="language-python">x = torch.randn(32, 10)
+print(x.shape)   # torch.Size([32, 10]) — the dimensions
+print(x.dtype)   # torch.float32 — the number type
+print(x.device)  # cpu (or cuda:0) — where it lives
+</code></pre>
+<p><strong><code>dtype</code> matters more than beginners expect.</strong> The default floating-point type is <code>float32</code> — the standard for deep learning (a good balance of precision and speed/memory). Common pitfalls: creating a tensor from Python integers gives <code>int64</code>, and mixing <code>int64</code> with <code>float32</code> in an operation raises an error. When in doubt, create floats explicitly (<code>torch.tensor([1.0, 2.0])</code>) or convert with <code>.float()</code>. Model weights are <code>float32</code>; labels for classification are <code>int64</code> (more on this in Chapter 6 — it is a deliberate convention, not an accident).</p>
+<h3 id="indexing-and-slicing">Indexing and slicing</h3>
+<p>Tensor indexing works like NumPy's, and you will use it constantly to inspect data and build masks:</p>
+<pre><code class="language-python">x = torch.arange(12).reshape(3, 4)
+# tensor([[ 0,  1,  2,  3],
+#         [ 4,  5,  6,  7],
+#         [ 8,  9, 10, 11]])
+
+print(x[0])        # first row: tensor([0, 1, 2, 3])
+print(x[:, 1])     # second column: tensor([1, 5, 9])
+print(x[1:3, :2])  # rows 1-2, cols 0-1
+print(x[x &gt; 5])    # boolean mask: tensor([ 6,  7,  8,  9, 10, 11])
+</code></pre>
+<p>Boolean masking (<code>x[x &gt; 5]</code>) is worth practicing: it is how you filter predictions, select hard examples, and implement many research ideas (like focusing loss on misclassified samples) in one line.</p>
+<h3 id="shape-manipulation-the-daily-bread">Shape manipulation: the daily bread</h3>
+<p>Reshaping tensors is something you will do in nearly every model. The key operations:</p>
+<pre><code class="language-python">x = torch.arange(12)            # shape (12,)
+m = x.reshape(3, 4)             # shape (3, 4) — same data, new shape
+m2 = x.view(3, 4)               # like reshape, but requires contiguous memory
+t = m.T                         # transpose: shape (4, 3)
+flat = m.reshape(-1)            # -1 means &quot;infer this dimension&quot;: shape (12,)
+batched = x.reshape(2, 2, 3)    # shape (2, 2, 3)
+</code></pre>
+<p><strong><code>reshape</code> vs <code>view</code>:</strong> both change shape without copying data when possible. <code>view</code> fails if the tensor's memory layout doesn't allow it; <code>reshape</code> falls back to copying. Rule of thumb: use <code>reshape</code> unless you have a reason to demand no-copy (<code>view</code>), and you will rarely go wrong.</p>
+<p>Three more shape tools that appear everywhere in real code:</p>
+<pre><code class="language-python">x = torch.randn(32, 10)          # a batch of 32 samples, 10 features each
+x2 = x.unsqueeze(0)              # add a dim at front: (1, 32, 10)
+x3 = x.unsqueeze(-1)             # add a dim at end: (32, 10, 1)
+back = x3.squeeze(-1)            # remove size-1 dims: (32, 10)
+cat = torch.cat([x, x], dim=0)   # concatenate: (64, 10)
+stack = torch.stack([x, x])      # stack as new dim: (2, 32, 10)
+</code></pre>
+<p>Learn the difference between <code>cat</code> and <code>stack</code> cold: <code>cat</code> glues along an <em>existing</em> dimension (two batches become one bigger batch), <code>stack</code> creates a <em>new</em> dimension (a list of batches becomes one batched tensor). Confusing them is a classic shape bug.</p>
+<h3 id="broadcasting-the-silent-helper-and-silent-footgun">Broadcasting: the silent helper (and silent footgun)</h3>
+<p><strong>Broadcasting</strong> is PyTorch's rule for operating on tensors of different shapes: dimensions are aligned from the right, and any dimension of size 1 (or a missing dimension) is stretched to match. Examples:</p>
+<pre><code class="language-python">a = torch.ones(3, 4)
+b = torch.ones(4)        # shape (4,) aligns with last dim -&gt; result (3, 4)
+c = a + b                # each row of a gets b added
+
+m = torch.ones(3, 1)
+n = torch.ones(1, 4)
+print((m + n).shape)     # (3, 4) — both stretched
+</code></pre>
+<p>Broadcasting is why you can write <code>x - mean</code> to normalize a whole batch by one mean vector, or add a bias vector to every row of a batch. It is elegant — and it is also the source of bugs where shapes <em>almost</em> match and PyTorch silently does something you didn't intend. The defense is a habit: <strong>whenever a result looks wrong, print shapes first</strong>. A one-line <code>print(x.shape)</code> has solved more deep learning bugs than any debugger.</p>
+<h3 id="essential-operations">Essential operations</h3>
+<p>Element-wise ops work as you'd expect (<code>+</code>, <code>-</code>, <code>*</code>, <code>/</code>, <code>**</code>, comparisons). The two matrix operations to never confuse:</p>
+<pre><code class="language-python">a = torch.randn(3, 4)
+b = torch.randn(4, 5)
+
+elem = a * a              # element-wise: (3, 4)
+mat = a @ b               # matrix multiplication: (3, 5)
+mat2 = torch.matmul(a, b) # same as @
+</code></pre>
+<p><code>@</code> is matrix multiplication; <code>*</code> is element-wise. A neural network layer is essentially <code>@</code> plus a bias — so this distinction <em>is</em> deep learning arithmetic.</p>
+<p>Reductions collapse dimensions and are how losses and metrics are computed:</p>
+<pre><code class="language-python">x = torch.randn(32, 10)
+print(x.sum())            # single number: sum of everything
+print(x.mean(dim=0).shape) # (10,) — mean over the batch: per-feature means
+print(x.max(dim=1))       # values and indices of max per row
+print(x.argmax(dim=1).shape) # (32,) — predicted class per sample (classification!)
+</code></pre>
+<p><code>argmax(dim=1)</code> deserves a mental bookmark: "for each sample in the batch, which class scored highest" is exactly how you turn model outputs into predictions (Chapter 7).</p>
+<h3 id="moving-between-devices-and-the-numpy-bridge">Moving between devices, and the NumPy bridge</h3>
+<pre><code class="language-python">x = torch.randn(100, 50)
+if torch.cuda.is_available():
+    x = x.to(&quot;cuda&quot;)        # or x.cuda()
+    y = x @ x.T             # runs on GPU
+    x = x.to(&quot;cpu&quot;)         # or x.cpu()
+
+# NumPy interop (CPU tensors only) — shares memory, no copy!
+import numpy as np
+arr = np.array([1.0, 2.0, 3.0])
+t = torch.from_numpy(arr)   # tensor shares memory with arr
+back = t.numpy()            # back to NumPy, also shared
+</code></pre>
+<p>The memory-sharing is a double-edged sword: modifying one modifies the other. It is efficient (no copies), but be deliberate about it. Also note: <code>.numpy()</code> only works on CPU tensors — move to CPU first.</p>
+<h3 id="worked-example-normalizing-a-batch-the-tensor-way">Worked example: normalizing a batch, the tensor way</h3>
+<p>Here is a realistic mini-task — standardizing features (zero mean, unit variance), written purely with tensor ops:</p>
+<pre><code class="language-python">torch.manual_seed(0)
+data = torch.randn(1000, 5) * 10 + 3   # 1000 samples, 5 features, arbitrary scale
+
+mean = data.mean(dim=0)                # (5,) — per-feature mean
+std = data.std(dim=0)                  # (5,) — per-feature std
+normalized = (data - mean) / std       # broadcasting over the batch dim
+
+print(normalized.mean(dim=0))  # ≈ [0, 0, 0, 0, 0]
+print(normalized.std(dim=0))   # ≈ [1, 1, 1, 1, 1]
+</code></pre>
+<p>Three lines, no loops. This "think in whole tensors, not loops" style is the core performance habit of PyTorch: loops over samples in Python are slow; tensor ops run in optimized C++/CUDA. Whenever you catch yourself writing <code>for i in range(batch_size)</code>, stop and look for the tensor op — it almost always exists.</p>
+<blockquote>
+<h3 id="for-your-research_2">For Your Research</h3>
+<p><strong>Shape discipline is paper discipline.</strong> Every tensor in your experiment has a meaning per dimension: <code>(batch, channels, height, width)</code> for images, <code>(batch, sequence, features)</code> for sequences. Write these conventions in a comment at the top of your data pipeline and model — e.g., <code># x: (B, C, H, W)</code>. Reviewers and collaborators read shape conventions like notation in a math paper; inconsistent or undocumented shapes are the code equivalent of undefined symbols. When you later write your paper's method section, these shape annotations become your equations' dimensions almost verbatim.</p>
+</blockquote>
+<h3 id="memory-layout-why-view-sometimes-fails">Memory layout: why .view() sometimes fails</h3>
+<p>Tensors have a hidden property: <strong>memory layout</strong> — the order elements are stored in. A freshly created <code>(3, 4)</code> tensor stores its 12 numbers row by row (row-major, "contiguous"). <code>reshape</code> and <code>view</code> only avoid copying when the new shape is compatible with that layout. Transposing scrambles the layout:</p>
+<pre><code class="language-python">x = torch.arange(12).reshape(3, 4)
+print(x.is_contiguous())        # True
+t = x.T
+print(t.is_contiguous())        # False — columns are now strided
+# t.view(12)                    # RuntimeError: view size is not compatible
+print(t.reshape(12).shape)      # (12,) — reshape copies silently and works
+print(t.contiguous().view(12).shape)  # (12,) — explicit copy, then view works
+</code></pre>
+<p>Practical rule: use <code>reshape</code> by default (it does the right thing either way). Reach for <code>view</code> only when you specifically need the no-copy guarantee, and call <code>.contiguous()</code> first when a <code>view</code> fails after a transpose or permute. This is one of those errors that looks terrifying ("view size is not compatible with input tensor's size and stride") but has a one-word fix once you understand layout.</p>
+<h3 id="in-place-operations-speed-with-strings-attached">In-place operations: speed with strings attached</h3>
+<p>Appending <code>_</code> to an op makes it in-place (<code>relu_()</code>, <code>add_()</code>, <code>mul_()</code>), modifying the tensor instead of allocating a new one. This saves memory — meaningful for giant models — but has two costs: (1) it <strong>breaks autograd</strong> if the tensor is needed for gradient computation (Chapter 10, Error 8), and (2) it makes debugging harder because values are destroyed. Guidance: never use in-place ops while developing; consider them only as a late optimization for memory-bound models, and never on tensors that require gradients.</p>
+<h3 id="advanced-indexing-gather-masked-fill-where">Advanced indexing: gather, masked fill, where</h3>
+<p>Three more indexing tools that appear constantly in research code:</p>
+<pre><code class="language-python">x = torch.randn(4, 5)
+
+# torch.where: element-wise if-else — enormously useful
+y = torch.where(x &gt; 0, x, torch.zeros_like(x))  # = ReLU, written manually
+
+# masked_fill: set masked positions to a value (attention mechanisms live on this)
+mask = torch.tensor([True, False, True, False, True])
+row = torch.randn(5)
+print(row.masked_fill(mask, float(&quot;-inf&quot;)))  # masked positions become -inf
+
+# gather: pick one element per row according to indices (used in many losses)
+logits = torch.randn(4, 10)
+labels = torch.tensor([3, 0, 9, 1])
+picked = logits.gather(1, labels.unsqueeze(1))  # shape (4, 1): the logit of the true class
+</code></pre>
+<p><code>gather</code> deserves a second look: "for each sample, get the score of its true class" is the inner operation of cross-entropy loss itself. When you read advanced loss implementations, you'll find <code>gather</code> doing the precise selection work.</p>
+<h3 id="a-note-on-precision-float32-vs-float16">A note on precision: float32 vs float16</h3>
+<p>Deep learning overwhelmingly uses <code>float32</code> (the default). <code>float64</code> doubles memory for no accuracy benefit in almost all cases — don't use it. <code>float16</code>/<code>bfloat16</code> (half precision) halve memory and speed up modern GPUs, but need care (loss scaling) — that's Chapter 12's mixed-precision topic. For this book: stay in <code>float32</code> unless you have a measured reason to leave.</p>
+<h3 id="key-takeaways_2">Key Takeaways</h3>
+<ol>
+<li>A tensor is a multi-dimensional array with GPU support and gradient tracking — the universal currency of PyTorch.</li>
+<li>Always know a tensor's <strong><code>shape</code>, <code>dtype</code>, and <code>device</code></strong>; print them whenever something looks wrong.</li>
+<li><code>reshape</code>/<code>view</code>, <code>unsqueeze</code>/<code>squeeze</code>, <code>cat</code>/<code>stack</code> are your daily shape tools — learn <code>cat</code> vs <code>stack</code> precisely.</li>
+<li><strong>Broadcasting</strong> aligns shapes from the right and stretches size-1 dims: powerful for batch ops, dangerous when shapes <em>almost</em> match.</li>
+<li><code>@</code> is matrix multiplication, <code>*</code> is element-wise — never confuse them; think in whole-tensor ops, not Python loops.</li>
+<li>Tensors bridge to NumPy with shared memory (CPU only), and move between devices with <code>.to(device)</code>.</li>
+</ol>
+<hr />
+<h2 id="chapter-4-autograd-automatic-differentiation-explained-gently">Chapter 4: Autograd — Automatic Differentiation Explained Gently</h2>
+<h3 id="the-problem-autograd-solves">The problem autograd solves</h3>
+<p>Training a neural network means adjusting millions of numbers (weights) to make the loss go down. To know <em>how</em> to adjust each weight, you need the <strong>gradient</strong>: how much would the loss change if this weight changed a tiny bit? Computing gradients for millions of weights by hand is impossible; computing them by finite differences (nudge each weight, re-run, measure) would take millions of forward passes.</p>
+<p><strong>Autograd</strong> — automatic differentiation — is PyTorch's solution. You write the forward computation normally, and PyTorch silently records every operation in a <strong>computation graph</strong>. When you call <code>.backward()</code>, it walks that graph in reverse, applying the chain rule from calculus, and fills in every gradient in a single pass. One forward pass, one backward pass, all gradients. This is backpropagation, automated.</p>
+<p>The beautiful part: you never write derivative code. You only write the forward math — the thing you understand — and the framework handles the calculus.</p>
+<p><img alt="Computation graph: nodes and flowing gradients showing forward pass and backward gradient flow" src="book-11-fig2-autograd.webp" /></p>
+<h3 id="the-minimal-example">The minimal example</h3>
+<pre><code class="language-python">import torch
+
+x = torch.tensor(2.0, requires_grad=True)  # &quot;track operations on x&quot;
+y = x ** 2 + 3 * x + 1                     # y = x² + 3x + 1; graph recorded
+print(y)  # tensor(11., grad_fn=&lt;AddBackward0&gt;)
+
+y.backward()      # compute dy/dx via chain rule
+print(x.grad)     # tensor(7.) — because dy/dx = 2x + 3 = 7 at x=2
+</code></pre>
+<p>Three things happened:
+1. <code>requires_grad=True</code> told PyTorch to record operations involving <code>x</code>.
+2. Computing <code>y</code> built a graph of operations (<code>pow</code>, <code>mul</code>, <code>add</code>) behind the scenes — note <code>grad_fn</code> in the printout, which is the graph node.
+3. <code>y.backward()</code> traversed the graph backward, computing the gradient of <code>y</code> with respect to <code>x</code> and storing it in <code>x.grad</code>.</p>
+<p>Check the math: y = x² + 3x + 1, so dy/dx = 2x + 3. At x = 2: 4 + 3 = 7. ✓ The framework did calculus correctly, and it will do it correctly for a graph with a million nodes too.</p>
+<h3 id="gradients-of-vectors-backward-needs-a-scalar">Gradients of vectors: backward needs a scalar</h3>
+<p><code>.backward()</code> computes gradients of a <strong>scalar</strong> output. If your output is a vector, you must reduce it to a scalar first (usually with <code>.sum()</code>), or pass explicit gradient weights. In practice this is never a problem: <strong>loss functions always produce a scalar</strong> (one number summarizing "how wrong"), so you always call <code>loss.backward()</code>.</p>
+<pre><code class="language-python">x = torch.tensor([1.0, 2.0, 3.0], requires_grad=True)
+y = x ** 2
+# y.backward()          # ERROR: y is not a scalar
+y.sum().backward()      # fine: gradient of sum(x²)
+print(x.grad)           # tensor([2., 4., 6.]) — d(x²)/dx = 2x
+</code></pre>
+<h3 id="the-computation-graph-is-rebuilt-every-time-dynamic">The computation graph is rebuilt every time (dynamic!)</h3>
+<p>This is where Chapter 1's "dynamic graph" pays off. The graph is created fresh on each forward pass, so it can depend on data, loops, and conditions:</p>
+<pre><code class="language-python">x = torch.tensor(2.0, requires_grad=True)
+y = x
+for _ in range(3):
+    y = y * x + 1      # loop unrolled into the graph, 3 iterations
+y.backward()
+print(x.grad)  # correct gradient through the loop — try verifying by hand!
+</code></pre>
+<p>Try doing that with a static graph framework's old API — you would be fighting the framework. In PyTorch it is just Python. This dynamic nature is exactly what lets researchers invent architectures with data-dependent control flow (like attention mechanisms that loop over variable-length sequences).</p>
+<p>You can inspect the graph if you're curious — each tensor with a <code>grad_fn</code> points to the operation that created it, which points to its inputs:</p>
+<pre><code class="language-python">x = torch.tensor(2.0, requires_grad=True)
+y = x ** 2
+z = y + 1
+print(z.grad_fn)            # &lt;AddBackward0&gt;
+print(z.grad_fn.next_functions)  # shows the PowBackward node feeding it
+</code></pre>
+<p>You will rarely inspect graphs manually, but knowing they exist — and are rebuilt per forward pass — explains several behaviors below.</p>
+<h3 id="gradient-accumulation-the-1-beginner-trap">Gradient accumulation: the #1 beginner trap</h3>
+<p><strong>Gradients accumulate.</strong> Calling <code>.backward()</code> <em>adds</em> to <code>.grad</code>; it does not overwrite. This is deliberate (it enables training on large effective batches by accumulating over mini-batches), but it means in a training loop you must zero gradients each step:</p>
+<pre><code class="language-python">x = torch.tensor(2.0, requires_grad=True)
+for step in range(3):
+    x.grad = None            # or optimizer.zero_grad() in real code
+    y = x ** 2
+    y.backward()
+    print(f&quot;step {step}: grad = {x.grad.item()}&quot;)  # 4.0 every time
+</code></pre>
+<p>Without the zeroing line, you'd see 4.0, 8.0, 12.0 — the classic "my loss explodes / behaves weirdly" bug. Burn this into memory: <strong>zero grads, forward, backward, step</strong> — the four-beat rhythm of every training loop (Chapter 7).</p>
+<p>(In modern code you will call <code>optimizer.zero_grad()</code>, which does exactly this for all model parameters.)</p>
+<h3 id="controlling-tracking-no_grad-and-detach">Controlling tracking: no_grad and detach</h3>
+<p>Not every computation needs gradients. During <strong>evaluation</strong> (measuring accuracy on test data), tracking gradients wastes memory and time. Two tools:</p>
+<pre><code class="language-python">x = torch.tensor(2.0, requires_grad=True)
+
+with torch.no_grad():          # nothing inside is tracked
+    y = x ** 2
+print(y.requires_grad)         # False
+
+z = (x ** 2).detach()          # detach: cut this tensor out of the graph
+print(z.requires_grad)         # False
+</code></pre>
+<ul>
+<li><strong><code>torch.no_grad()</code></strong> — a context manager: "don't build graphs in here." Use it around all evaluation/inference code.</li>
+<li><strong><code>.detach()</code></strong> — returns a tensor sharing the same data but cut off from the graph. Use it when you need the <em>values</em> (for logging, plotting, metrics) without the gradients.</li>
+</ul>
+<p>A subtle one: <code>torch.no_grad()</code> is also how you do manual weight updates safely (otherwise the update itself gets tracked and the graph grows forever — a real memory-leak bug).</p>
+<h3 id="requires_grad-on-parameters-and-leaf-nodes">requires_grad on parameters, and leaf nodes</h3>
+<p>In a neural network, you set <code>requires_grad=True</code> on the <strong>weights</strong> (the things you want to learn), not on the input data:</p>
+<pre><code class="language-python">w = torch.randn(3, requires_grad=True)   # weights: learn these
+b = torch.tensor(0.0, requires_grad=True)
+x = torch.tensor([1.0, 2.0, 3.0])        # data: no grad needed
+
+pred = (w * x).sum() + b
+loss = (pred - 10.0) ** 2
+loss.backward()
+print(w.grad, b.grad)  # gradients for w and b; x.grad is None
+</code></pre>
+<p>Note <code>x.grad</code> is <code>None</code> — PyTorch only accumulates gradients into <strong>leaf</strong> tensors with <code>requires_grad=True</code> (tensors you created directly, not results of operations). Intermediate values' gradients are computed during the backward pass but discarded unless you ask to keep them (<code>tensor.retain_grad()</code> — occasionally useful when debugging).</p>
+<h3 id="a-complete-worked-example-fitting-a-line-by-hand">A complete worked example: fitting a line by hand</h3>
+<p>Let's tie it together — linear regression with explicit autograd, no <code>nn.Module</code> yet (that's Chapter 5). This is the smallest possible "training":</p>
+<pre><code class="language-python">import torch
+
+torch.manual_seed(0)
+# True relationship: y = 3x + 2, plus noise
+x = torch.rand(100, 1) * 10
+y = 3 * x + 2 + torch.randn(100, 1)
+
+w = torch.randn(1, requires_grad=True)
+b = torch.zeros(1, requires_grad=True)
+lr = 0.01
+
+for epoch in range(200):
+    w.grad = None; b.grad = None     # 1. zero grads
+    pred = w * x + b                 # 2. forward
+    loss = ((pred - y) ** 2).mean()  # 3. scalar loss (MSE)
+    loss.backward()                  # 4. backward: gradients into w.grad, b.grad
+    with torch.no_grad():            # 5. update weights (no tracking!)
+        w -= lr * w.grad
+        b -= lr * b.grad
+
+print(f&quot;learned: w={w.item():.3f}, b={b.item():.3f}&quot;)  # ≈ w=3.0, b=2.0
+print(f&quot;final loss: {loss.item():.4f}&quot;)
+</code></pre>
+<p>Run it: <code>w</code> converges to ~3 and <code>b</code> to ~2. You just did machine learning with five lines of loop. Every training loop in this book — and in published research — is this same pattern with bigger models and better tooling: <strong>zero grads → forward → loss → backward → step</strong>. When training code confuses you later, come back to this example and find the five steps.</p>
+<h3 id="what-autograd-cannot-do-honest-limits">What autograd cannot do (honest limits)</h3>
+<ul>
+<li>It differentiates through the operations you ran. Non-differentiable ops (like <code>argmax</code>, or converting to a Python int mid-graph) break the chain — gradients won't flow through them. (

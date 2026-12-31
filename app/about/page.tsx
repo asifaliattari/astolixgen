@@ -5,6 +5,17 @@ import Reveal from "@/components/Reveal";
 import { founder, values, company, team } from "@/lib/data";
 
 export const metadata: Metadata = {
+  openGraph: {
+    title: "About | AstolixGen",
+    description: "About AstolixGen — an AI, automation and digital solutions company founded by Asif Ali in Karachi, Pakistan. Practical intelligent systems, honest scoping, clean code.",
+    url: "https://astolixgen.com/about",
+  },
+  twitter: {
+    card: "summary",
+    title: "About | AstolixGen",
+    description: "About AstolixGen — an AI, automation and digital solutions company founded by Asif Ali in Karachi, Pakistan. Practical intelligent systems, honest scoping, clean code.",
+  },
+  alternates: { canonical: "https://astolixgen.com/about" },
   title: "About",
   description:
     "About AstolixGen — an AI, automation and digital solutions company founded by Asif Ali in Karachi, Pakistan. Practical intelligent systems, honest scoping, clean code.",
@@ -152,7 +163,7 @@ export default function AboutPage() {
           title="Co-Founders"
           description="The team building AstolixGen together."
         />
-        <div className="mx-auto mt-10 grid max-w-3xl gap-5 sm:grid-cols-3">
+        <div className="mx-auto mt-10 grid max-w-5xl gap-5 sm:grid-cols-2 lg:grid-cols-4">
           {team
             .filter((m) => m.slug !== "asif-ali")
             .map((m, i) => (
@@ -161,9 +172,17 @@ export default function AboutPage() {
                   href={`/team/${m.slug}`}
                   className="card-border block rounded-2xl p-6 text-center transition-colors hover:border-accent/50"
                 >
-                  <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-r from-accent to-viol font-display text-lg font-bold text-ink">
-                    {m.initials}
-                  </div>
+                  {"photo" in m && m.photo ? (
+                    <img
+                      src={m.photo}
+                      alt={m.name}
+                      className="mx-auto h-12 w-12 rounded-full object-cover"
+                    />
+                  ) : (
+                    <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-r from-accent to-viol font-display text-lg font-bold text-ink">
+                      {m.initials}
+                    </div>
+                  )}
                   <h3 className="mt-4 font-display text-lg font-semibold text-white">{m.name}</h3>
                   <p className="mt-1 text-sm text-slate-400">{m.role.replace(", AstolixGen", "")}</p>
                   <p className="mt-3 text-xs font-medium text-accent">View profile →</p>
@@ -171,6 +190,29 @@ export default function AboutPage() {
               </Reveal>
             ))}
         </div>
+      </section>
+
+      {/* How we publish */}
+      <section className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
+        <Reveal>
+          <div className="card-border mx-auto max-w-3xl rounded-2xl p-6 text-center sm:p-8">
+            <h2 className="font-display text-2xl font-bold text-white">How we publish</h2>
+            <p className="mx-auto mt-3 max-w-xl leading-relaxed text-slate-400">
+              Our articles and books are written by the AstolixGen team,
+              checked against their sources before publication, and corrected
+              in the open when we get something wrong.
+            </p>
+            <Link
+              href="/editorial-policy"
+              className="mt-5 inline-flex items-center text-sm font-medium text-accent hover:text-white"
+            >
+              Read our Editorial Policy
+              <svg className="ml-1.5 h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M5 12h14M13 6l6 6-6 6" />
+              </svg>
+            </Link>
+          </div>
+        </Reveal>
       </section>
 
       {/* CTA */}

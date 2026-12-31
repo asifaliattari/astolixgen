@@ -1,0 +1,255 @@
+<h2 id="mqtt-messaging-for-iot">MQTT: Messaging for IoT</h2>
+<p><strong>Concise guide 1 of 10 — AstolixGen Learning Series</strong>
+<em>For researcher and publication students</em></p>
+<p><img alt="Book cover" src="/learn/images/media-generation-book-31-mqtt-cover-0-e064ad0c-7d9f-40b6-aacd-6067cc2e2dc5.webp" /></p>
+<hr />
+<h2 id="about-this-book">About This Guide</h2>
+<p>MQTT (Message Queuing Telemetry Transport) is the dominant messaging protocol for the Internet of Things. This guide takes you from first principles to research-grade understanding: how MQTT works, how to design topic structures, how quality of service affects reliability and energy, how to secure deployments, and how to use MQTT as the backbone of an IoT research study you can publish.</p>
+<p><strong>Learning objectives:</strong>
+- Explain the publish/subscribe model and why it fits IoT
+- Design topic hierarchies and use wildcards correctly
+- Select the right QoS level for reliability vs. cost trade-offs
+- Configure retained messages, last will, and session persistence
+- Secure MQTT with authentication, authorization, and TLS
+- Compare MQTT with CoAP, AMQP, and HTTP for research justification
+- Design and evaluate an MQTT-based experiment for publication</p>
+<hr />
+<h2 id="chapter-1-what-is-mqtt-and-why-iot-needs-it">Chapter 1: What Is MQTT and Why IoT Needs It</h2>
+<p>MQTT is a lightweight messaging protocol designed for constrained devices and unreliable networks. It was created in 1999 by Andy Stanford-Clark (IBM) and Arlen Nipper (Arcom) for monitoring oil pipelines over satellite links — a setting with tiny bandwidth, high latency, and frequent disconnections. Those same constraints describe most IoT deployments today: battery-powered sensors, cellular or LoRa links, and devices that sleep most of the time.</p>
+<p>The core problem MQTT solves is this: how do thousands of small devices exchange small messages reliably without each device maintaining expensive direct connections to every other device? The answer is a brokered publish/subscribe architecture with a minimal wire protocol. An MQTT packet header can be as small as 2 bytes. Compare that with HTTP, where headers alone often exceed a kilobyte. On a battery-powered sensor sending a temperature reading every minute, that difference decides whether the battery lasts months or weeks.</p>
+<p>MQTT became an OASIS standard (v3.1.1) in 2014 and an ISO standard (ISO/IEC 20922:2016) in 2016. Version 5.0, published by OASIS in 2019, added richer features while keeping backward-compatible design principles. For researchers, this standardization matters: you can cite the standard itself, compare implementations against a fixed specification, and be confident the protocol will still be relevant when your paper is read years later.</p>
+<p><strong>Example:</strong> A smart agriculture deployment has 200 soil-moisture sensors. Each sensor publishes a 20-byte reading every 10 minutes to a central broker. With MQTT, each transmission costs roughly 25–30 bytes on the wire. With HTTP, the same reading would cost 500+ bytes in headers. Over a year, the MQTT deployment transmits roughly 15 MB total; the HTTP equivalent would exceed 250 MB — a decisive difference on metered cellular links.</p>
+<p><strong>For your research:</strong> When you justify MQTT in a paper, cite the bandwidth and energy argument quantitatively. Measure or estimate bytes-per-message for your setup and compare against HTTP. Reviewers in IoT venues expect this justification.</p>
+<p><strong>Key takeaway:</strong> MQTT is a minimal, brokered, publish/subscribe protocol standardized by OASIS and ISO — the default choice for constrained IoT messaging.</p>
+<hr />
+<h2 id="chapter-2-publishsubscribe-vs-requestresponse">Chapter 2: Publish/Subscribe vs Request/Response</h2>
+<p>In the request/response model (HTTP), a client asks a server for data and waits for an answer. The client must know the server's address, both must be online at the same time, and the interaction is one-to-one. In publish/subscribe, publishers send messages to topics on a broker, and subscribers receive messages for topics they subscribed to. Publishers and subscribers never contact each other directly; they may not even exist at the same time.</p>
+<p>This decoupling has three dimensions. Space decoupling: publishers don't know subscribers. Time decoupling: a subscriber can receive a message published while it was offline (with persistent sessions). Synchronization decoupling: neither side blocks waiting for the other. For IoT, where devices sleep, roam, and fail, this decoupling is not a luxury — it is the only sane architecture.</p>
+<p>Consider a building with 50 air-quality sensors and 5 dashboard displays. With request/response, each display would poll 50 sensors — 250 connections, most returning "no new data." With publish/subscribe, each sensor publishes once to its topic; the broker fans the message out to whoever subscribed. Adding a sixth display requires zero changes to the sensors. This many-to-many fan-out with zero reconfiguration is why pub/sub dominates IoT.</p>
+<p><strong>Example:</strong> A student project first used HTTP polling: 10 sensors × 1 request/5 seconds = 172,800 requests/day, mostly wasted. Switching to MQTT publish/subscribe cut traffic by 95% and let the sensors sleep between readings, doubling battery life.</p>
+<p><strong>For your research:</strong> The pub/sub vs request/response comparison is a standard related-work discussion. Frame your contribution as exploiting decoupling (e.g., "our design leverages time decoupling to support duty-cycled sensors").</p>
+<p><strong>Key takeaway:</strong> Publish/subscribe decouples publishers from subscribers in space, time, and synchronization — the architectural reason MQTT fits IoT.</p>
+<hr />
+<h2 id="chapter-3-mqtt-architecture-brokers-clients-topics">Chapter 3: MQTT Architecture — Brokers, Clients, Topics</h2>
+<p>An MQTT system has three roles. The <strong>broker</strong> is the central server that receives all messages and routes them to subscribed clients. The <strong>publisher</strong> (client) sends messages to topics. The <strong>subscriber</strong> (client) registers interest in topics and receives matching messages. A single device is usually both publisher and subscriber.</p>
+<p>The <strong>topic</strong> is a UTF-8 string with levels separated by slashes, e.g., <code>campus/building-a/room-101/temperature</code>. Topics are not pre-configured; they come into existence when first used. The broker matches published topics against subscriptions using exact match plus two wildcards: <code>+</code> (single level) and <code>#</code> (multi-level, must be last). Subscribing to <code>campus/+/room-101/temperature</code> gets that room's temperature in every building; <code>campus/#</code> gets everything under campus.</p>
+<p>The <strong>broker</strong> is the scalability chokepoint and the research playground. Popular open-source brokers include Mosquitto (lightweight, single-node), EMQX (clustered, millions of connections), and HiveMQ. Broker choice affects your experiments: Mosquitto is ideal for controlled lab studies, while EMQX lets you study clustering and load balancing. For a paper, always name the broker and version — results are not broker-independent.</p>
+<p><strong>Example topic hierarchy for a campus deployment:</strong></p>
+<pre><code>campus/building-a/floor-2/room-205/temperature
+campus/building-a/floor-2/room-205/humidity
+campus/building-a/floor-2/room-205/co2
+campus/building-b/floor-1/room-102/temperature
+</code></pre>
+<p>A facilities dashboard subscribes to <code>campus/#</code>. A room controller subscribes to <code>campus/building-a/floor-2/room-205/#</code>.</p>
+<p><strong>For your research:</strong> Topic design is a legitimate design contribution. A paper can propose and evaluate a topic-naming scheme (e.g., optimizing for wildcard efficiency or access control granularity). Document your hierarchy; reviewers will ask why you chose it.</p>
+<p><strong>Key takeaway:</strong> Brokers route messages between publishing and subscribing clients using hierarchical topics with <code>+</code> and <code>#</code> wildcards.</p>
+<hr />
+<h2 id="chapter-4-topic-design-and-wildcards">Chapter 4: Topic Design and Wildcards</h2>
+<p>Good topic design determines security, efficiency, and maintainability. Follow these principles. Put the most general level first and the most specific last (<code>site/device/metric</code>, not <code>metric/device/site</code>) so wildcards aggregate naturally. Keep topics short — every byte is transmitted with every message. Use consistent naming (all lowercase, hyphens not spaces). Never embed secrets in topics; topics appear in broker logs.</p>
+<p>Design for your access-control model. If different users may access different buildings, make building a topic level so the broker's ACL can grant <code>campus/building-a/#</code> to one user and <code>campus/building-b/#</code> to another. If you instead put the building at the end, per-building authorization becomes impossible with simple ACLs.</p>
+<p>Wildcard subscriptions are powerful but costly: <code>campus/#</code> forces the broker to evaluate every message against that subscription. In benchmarks, overly broad wildcards are a common cause of broker CPU saturation. Subscribe as narrowly as your application allows.</p>
+<p><strong>Example:</strong> A poor design: <code>temperature/room-205/building-a</code> — to get all of building A you cannot use a clean wildcard. A good design: <code>campus/building-a/room-205/temperature</code> — <code>campus/building-a/#</code> gives the whole building, <code>campus/+/+/temperature</code> gives every temperature reading.</p>
+<p><strong>For your research:</strong> If your paper includes a deployment, include a topic-design subsection with rationale. If you benchmark brokers, test wildcard-heavy workloads explicitly — that is where implementations differ most.</p>
+<p><strong>Key takeaway:</strong> Design topics general-to-specific, keep them short, align levels with access-control boundaries, and avoid overly broad wildcards.</p>
+<hr />
+<h2 id="chapter-5-quality-of-service-levels">Chapter 5: Quality of Service Levels</h2>
+<p>MQTT defines three QoS levels, negotiated per message. <strong>QoS 0 (at most once):</strong> fire and forget. The message is sent once; it may be lost. Lowest overhead, lowest latency. <strong>QoS 1 (at least once):</strong> the sender retransmits until it receives an acknowledgment (PUBACK). The message arrives at least once but may arrive duplicated. <strong>QoS 2 (exactly once):</strong> a four-step handshake (PUBLISH → PUBREC → PUBREL → PUBCOMP) guarantees the message arrives exactly once. Highest overhead.</p>
+<p>The critical subtlety: QoS is per-hop, not end-to-end. A publisher may send at QoS 2 to the broker, but a subscriber receiving at QoS 0 can still miss messages. The effective QoS for a subscriber is the minimum of the publish QoS and the subscribe QoS. Many production bugs come from assuming QoS 2 publish guarantees delivery to all subscribers.</p>
+<p>Choosing QoS is an engineering trade-off you can measure and publish. QoS 0 suits high-frequency sensor data where losing one reading in a thousand is harmless (temperature every 10 seconds). QoS 1 suits commands and alerts where loss is unacceptable but duplicates are tolerable (turn on a pump — make the command idempotent). QoS 2 suits billing or safety-critical messages where duplicates are dangerous, and you pay roughly 4× the packets of QoS 0.</p>
+<p><strong>Example:</strong> In an irrigation study, soil-moisture readings used QoS 0 (a missed reading is replaced 10 minutes later), while valve-actuation commands used QoS 1 with idempotent command design (repeating "valve=open" is harmless). This cut total traffic by 40% versus using QoS 1 everywhere, with zero functional loss.</p>
+<p><strong>For your research:</strong> QoS selection experiments are highly publishable: measure latency, throughput, energy, and delivery rate across QoS levels on your hardware. Report the trade-off curve — that is a result, not just a configuration.</p>
+<p><strong>Key takeaway:</strong> QoS 0/1/2 trade reliability against overhead; QoS is per-hop; choose per message type and measure the trade-off.</p>
+<hr />
+<h2 id="chapter-6-retained-messages-and-last-will">Chapter 6: Retained Messages and Last Will</h2>
+<p>Two MQTT features handle state and failure. A <strong>retained message</strong> is stored by the broker per topic; any new subscriber immediately receives the last retained message for topics it subscribes to. This solves the "what is the current state?" problem without polling: a sensor publishes its latest reading as retained, and a dashboard that connects later instantly shows current values instead of waiting for the next reading.</p>
+<p><strong>Last Will and Testament (LWT)</strong> handles ungraceful disconnection. When connecting, a client registers a will message (topic + payload). If the client disconnects without sending DISCONNECT (power loss, network drop), the broker publishes the will — typically <code>device/sensor-42/status = "offline"</code>. This gives the system reliable presence detection without heartbeats.</p>
+<p><strong>Clean session / session persistence</strong> (v3.1.1) and <strong>session expiry</strong> (v5) control what the broker remembers for a disconnected client: subscriptions and undelivered QoS 1/2 messages. With a persistent session, a subscriber that sleeps for an hour wakes up to its queued messages. This is time decoupling made concrete — and it costs broker memory, which bounds how many sleeping devices one broker can serve.</p>
+<p><strong>Example:</strong> A cold-chain monitor publishes temperature as retained QoS 1 every 5 minutes and registers LWT <code>truck-7/status = "disconnected"</code>. The logistics dashboard always shows the latest temperature on connect, and instantly flags a truck whose device died — no polling, no heartbeat traffic.</p>
+<p><strong>For your research:</strong> Retained messages and LWT are underused in published IoT work. A paper that quantifies how retained messages reduce join latency, or how LWT compares with heartbeat-based presence in energy cost, fills a real gap.</p>
+<p><strong>Key takeaway:</strong> Retained messages give new subscribers instant state; LWT gives reliable failure detection; persistent sessions enable time decoupling at a memory cost.</p>
+<hr />
+<h2 id="chapter-7-mqtt-security-authentication-authorization-tls">Chapter 7: MQTT Security — Authentication, Authorization, TLS</h2>
+<p>MQTT's base specification has minimal security: a username/password field in the CONNECT packet, sent in cleartext unless the transport is encrypted. Real deployments layer three mechanisms. <strong>Authentication</strong> verifies who the client is (username/password, client certificates, or tokens via MQTT v5 enhanced authentication). <strong>Authorization</strong> controls what an authenticated client may do (topic ACLs: which topics it may publish/subscribe). <strong>Transport encryption</strong> (TLS) protects credentials and payloads from eavesdropping and tampering.</p>
+<p>The common failure mode is deploying a broker with anonymous access on the public internet — automated scanners find and abuse such brokers within hours (they are used for spam relay and as DDoS reflectors). For any deployment beyond the lab, require TLS with server certificate validation, unique credentials per device, and least-privilege topic ACLs. Client certificates (mutual TLS) are the gold standard for fleets: each device gets its own certificate, compromised devices are revoked individually, and there are no shared passwords to leak.</p>
+<p><strong>Example ACL for a sensor:</strong> allow publish to <code>farm/plot-3/node-12/#</code>, allow subscribe to <code>farm/plot-3/node-12/commands</code>, deny everything else. Even if the device is compromised, the attacker can only spoof one node's data.</p>
+<p><strong>For your research:</strong> Security evaluations are very publishable. Measure the cost of TLS on constrained hardware (handshake time, energy, memory) — this is a classic result that remains relevant as hardware evolves. Compare pre-shared-key vs certificate approaches on your target MCU.</p>
+<p><strong>Key takeaway:</strong> MQTT needs TLS + per-device credentials + topic ACLs; never expose an anonymous broker; measure security's cost on your hardware.</p>
+<hr />
+<h2 id="chapter-8-mqtt-version-5-whats-new">Chapter 8: MQTT Version 5 — What's New</h2>
+<p>MQTT v5 (OASIS, 2019) keeps the v3.1.1 core and adds features that remove long-standing workarounds. <strong>Reason codes</strong> on every acknowledgment tell you <em>why</em> something failed (not authorized, quota exceeded) instead of silent drops. <strong>Session expiry</strong> replaces the binary clean-session flag with a time interval. <strong>Message expiry</strong> lets a publisher set a lifetime; the broker discards stale messages. <strong>Topic aliases</strong> replace long topic strings with small integers after first use — a major bandwidth saver for constrained links. <strong>User properties</strong> are key-value metadata on any packet, enabling tracing and custom headers. <strong>Shared subscriptions</strong> (<code>$share/group/topic</code>) distribute messages across a group of subscribers for load balancing — previously you needed an external queue. <strong>Enhanced authentication</strong> supports challenge/response schemes (e.g., SCRAM, Kerberos). <strong>Flow control</strong> (receive maximum) lets constrained clients limit in-flight messages.</p>
+<p>For researchers, v5 matters in two ways: new measurable features (topic-alias bandwidth savings, shared-subscription load distribution) and better failure diagnostics (reason codes make experiments debuggable). When writing a paper, state the protocol version — v3.1.1 and v5 results are not interchangeable.</p>
+<p><strong>Example:</strong> With topic alias 7 mapped to <code>campus/building-a/floor-2/room-205/temperature</code> (52 bytes), subsequent publishes carry 2 bytes instead of 52 — a 96% header reduction that is directly measurable and reportable.</p>
+<p><strong>For your research:</strong> A clean, small paper: measure topic-alias savings across realistic topic lengths and publish rates. Or evaluate shared-subscription fairness across subscriber counts. Both are v5-only and under-published.</p>
+<p><strong>Key takeaway:</strong> MQTT v5 adds reason codes, topic aliases, shared subscriptions, message/session expiry, and enhanced auth — new features, new measurable research questions.</p>
+<hr />
+<h2 id="chapter-9-choosing-and-setting-up-a-broker">Chapter 9: Choosing and Setting Up a Broker</h2>
+<p>Broker choice shapes what you can study. <strong>Mosquitto</strong> (Eclipse, C) is the reference lightweight broker: single-node, tiny footprint, runs on a Raspberry Pi. Ideal for teaching, prototyping, and controlled experiments. <strong>EMQX</strong> (Erlang) is built for scale: clustering, millions of concurrent connections, built-in observability. Ideal for scalability studies. <strong>HiveMQ</strong> (Java) targets enterprise with strong tooling. Cloud brokers (AWS IoT Core, Azure IoT Hub) offer managed MQTT with deep cloud integration but per-message pricing that punishes chatty research workloads.</p>
+<p>For a research deployment: start with Mosquitto in Docker for reproducibility (pin the version, publish your config). Enable persistence, set max queued messages, configure ACLs from day one, and log at a level that lets you reconstruct experiments. Benchmark with a load tool (e.g., mqtt-benchmark, emqtt-bench) before claiming any performance number — "the broker handled it" is not a result; "the broker sustained 10k msg/s at p99 latency 40 ms on this hardware" is.</p>
+<p><strong>Example Docker setup for reproducible research:</strong></p>
+<pre><code>mosquitto:2.0.18 with config: persistence true, max_queued_messages 10000,
+acl_file /mosquitto/acl, password_file /mosquitto/passwd, listener 8883 with TLS
+</code></pre>
+<p>Publish the config with your paper's artifact. Reproducibility is increasingly required by venues.</p>
+<p><strong>For your research:</strong> A broker comparison paper (Mosquitto vs EMQX vs HiveMQ on identical workloads) is straightforward, useful, and citable — but only if methodology is rigorous: same hardware, same workload generator, multiple runs, reported variance.</p>
+<p><strong>Key takeaway:</strong> Match the broker to the study (Mosquitto for control, EMQX for scale); pin versions, publish configs, benchmark before claiming.</p>
+<hr />
+<h2 id="chapter-10-mqtt-in-research-datasets-and-experiments">Chapter 10: MQTT in Research — Datasets and Experiments</h2>
+<p>MQTT research falls into recognizable types. <strong>Measurement studies</strong> characterize real deployments (message sizes, publish rates, QoS usage, disconnection patterns). <strong>Benchmarking studies</strong> compare brokers, client libraries, or protocol versions under controlled load. <strong>Optimization studies</strong> propose improvements (better topic-alias strategies, smarter QoS selection, energy-aware retransmission). <strong>Application studies</strong> use MQTT as infrastructure for a domain problem (agriculture, health) and evaluate the end-to-end system.</p>
+<p>Design your experiment around a falsifiable claim: "QoS 1 increases delivery from 97% to 99.9% at 2.1× energy cost on ESP32 over Wi-Fi" beats "we used MQTT and it worked." Control variables: broker, network conditions (use tc/netem to emulate loss/latency), payload sizes, publish rates, client count. Report hardware, library versions, and statistical treatment (runs, confidence intervals).</p>
+<p><strong>Example experiment matrix:</strong> 3 QoS levels × 3 payload sizes (32 B, 256 B, 1 KB) × 2 network profiles (clean, 5% loss) = 18 conditions × 10 runs. Metrics: delivery rate, end-to-end latency (p50/p99), client energy (measured via INA219), broker CPU. That matrix is a paper's evaluation section.</p>
+<p><strong>For your research:</strong> Publish your workload generator and configs. The IoT community suffers from non-reproducible benchmarks; a reproducible artifact is itself a contribution reviewers reward.</p>
+<p><strong>Key takeaway:</strong> Frame MQTT experiments as falsifiable claims with controlled variables, real metrics, and published artifacts.</p>
+<hr />
+<h2 id="chapter-11-comparing-mqtt-with-coap-amqp-and-http">Chapter 11: Comparing MQTT with CoAP, AMQP, and HTTP</h2>
+<p><strong>CoAP</strong> (Constrained Application Protocol, RFC 7252) is HTTP-like (request/response, URIs, methods) over UDP with tiny headers. It suits device-to-device request/response on extremely constrained networks but lacks native pub/sub (though Observe extends it). Choose CoAP when you need REST semantics on 6LoWPAN-class networks.</p>
+<p><strong>AMQP</strong> (Advanced Message Queuing Protocol, ISO/IEC 19464) is a full-featured enterprise message queue: exchanges, queues, bindings, transactions. Far richer routing than MQTT but heavier — overkill for small sensors, right for backend integration between brokers and enterprise systems.</p>
+<p><strong>HTTP</strong> is ubiquitous and firewall-friendly but verbose; fine for gateways and dashboards, wasteful for constrained devices.</p>
+<p>The research framing: there is no universally best protocol, only best-fit per constraint set. A strong paper states its constraints (device class, network, message pattern, reliability needs), evaluates 2–3 protocols against them, and reports where each wins. "MQTT vs CoAP for LoRa-based soil sensing" is a better paper than "MQTT is the best IoT protocol."</p>
+<p><strong>Example decision table (constrained sensor → gateway):</strong> MQTT wins on ecosystem and pub/sub; CoAP wins on per-message overhead over UDP; HTTP loses on overhead but wins on tooling. Your paper should show numbers, not adjectives.</p>
+<p><strong>For your research:</strong> Protocol-comparison papers are evergreen because hardware and networks evolve. Revisit comparisons every few years on new hardware — that is a legitimate contribution.</p>
+<p><strong>Key takeaway:</strong> MQTT (pub/sub, TCP), CoAP (REST, UDP), AMQP (enterprise queuing), HTTP (ubiquitous but heavy) — compare against stated constraints with numbers.</p>
+<hr />
+<h2 id="chapter-12-designing-your-mqtt-based-iot-study">Chapter 12: Designing Your MQTT-Based IoT Study</h2>
+<p>Pull it together into a publishable study plan.</p>
+<ol>
+<li><strong>Problem:</strong> Name the narrow problem (e.g., "reliable delivery of irrigation commands over lossy rural links").</li>
+<li><strong>Hypothesis:</strong> State the falsifiable claim (e.g., "QoS 1 with idempotent commands achieves ≥99.5% effective delivery at &lt;2× the energy of QoS 0").</li>
+<li><strong>Design:</strong> Topics, QoS per message type, retained/LWT usage, broker + version, client hardware + library.</li>
+<li><strong>Method:</strong> Controlled variables, network emulation, metrics (delivery, latency, energy), runs and statistics.</li>
+<li><strong>Baseline:</strong> Compare against the obvious alternative (QoS 0 everywhere, or HTTP polling).</li>
+<li><strong>Threats:</strong> What could invalidate the result (broker tuning, Wi-Fi interference, small sample)? State them.</li>
+<li><strong>Artifact:</strong> Configs, workload generator, raw data — published.</li>
+</ol>
+<p>Write the paper in IEEE format: abstract with numbers, introduction ending in contributions, related work organized thematically, design, evaluation with tables/figures, discussion of limitations, conclusion. Your literature review must include the MQTT standards and at least one measurement or benchmarking study for context.</p>
+<p><strong>For your research:</strong> This chapter is your template. Replace the example problem with yours and you have an assignment-to-paper pipeline: Assignment 1 (problem + lit review) → Assignment 2 (this design) → Assignment 3 (results) → Assignment 4 (presentation).</p>
+<p><strong>Key takeaway:</strong> A publishable MQTT study = narrow problem + falsifiable claim + controlled method + baseline + honest limitations + artifact.</p>
+<hr />
+<h2 id="learning-dashboard">Learning Dashboard</h2>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Chapter</th>
+<th>Core idea</th>
+<th>Research use</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>What is MQTT</td>
+<td>Lightweight pub/sub, OASIS/ISO standard</td>
+<td>Cite standard; quantify bandwidth case</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Pub/sub vs req/resp</td>
+<td>Space/time/sync decoupling</td>
+<td>Frame contribution via decoupling</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Architecture</td>
+<td>Broker, clients, topics, wildcards</td>
+<td>Name broker+version; design topics</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Topic design</td>
+<td>General→specific, ACL-aligned</td>
+<td>Topic scheme as design contribution</td>
+</tr>
+<tr>
+<td>5</td>
+<td>QoS 0/1/2</td>
+<td>Reliability vs overhead, per-hop</td>
+<td>QoS trade-off experiments</td>
+</tr>
+<tr>
+<td>6</td>
+<td>Retained + LWT</td>
+<td>Instant state, failure detection</td>
+<td>Measure join latency / presence cost</td>
+</tr>
+<tr>
+<td>7</td>
+<td>Security</td>
+<td>TLS, per-device creds, ACLs</td>
+<td>Measure TLS cost on MCU</td>
+</tr>
+<tr>
+<td>8</td>
+<td>MQTT v5</td>
+<td>Aliases, shared subs, reason codes</td>
+<td>v5-only measurement studies</td>
+</tr>
+<tr>
+<td>9</td>
+<td>Brokers</td>
+<td>Mosquitto vs EMQX vs HiveMQ</td>
+<td>Rigorous broker benchmarks</td>
+</tr>
+<tr>
+<td>10</td>
+<td>Experiments</td>
+<td>Falsifiable claims, controlled vars</td>
+<td>Reproducible artifacts</td>
+</tr>
+<tr>
+<td>11</td>
+<td>Protocol comparison</td>
+<td>MQTT/CoAP/AMQP/HTTP trade-offs</td>
+<td>Constraint-based comparisons</td>
+</tr>
+<tr>
+<td>12</td>
+<td>Study design</td>
+<td>Problem→claim→method→artifact</td>
+<td>Assignment-to-paper pipeline</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="references">References</h2>
+<p>[1] A. Banks and R. Gupta, "MQTT Version 3.1.1," OASIS Standard, Oct. 2014.
+[2] ISO/IEC 20922:2016, "Information technology — Message Queuing Telemetry Transport (MQTT) v3.1.1," 2016.
+[3] OASIS, "MQTT Version 5.0," OASIS Standard, Mar. 2019.
+[4] U. Hunkeler, H. L. Truong, and A. Stanford-Clark, "MQTT-S — A publish/subscribe protocol for Wireless Sensor Networks," in Proc. IEEE COMSWARE, 2008.
+[5] D. Thangavel et al., "Performance evaluation of MQTT and CoAP via a common middleware," in Proc. IEEE ISSNIP, 2014.
+[6] N. De Caro et al., "MQTT — A protocol for the Internet of Things," Journal of Communications Software and Systems, 2013. (introductory; prefer [1]–[3] as primary)
+[7] B. Mishra and A. Kertesz, "The use of MQTT in M2M and IoT systems: A survey," IEEE Access, vol. 8, 2020.
+[8] E. Park et al., "MQTT vulnerabilities and security: A review," IEEE Access, 2021. (survey; verify current version before citing)
+[9] W. Shi et al., "Edge Computing: Vision and Challenges," IEEE Internet of Things Journal, vol. 3, no. 5, 2016.
+[10] L. Atzori, A. Iera, and G. Morabito, "The Internet of Things: A survey," Computer Networks, vol. 54, no. 15, 2010.</p>
+<hr />
+<h2 id="glossary">Glossary</h2>
+<ul>
+<li><strong>Broker</strong> — server that routes MQTT messages between clients</li>
+<li><strong>Topic</strong> — hierarchical string naming a message channel</li>
+<li><strong>Publish/Subscribe</strong> — pattern where senders and receivers are decoupled via topics</li>
+<li><strong>QoS</strong> — Quality of Service: 0 (at most once), 1 (at least once), 2 (exactly once)</li>
+<li><strong>Retained message</strong> — last message on a topic stored by the broker for new subscribers</li>
+<li><strong>Last Will (LWT)</strong> — message published by the broker if a client disconnects ungracefully</li>
+<li><strong>Wildcard</strong> — <code>+</code> (one level) or <code>#</code> (many levels) in subscriptions</li>
+<li><strong>ACL</strong> — access control list limiting what a client may publish/subscribe</li>
+<li><strong>TLS</strong> — transport encryption for MQTT connections</li>
+<li><strong>Session persistence</strong> — broker remembering subscriptions/queued messages for offline clients</li>
+<li><strong>Topic alias</strong> — MQTT v5 small-integer substitute for long topic strings</li>
+<li><strong>Shared subscription</strong> — MQTT v5 load-balanced delivery across a subscriber group</li>
+</ul>
+<hr />
+<h2 id="practice-exercises">Practice Exercises</h2>
+<ol>
+<li>Explain in your own words why publish/subscribe fits IoT better than request/response.</li>
+<li>Design a topic hierarchy for a 3-floor office with temperature and occupancy sensors. Show two useful wildcard subscriptions.</li>
+<li>A sensor publishes at QoS 1 but the subscriber uses QoS 0. What delivery guarantee does the subscriber actually get? Why?</li>
+<li>When would you choose QoS 2 over QoS 1? Give a concrete example and justify the overhead.</li>
+<li>Write the LWT configuration (topic + payload) for a soil sensor that should report "offline" on failure.</li>
+<li>List three security misconfigurations commonly found in MQTT deployments and how to fix each.</li>
+<li>Calculate the bandwidth saving of a v5 topic alias for a 60-byte topic published 1,000 times.</li>
+<li>Design an experiment comparing Mosquitto and EMQX: state your hypothesis, variables, and metrics.</li>
+<li>Compare MQTT and CoAP for a battery-powered LoRa sensor network. Which wins and on what measured basis?</li>
+<li>Draft a one-paragraph "contributions" statement for a paper built on Chapter 12's study plan, applied to your own problem.</li>
+</ol>
+<hr />
+<p><em>End of Guide 1. Next: Guide 2 — TinyML: AI on Microcontrollers.</em></p>

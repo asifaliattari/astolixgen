@@ -1,0 +1,549 @@
+the precision–recall trade-off. The area under <em>this</em> curve (PR-AUC ≈ 0.72 here) is the number to report on imbalanced data.</p>
+<blockquote>
+<p><strong>For your research:</strong> Report ROC-AUC when comparing classifiers, but never report it alone on imbalanced data — pair it with the precision-recall curve or at least precision and recall at your chosen operating threshold. Include the ROC figure with the diagonal (random) line drawn, and mark your operating point on the curve. If a baseline's AUC is 0.52 and yours is 0.55, say so plainly instead of writing "our model achieves strong AUC" — reviewers divide by the baseline in their heads anyway.</p>
+</blockquote>
+<p><strong>Key takeaways</strong>
+- The ROC curve plots recall (TPR) vs false-positive rate across every threshold.
+- AUC = probability a random positive outranks a random negative; 0.5 is random, 1.0 is perfect.
+- AUC is threshold-independent, which makes it good for comparing models.
+- On heavily imbalanced data, ROC-AUC can hide a flood of false alarms — use precision-recall curves there.
+- The curve doesn't choose your threshold; domain costs do. Mark and justify your operating point.</p>
+<hr />
+<h2 id="chapter-6-regression-metrics-mae-rmse-and-r-squared">Chapter 6: Regression Metrics — MAE, RMSE, and R-squared</h2>
+<h3 id="a-different-kind-of-error">A different kind of error</h3>
+<p>So far everything has been classification: right or wrong. <strong>Regression</strong> predicts a number — a house price, a temperature, a crop yield — where predictions can be <em>close</em> or <em>far</em>, not just right or wrong. Being off by 1 unit and being off by 100 units are both "wrong," but they are very different failures. Regression metrics measure <em>how far off</em> predictions are.</p>
+<p>Setup for this chapter: let y be the true value, ŷ (y-hat) the prediction, and the error e = y − ŷ. With n test examples, the three core metrics are:</p>
+<p><strong>MAE (Mean Absolute Error)</strong> = (1/n) × Σ|y − ŷ|</p>
+<p>Average the absolute errors. MAE is in the original units (dollars, degrees, kilograms) and treats every unit of error equally: being off by 4 is twice as bad as being off by 2.</p>
+<p><strong>MSE (Mean Squared Error)</strong> = (1/n) × Σ(y − ŷ)², and <strong>RMSE</strong> = √MSE</p>
+<p>Squaring punishes large errors disproportionately: an error of 4 contributes 16, while an error of 2 contributes 4 — so one big miss hurts more than several small ones. RMSE takes the square root to return to original units, keeping the big-error penalty.</p>
+<p><strong>R-squared (R²)</strong> = 1 − (Σ(y − ŷ)²) / (Σ(y − ȳ)²)</p>
+<p>R² compares your model against the dumbest possible predictor: always guessing the mean ȳ. The numerator is your model's squared error; the denominator is the mean-guessor's squared error. R² = 0.85 means your model eliminated 85% of the variance that mean-guessing leaves. R² = 0 means you are no better than predicting the average; negative R² means you are <em>worse</em>.</p>
+<h3 id="worked-example-predicting-apartment-rents">Worked example: predicting apartment rents</h3>
+<p>Five apartments, true monthly rent (in thousands) and model predictions:</p>
+<table>
+<thead>
+<tr>
+<th>Apt</th>
+<th>True y</th>
+<th>Pred ŷ</th>
+<th>Error (y−ŷ)</th>
+<th>|Error|</th>
+<th>Error²</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>50</td>
+<td>48</td>
+<td>2</td>
+<td>2</td>
+<td>4</td>
+</tr>
+<tr>
+<td>2</td>
+<td>60</td>
+<td>63</td>
+<td>−3</td>
+<td>3</td>
+<td>9</td>
+</tr>
+<tr>
+<td>3</td>
+<td>55</td>
+<td>55</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr>
+<td>4</td>
+<td>70</td>
+<td>64</td>
+<td>6</td>
+<td>6</td>
+<td>36</td>
+</tr>
+<tr>
+<td>5</td>
+<td>65</td>
+<td>70</td>
+<td>−5</td>
+<td>5</td>
+<td>25</td>
+</tr>
+</tbody>
+</table>
+<p>Compute step by step:</p>
+<ul>
+<li><strong>MAE</strong> = (2 + 3 + 0 + 6 + 5) / 5 = 16/5 = <strong>3.2</strong> → on average, predictions are off by 3.2 thousand.</li>
+<li><strong>MSE</strong> = (4 + 9 + 0 + 36 + 25) / 5 = 74/5 = 14.8; <strong>RMSE</strong> = √14.8 ≈ <strong>3.85</strong>.</li>
+<li>For R²: mean ȳ = (50+60+55+70+65)/5 = 300/5 = 60. Denominator = (50−60)² + (60−60)² + (55−60)² + (70−60)² + (65−60)² = 100 + 0 + 25 + 100 + 25 = 250. <strong>R²</strong> = 1 − 74/250 = 1 − 0.296 = <strong>0.704</strong>.</li>
+</ul>
+<p>Interpretation: the model explains about 70% of rent variance, with typical errors around 3–4 thousand. Note RMSE (3.85) &gt; MAE (3.2) — RMSE always exceeds MAE when errors vary in size, because squaring inflates the big ones (the 6-thousand miss on apartment 4). The gap between them tells you large errors are present.</p>
+<h3 id="which-metric-should-you-use">Which metric should you use?</h3>
+<ul>
+<li><strong>MAE</strong> when you want an honest "typical error" in real units and don't want outliers to dominate. Good default for reporting.</li>
+<li><strong>RMSE</strong> when large errors are genuinely more damaging than small ones — forecasting demand, predicting drug doses, structural load estimates. Also the standard when comparing against literature that uses it.</li>
+<li><strong>R²</strong> when you need context: an MAE of 3.2 is meaningless until you know whether rents vary by 5 or by 500. R² = 0.70 says the model captures most of the signal. Report R² <em>alongside</em> an error metric, not instead of one — R² has no units and can hide systematic bias.</li>
+</ul>
+<p><strong>A subtle trap:</strong> R² can be high even when the model is systematically biased. If every prediction is exactly 10 thousand too high, the errors are consistent, variance is still "explained," and R² looks fine — but every prediction is wrong by 10. Always plot predicted vs actual values; a straight line off the diagonal reveals bias that R² forgives.</p>
+<h3 id="relative-and-percentage-errors">Relative and percentage errors</h3>
+<p>When targets span orders of magnitude (predicting both small shops' and malls' revenues), absolute errors mislead: being off by 1,000 matters little on a million-scale target but hugely on a thousand-scale one. <strong>MAPE</strong> (Mean Absolute Percentage Error) = average of |y − ŷ|/|y| × 100% expresses error as a percentage. Use it when relative error matches the real cost — but beware: MAPE explodes when true values are near zero (division by ~0), and it penalizes over-prediction more than under-prediction. State its limits if you use it.</p>
+<h3 id="residual-plots-what-the-metrics-dont-say">Residual plots: what the metrics don't say</h3>
+<p>MAE, RMSE, and R² compress all errors into numbers — but <em>patterns</em> in the errors reveal broken assumptions. A <strong>residual plot</strong> (residual = y − ŷ on the y-axis, predicted value on the x-axis) should look like random scatter around zero. Watch for:</p>
+<ul>
+<li><strong>Funnel shape</strong> (spread growing with prediction): heteroscedasticity — the model is worse on large values. Consider log-transforming the target.</li>
+<li><strong>Curved pattern:</strong> systematic bias — the model misses a nonlinearity. Consider polynomial or interaction features.</li>
+<li><strong>Clusters:</strong> the data has subgroups (e.g., two property types) the model doesn't know about. Consider adding the grouping feature.</li>
+</ul>
+<p><strong>Worked example.</strong> Our rent model from this chapter: residuals are +2, −3, 0, +6, −5 against predictions 48, 63, 55, 64, 70. Too few points for a real plot, but notice the largest residuals (±5, +6) sit at the largest predictions (64, 70) — a hint of funnel behavior. With 500 points instead of 5, that hint would become a visible fan, telling you the model struggles with expensive apartments specifically. The metric said "RMSE 3.85"; the plot says "and it's worse where it matters most."</p>
+<h3 id="adjusted-r-squared-penalizing-complexity">Adjusted R-squared: penalizing complexity</h3>
+<p>R² never decreases when you add features — even useless ones. Add 50 random-noise features to a regression and R² creeps up, because the model exploits chance correlations. <strong>Adjusted R²</strong> corrects for this:</p>
+<p><strong>Adjusted R² = 1 − (1 − R²) × (n − 1) / (n − p − 1)</strong></p>
+<p>where n = examples, p = features. Adding a useless feature increases p without reducing error, so adjusted R² <em>falls</em> — exposing the trick.</p>
+<p><strong>Worked example.</strong> n = 100, R² = 0.70 with p = 5 features: adjusted = 1 − 0.30 × 99/94 = 1 − 0.316 = <strong>0.684</strong>. Add 10 noise features (p = 15), R² rises to 0.72: adjusted = 1 − 0.28 × 99/84 = 1 − 0.330 = <strong>0.670</strong>. Raw R² celebrated the noise; adjusted R² penalized it. When comparing regressions with different feature counts, adjusted R² is the fair metric.</p>
+<h3 id="mape-percentage-errors-worked">MAPE: percentage errors, worked</h3>
+<p><strong>Worked example.</strong> True monthly sales (thousands): 100, 200, 50. Predictions: 110, 180, 60.</p>
+<p>Percentage errors: |100−110|/100 = 10%, |200−180|/200 = 10%, |50−60|/50 = 20%. <strong>MAPE</strong> = (10+10+20)/3 ≈ <strong>13.3%</strong>. Intuitive for business stakeholders ("we're off by 13% on average"). But note the asymmetry: predicting double (100%) vs half (50%) the truth are equally wrong in business terms, yet MAPE scores them 100% vs 50%. If your errors are symmetric in business impact, prefer MAE/RMSE; if stakeholders think in percentages, report MAPE <em>with</em> this caveat stated.</p>
+<h3 id="choosing-between-mae-and-rmse-a-decision-rule">Choosing between MAE and RMSE: a decision rule</h3>
+<p>Ask one question: <strong>"In my problem, is one error of size 10 as bad as ten errors of size 1?"</strong></p>
+<ul>
+<li>If yes → <strong>MAE</strong>. Total harm scales linearly with total error. Example: delivery-time prediction, where each late minute costs roughly the same.</li>
+<li>If no, and the single big error is much worse → <strong>RMSE</strong>. Example: flood-level forecasting, where one 10-unit miss floods a town but ten 1-unit misses are rounding noise.</li>
+<li>If unsure → report <strong>both</strong>. They disagree interestingly: when RMSE &gt;&gt; MAE, big errors dominate and deserve investigation (Chapter 10's residual slicing).</li>
+</ul>
+<p>A related habit: <strong>normalize</strong> errors when comparing across datasets — RMSE divided by the target's standard deviation, or MAE as a percentage of the mean. "RMSE = 3.85 on rents averaging 60k" travels across papers better than a bare number.</p>
+<blockquote>
+<p><strong>For your research:</strong> For regression, report at least two metrics: one in original units (MAE or RMSE) and R² for context. Justify the choice from the problem's cost structure ("we report RMSE because a single large misprediction ruins a harvest plan"). Include a predicted-vs-actual scatter plot — reviewers check it for bias and heteroscedasticity (errors growing with target size) faster than they read your metric table. And never tune on the test set to shave 0.01 off RMSE; Chapter 7 shows the honest way to estimate it.</p>
+</blockquote>
+<p><strong>Key takeaways</strong>
+- MAE = average absolute error (original units, robust); RMSE = root mean squared error (punishes big misses).
+- R² = fraction of variance explained vs predicting the mean; 1 is perfect, 0 equals mean-guessing.
+- RMSE ≥ MAE always; the gap between them reveals the presence of large errors.
+- High R² can hide systematic bias — always plot predicted vs actual.
+- Report an error metric plus R², and choose the error metric from the real cost of being wrong.</p>
+<hr />
+<h2 id="chapter-7-cross-validation-k-fold-stratified-and-why">Chapter 7: Cross-Validation — K-Fold, Stratified, and Why</h2>
+<h3 id="the-problem-with-a-single-split">The problem with a single split</h3>
+<p>Chapters 1–6 assumed you have a test set and measure once. But a single train/test split has a weakness: your result depends on <em>which</em> examples happened to land in the test set. With a lucky split, your model looks brilliant; with an unlucky one, it looks broken — and you would never know which one you got. On small datasets (a few hundred examples, typical for student projects), this luck can swing results by 5–10 percentage points. That is larger than most real improvements researchers claim.</p>
+<p><strong>Cross-validation</strong> fixes this by rotating: every example gets to be in the test set exactly once, and you average the results. The average is a far more stable estimate of true performance than any single split.</p>
+<h3 id="k-fold-cross-validation-step-by-step">K-fold cross-validation, step by step</h3>
+<ol>
+<li>Shuffle the dataset and divide it into <strong>k</strong> equal parts ("folds"). k = 5 and k = 10 are standard.</li>
+<li>For each fold i: train on the other k−1 folds, test on fold i, record the metric.</li>
+<li>Report the <strong>mean</strong> of the k scores — and the <strong>standard deviation</strong>, which tells you how stable the model is.</li>
+</ol>
+<p><img alt="Figure 2: K-fold cross-validation diagram" src="/learn/images/media-generation-book-05-fig2-0-0c13e668-5594-46ef-9498-7db846460db0.webp" /></p>
+<p><em>Figure 2. Five-fold cross-validation: the data is divided into five parts; each part takes a turn as the test set (highlighted) while the rest trains the model.</em></p>
+<p><strong>Worked example.</strong> You have 100 labeled soil samples and run 5-fold cross-validation (each fold: 80 train, 20 test). The accuracy on each test fold:</p>
+<ul>
+<li>Fold 1: 0.85 (17/20) · Fold 2: 0.90 (18/20) · Fold 3: 0.80 (16/20) · Fold 4: 0.95 (19/20) · Fold 5: 0.85 (17/20)</li>
+</ul>
+<p>Mean = (0.85 + 0.90 + 0.80 + 0.95 + 0.85) / 5 = 4.35/5 = <strong>0.87</strong>.</p>
+<p>Standard deviation: deviations from mean are −0.02, +0.03, −0.07, +0.08, −0.02. Squared: 0.0004, 0.0009, 0.0049, 0.0064, 0.0004. Sum = 0.013; divide by 5 → 0.0026; √0.0026 ≈ <strong>0.051</strong>.</p>
+<p>Report: <strong>accuracy = 0.87 ± 0.05</strong>. Now compare honestly: a competing model scoring 0.89 ± 0.06 is <em>not</em> clearly better — the intervals overlap heavily. A model scoring 0.94 ± 0.03 probably is. Without the ±, you would have declared a winner on noise. This is why reviewers ask for error bars.</p>
+<h3 id="stratified-k-fold-mandatory-for-imbalanced-data">Stratified k-fold: mandatory for imbalanced data</h3>
+<p>Plain k-fold splits randomly, which can put almost all rare-class examples in one fold. Imagine 100 samples with only 10 positives: a random fold of 20 might contain zero positives, making recall undefined (division by zero) on that fold. <strong>Stratified</strong> k-fold preserves the class ratio in every fold — each fold gets ~2 positives out of 20, mirroring the full dataset. Cost: nothing. Benefit: every fold is evaluable. <strong>Always use stratified folds for classification</strong>, especially with imbalance. (The standard library implementations, e.g., scikit-learn's <code>StratifiedKFold</code> [6], make this a one-word change.)</p>
+<h3 id="leave-one-out-and-repeated-cv">Leave-one-out and repeated CV</h3>
+<ul>
+<li><strong>Leave-one-out CV (LOOCV):</strong> k = n; each single example is its own test set. Maximally uses data, but expensive (n trainings) and the estimate has high variance — the training sets overlap almost completely, so the n scores are highly correlated. Rarely the right choice today.</li>
+<li><strong>Repeated k-fold:</strong> run 5-fold CV several times with different shuffles and average. Reduces the luck-of-the-partition further. Cheap insurance when data is small.</li>
+</ul>
+<h3 id="the-nested-trap-tuning-vs-evaluating">The nested trap: tuning vs evaluating</h3>
+<p>Here is the subtle failure mode that invalidates many student projects. Suppose you use cross-validation to <em>choose</em> the best hyperparameters (try 20 settings, pick the winner), then report the winner's CV score as your result. That score is <strong>optimistic</strong>: you selected the setting that got lucky on those particular folds. The selection process itself overfit.</p>
+<p>The honest procedure is <strong>nested cross-validation</strong>:</p>
+<ul>
+<li><strong>Outer loop:</strong> splits data into train/test folds — this measures final performance.</li>
+<li><strong>Inner loop:</strong> within each outer training set, run another CV to select hyperparameters.</li>
+<li>The outer test folds never influence any choice. The reported score is unbiased.</li>
+</ul>
+<p>Nested CV costs k_outer × k_inner trainings (e.g., 5 × 3 = 15), which is fine for classical models. For deep learning, where one training run takes days, researchers instead use a single held-out validation set for tuning and a locked test set for the final number — the same principle (tuning data ≠ evaluation data), cheaper packaging. Either way, the rule from Chapter 1 holds: <strong>the data that makes decisions cannot be the data that judges them.</strong></p>
+<h3 id="what-to-actually-do">What to actually do</h3>
+<ul>
+<li>Dataset under ~10,000 examples, classical models → stratified 5- or 10-fold CV, report mean ± std.</li>
+<li>Deep learning / expensive training → one stratified train/validation/test split (e.g., 70/15/15); tune on validation, report once on test.</li>
+<li>Hyperparameter search involved → nested CV (or locked test set), so the reported number is honest.</li>
+<li>Always set and report the <strong>random seed</strong> so others can reproduce your exact folds.</li>
+</ul>
+<h3 id="worked-example-building-stratified-folds-by-hand">Worked example: building stratified folds by hand</h3>
+<p>Twelve patients: 4 sick (S), 8 healthy (H). We want 3 folds of 4, stratified — each fold must hold the 1:2 ratio (about 1–2 sick per fold).</p>
+<p>Label patients S1–S4, H1–H8. Shuffle within each class, then deal round-robin:</p>
+<ul>
+<li>Fold 1: S1, H1, H2, H3 → wait, that's only 1 sick in 4 (ratio 1:3). Better: deal sick patients first — S1→fold1, S2→fold2, S3→fold3, S4→fold1 — then deal healthy: H1→fold1, H2→fold2, H3→fold3, H4→fold1, H5→fold2, H6→fold3, H7→fold1, H8→fold2.</li>
+<li>Fold 1: S1, S4, H1, H4, H7 (2 sick, 3 healthy — 5 members; uneven because 12 doesn't divide evenly with stratification, so folds are 5/4/3... let me redo cleanly.)</li>
+</ul>
+<p>Simpler with 12 divisible by 3: aim for 4 per fold with ratio preserved as 1 sick + 3 healthy ≈ matches 4:8 = 1:2 closely enough (1:3 vs 1:2 — stratification is approximate with small numbers, and that's fine):</p>
+<ul>
+<li>Fold 1: S1, H1, H2, H3</li>
+<li>Fold 2: S2, H4, H5, H6</li>
+<li>Fold 3: S3, H7, H8 + S4 → 2 sick, 2 healthy (the leftover S4 must go somewhere)</li>
+</ul>
+<p>Final: Fold 1: {S1,H1,H2,H3}, Fold 2: {S2,H4,H5,H6}, Fold 3: {S3,S4,H7,H8}. Every fold contains both classes, so recall is computable on every fold — which is the whole point. With plain random splitting, Fold 3 could easily have been {H1,H2,H3,H4} with zero sick patients. Libraries do this dealing for you; now you know what they're doing.</p>
+<h3 id="time-series-need-special-cross-validation">Time series need special cross-validation</h3>
+<p>Standard k-fold shuffles data randomly — fatal for time-ordered data, because training on the future to predict the past is leakage (Chapter 1). <strong>Forward-chaining</strong> (rolling-origin) CV respects time:</p>
+<ul>
+<li>Fold 1: train on months 1–6, test on month 7.</li>
+<li>Fold 2: train on months 1–7, test on month 8.</li>
+<li>Fold 3: train on months 1–8, test on month 9.</li>
+</ul>
+<p>The test set always follows the training set in time, mimicking real deployment where you predict the future from the past. Never shuffle time series. If your data has any time component (and most real data does), ask whether random folds are valid before using them.</p>
+<h3 id="five-cv-mistakes-that-invalidate-results">Five CV mistakes that invalidate results</h3>
+<ol>
+<li><strong>Preprocessing before splitting</strong> — scaling/feature selection on all data leaks test statistics (Chapter 1's example). Pipeline it inside each fold.</li>
+<li><strong>Resampling before splitting</strong> — oversampling the minority class, then splitting, puts near-duplicates in both train and test. Resample within each fold's training portion only.</li>
+<li><strong>Tuning on the test folds</strong> — picking the best of 20 settings by CV score, then reporting that score (Chapter 7's nested trap). Nested CV or a locked test set.</li>
+<li><strong>Re-shuffling until it looks good</strong> — trying seeds until the mean crosses your target is p-hacking. Fix the seed in the plan.</li>
+<li><strong>Ignoring grouping</strong> — multiple rows per patient/customer/store split across folds lets the model memorize entities. Use grouped (e.g., GroupKFold) splits.</li>
+</ol>
+<h3 id="how-many-folds-practical-guidance">How many folds? Practical guidance</h3>
+<ul>
+<li><strong>k = 5:</strong> the workhorse. Each model trains on 80% of data; 5 trainings per model. Good default for datasets up to ~100k examples.</li>
+<li><strong>k = 10:</strong> each model trains on 90%; slightly less biased estimate, double the compute. Standard in classical ML benchmarking.</li>
+<li><strong>k = 3:</strong> when training is expensive (large models) and data plentiful. Less stable — compensate by repeating with different seeds.</li>
+<li><strong>Single split:</strong> when training takes days (deep learning). Accept the noisier estimate; mitigate with a large test set (thousands of examples).</li>
+</ul>
+<p>More folds reduce bias (bigger training sets) but increase compute and the correlation between folds. There's no magic number — there's only the trade-off, stated honestly in your methodology.</p>
+<blockquote>
+<p><strong>For your research:</strong> Write your CV scheme in the methodology section with full specifics: "stratified 5-fold cross-validation (seed 42); hyperparameters selected by inner 3-fold CV; we report mean ± std of F1 across outer folds." That one sentence answers four reviewer questions at once. And never, ever re-shuffle your folds until the number looks good — that is p-hacking with extra steps, and it is exactly what pre-registration (Chapter 12) protects you from.</p>
+</blockquote>
+<p><strong>Key takeaways</strong>
+- A single split's result depends on luck; k-fold CV averages over k test rotations for a stable estimate.
+- Always report mean ± standard deviation — the ± is what lets you compare models honestly.
+- Use stratified folds for classification so every fold contains every class.
+- Tuning on the same folds you report from is optimistic; use nested CV or a locked test set.
+- Fix and report your random seed; reproducibility starts with the split.</p>
+<hr />
+<h2 id="chapter-8-comparing-models-statistical-significance-basics">Chapter 8: Comparing Models — Statistical Significance Basics</h2>
+<h3 id="higher-is-not-the-same-as-better">"Higher" is not the same as "better"</h3>
+<p>Model A scores 87.2% accuracy. Model B scores 86.1%. Is A better? Not necessarily — the 1.1-point gap might be noise from the particular data split, random initialization, or fold assignment. Chapter 7 gave you the ±; this chapter tells you how to decide whether the gap is real. This is <strong>statistical significance</strong>: asking whether an observed difference would likely persist on new data, or whether chance alone could explain it.</p>
+<p>Why does this matter for publication? Because "our model beats the baseline by 0.8%" is the most common sentence in ML papers — and without a significance test, it is also the least trustworthy. Reviewers increasingly demand evidence that improvements are real, especially as benchmark gains shrink to fractions of a percent.</p>
+<h3 id="the-core-idea-paired-comparison">The core idea: paired comparison</h3>
+<p>The right way to compare two classifiers is <strong>paired</strong>: test both on the <em>same</em> folds (or same test examples) and look at the <em>differences</em>, fold by fold. Pairing removes a huge source of noise — some folds are just harder than others — because both models face the same difficulty. Comparing A's average against B's average from <em>different</em> splits is far weaker.</p>
+<p><strong>Worked example: the paired t-test by hand.</strong> Two models, same 5 folds, accuracy per fold:</p>
+<table>
+<thead>
+<tr>
+<th>Fold</th>
+<th>Model A</th>
+<th>Model B</th>
+<th>Difference (A−B)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>0.85</td>
+<td>0.83</td>
+<td>+0.02</td>
+</tr>
+<tr>
+<td>2</td>
+<td>0.90</td>
+<td>0.86</td>
+<td>+0.04</td>
+</tr>
+<tr>
+<td>3</td>
+<td>0.80</td>
+<td>0.79</td>
+<td>+0.01</td>
+</tr>
+<tr>
+<td>4</td>
+<td>0.95</td>
+<td>0.90</td>
+<td>+0.05</td>
+</tr>
+<tr>
+<td>5</td>
+<td>0.85</td>
+<td>0.84</td>
+<td>+0.01</td>
+</tr>
+</tbody>
+</table>
+<p>Mean difference d̄ = (0.02+0.04+0.01+0.05+0.01)/5 = 0.13/5 = <strong>0.026</strong>. Standard deviation of differences: deviations from 0.026 are −0.006, +0.014, −0.016, +0.024, −0.016; squares: 0.000036, 0.000196, 0.000256, 0.000576, 0.000256; sum = 0.00132; ÷(5−1) = 0.00033; s = √0.00033 ≈ <strong>0.0182</strong>.</p>
+<p>t-statistic = d̄ / (s/√n) = 0.026 / (0.0182/√5) = 0.026 / 0.00814 ≈ <strong>3.19</strong>. With 4 degrees of freedom, the two-sided critical value at the 5% level is 2.78. Since 3.19 &gt; 2.78, the difference is <strong>statistically significant (p &lt; 0.05)</strong>: A is genuinely better than B, not just luckier.</p>
+<p>Note what made this work: A beat B on <em>every single fold</em> (all differences positive). Consistency across folds is strong evidence. If the differences had been +0.06, −0.05, +0.04, −0.03, +0.01 (same-ish mean, wild swings), the test would say "not significant" — correctly, because the winner flips with the fold.</p>
+<h3 id="the-p-value-honestly-explained">The p-value, honestly explained</h3>
+<p>A <strong>p-value</strong> is the probability of seeing a difference this large <em>if the models were actually equal</em> and only luck varied the folds. p &lt; 0.05 means: if there were truly no difference, you'd see a gap this big less than 5% of the time. It is <strong>not</strong> the probability that your conclusion is wrong, and it is <strong>not</strong> a measure of how <em>big</em> the improvement is. A tiny, meaningless 0.1% gain can be "significant" with enough data; a huge 5% gain can be "non-significant" with 3 folds. Report the <strong>effect size</strong> (the actual gap, e.g., +2.6 points) alongside the p-value — significance tells you the gap is real, effect size tells you whether it matters.</p>
+<h3 id="mcnemars-test-comparing-on-one-test-set">McNemar's test: comparing on one test set</h3>
+<p>When you have a single test set (common in deep learning), the paired t-test across folds doesn't apply. <strong>McNemar's test</strong> compares two classifiers on the <em>same</em> test examples using only the cases where they <em>disagree</em>:</p>
+<ul>
+<li>b = examples A got right and B got wrong.</li>
+<li>c = examples A got wrong and B got right.</li>
+<li>(Cases both got right or both got wrong carry no information about which is better — elegantly ignored.)</li>
+</ul>
+<p>Test statistic = (|b − c| − 1)² / (b + c), compared against the chi-squared critical value 3.84 (5% level).</p>
+<p><strong>Worked example.</strong> On 200 test images: A right/B wrong on 18 (b=18); A wrong/B right on 7 (c=7). Statistic = (|18−7| − 1)² / 25 = 100/25 = <strong>4.0</strong> &gt; 3.84 → significant: A is better. If instead b=14, c=9: (5−1)²/23 = 16/23 ≈ 0.70 &lt; 3.84 → not significant. Same test set, same models — the second result correctly refuses to crown a winner on thin evidence.</p>
+<h3 id="practical-guidance-and-pitfalls">Practical guidance and pitfalls</h3>
+<ul>
+<li><strong>Correct for multiple comparisons.</strong> Comparing your model against 10 baselines at p &lt; 0.05 gives ~40% chance of at least one fluke "win." Mention this; ideally adjust (Bonferroni: divide 0.05 by number of comparisons) or pre-register one primary comparison.</li>
+<li><strong>Non-normal differences?</strong> The t-test assumes roughly normal differences. With few folds or skewed metrics, use the <strong>Wilcoxon signed-rank test</strong> (paired, non-parametric) — available in every stats library.</li>
+<li><strong>Significance ≠ importance.</strong> A significant +0.2% on a saturated benchmark may not merit a paper; frame the contribution honestly.</li>
+<li><strong>Report confidence intervals</strong>, not just p-values: "A beats B by 2.6 points (95% CI: 0.3–4.9)" tells the full story in one line.</li>
+</ul>
+<h3 id="confidence-intervals-the-honest-error-bar">Confidence intervals: the honest error bar</h3>
+<p>A p-value says "the difference is real." A <strong>confidence interval (CI)</strong> says "the difference is real, and here's how big it plausibly is." Readers — and reviewers — increasingly prefer the CI because it carries both significance and size.</p>
+<p><strong>Worked example (paired differences, by hand).</strong> Reuse Chapter 8's fold differences: d̄ = 0.026, s = 0.0182, n = 5. The 95% CI for the true mean difference:</p>
+<p>CI = d̄ ± t<em> × (s/√n), with t</em> = 2.78 (4 degrees of freedom).</p>
+<p>Margin = 2.78 × (0.0182/√5) = 2.78 × 0.00814 ≈ 0.0226. CI = 0.026 ± 0.0226 → <strong>(0.003, 0.049)</strong>.</p>
+<p>Interpretation: "Model A beats B by 2.6 points (95% CI: 0.3 to 4.9 points)." The interval excludes zero — consistent with p &lt; 0.05 — and tells you the win could be as small as 0.3 points (barely matters) or as large as 4.9 (substantial). One line, total honesty. When the CI includes zero, the difference isn't significant — same conclusion as the p-value, but you also see the range of plausible effects.</p>
+<h3 id="effect-size-how-big-is-the-win">Effect size: how big is the win?</h3>
+<p>Statistical significance asks "is it real?"; <strong>effect size</strong> asks "does it matter?" A 0.2-point gain can be significant with 10,000 test examples and still be worthless. Report:</p>
+<ul>
+<li><strong>Absolute difference</strong> in the metric's own units ("+2.6 accuracy points") — always.</li>
+<li><strong>Relative improvement</strong> when baselines are strong ("cuts the error rate from 10% to 7.4% — a 26% relative error reduction"). Note the framing: on a 90%-accuracy baseline, +2.6 points sounds small, but eliminating a quarter of remaining errors sounds like what it is — substantial.</li>
+</ul>
+<p>A common honest sentence: "The improvement is statistically significant (p = 0.02) but modest in absolute terms (+0.9 points), representing a 9% relative error reduction." Let the reader decide if it matters; your job is to make the size unmissable.</p>
+<h3 id="comparing-more-than-two-models">Comparing more than two models</h3>
+<p>With 3+ models, pairwise t-tests multiply the fluke risk (Chapter 8's multiple-comparison warning). The principled approach:</p>
+<ol>
+<li><strong>Rank models per fold/dataset</strong>, then run a <strong>Friedman test</strong> (non-parametric ANOVA for ranks) asking "do any models differ at all?"</li>
+<li>If yes, follow with pairwise comparisons corrected for multiplicity (e.g., Nemenyi post-hoc test), often shown as a <strong>critical-difference diagram</strong> — models joined by a bar are not significantly different.</li>
+</ol>
+<p>In practice, many papers simplify honestly: pre-register <em>one</em> primary comparison (your model vs the strongest baseline), test that pair properly, and present the rest of the table as descriptive ("other baselines shown for context, without significance claims"). This is legitimate as long as you don't crown winners among the untested pairs.</p>
+<h3 id="significance-in-papers-what-reviewers-actually-want">Significance in papers: what reviewers actually want</h3>
+<p>You don't need a statistics chapter in your paper — one careful sentence per comparison suffices. The template:</p>
+<p><em>"Model A outperforms baseline B by 2.6 accuracy points (95% CI: 0.3–4.9; paired t-test across 5 folds, p = 0.03)."</em></p>
+<p>That sentence contains the effect size, the uncertainty, the test, and the verdict. Reviewers who see it relax; reviewers who don't see it reach for the reject button's neighborhood. And if the test fails — report that too: <em>"the 1.1-point gain over baseline C was not significant (p = 0.24)"</em> reads as honesty, not weakness. Papers get rejected for hiding non-significance far more often than for reporting it.</p>
+<blockquote>
+<p><strong>For your research:</strong> Pick one primary comparison for your paper (your model vs the strongest baseline, on your primary metric) and test it: paired t-test across folds, or McNemar on a single test set. Report the gap, the p-value, and the confidence interval in one sentence. Pre-register this comparison (Chapter 12) so no one — including you — can suspect you tested ten baselines and reported the one that came out significant. Reviewers trust a paper that says "the improvement over baseline X is significant (p = 0.03)" far more than one that just bolds the biggest number in a table.</p>
+</blockquote>
+<p><strong>Key takeaways</strong>
+- A higher score is not a better model until you rule out luck; that's what significance testing does.
+- Compare paired: same folds, same test examples — look at per-fold differences.
+- Paired t-test across folds, or McNemar's test on a single test set using only disagreements.
+- p &lt; 0.05 means the gap is unlikely to be luck; always report the effect size too.
+- Correct for multiple comparisons, and pre-register your primary comparison.</p>
+<hr />
+<h2 id="chapter-9-evaluation-for-imbalanced-data-and-rare-events">Chapter 9: Evaluation for Imbalanced Data and Rare Events</h2>
+<h3 id="why-this-chapter-exists">Why this chapter exists</h3>
+<p>Chapter 2's 99%-accuracy trap was just the opening. Fraud detection, rare-disease screening, network intrusion, manufacturing defects, equipment failure prediction — the most <em>valuable</em> ML applications are exactly the ones where the positive class is rare. Standard evaluation machinery breaks down here in specific, predictable ways, and this chapter gives you the replacement toolkit.</p>
+<p>The core problem, restated: when negatives outnumber positives 100-to-1, metrics that average over all examples are dominated by the easy negatives. The model can be perfect on negatives, useless on positives, and still score beautifully. You need metrics that <strong>force attention onto the rare class</strong>.</p>
+<h3 id="what-to-use-instead-of-accuracy">What to use instead of accuracy</h3>
+<p><strong>1. Precision, recall, and F1 on the minority class.</strong> Always report these for the rare class explicitly. A fraud model with 99.9% accuracy but recall 0.30 catches less than a third of fraud — the F1 tells the truth.</p>
+<p><strong>2. Balanced accuracy</strong> = (recall on positives + recall on negatives) / 2. Each class contributes equally regardless of size. The always-predict-majority "model" scores (0 + 1)/2 = <strong>0.5</strong> — correctly exposed as worthless, where plain accuracy gave it 99%.</p>
+<p><strong>3. Matthews Correlation Coefficient (MCC)</strong> = (TP×TN − FP×FN) / √((TP+FP)(TP+FN)(TN+FP)(TN+FN)). MCC is the correlation between predicted and true labels: +1 perfect, 0 random, −1 totally wrong. It uses all four cells of the confusion matrix, so it stays honest under any imbalance. Many researchers now consider it the best single-number summary for binary imbalanced problems.</p>
+<p><strong>4. PR-AUC</strong> (area under the precision-recall curve). Chapter 5 showed ROC-AUC hiding false-alarm floods; the PR curve plots precision vs recall across thresholds, and precision has no such hiding place — every false alarm directly lowers it.</p>
+<p><strong>Worked example.</strong> Fraud detection: 1,000 transactions, 20 fraud (2%), 980 legitimate. Model flags 30 transactions as fraud: 15 are real fraud, 15 are false alarms.</p>
+<ul>
+<li>TP=15, FP=15, FN=5, TN=965.</li>
+<li><strong>Accuracy</strong> = (15+965)/1000 = <strong>0.98</strong> — looks great, means nothing.</li>
+<li><strong>Precision</strong> = 15/30 = <strong>0.50</strong> — half of all fraud alerts are false.</li>
+<li><strong>Recall</strong> = 15/20 = <strong>0.75</strong> — catches 3 in 4 frauds.</li>
+<li><strong>F1</strong> = 2×(0.5×0.75)/(0.5+0.75) = 0.75/1.25 = <strong>0.60</strong>.</li>
+<li><strong>Balanced accuracy</strong> = (0.75 + 965/980)/2 = (0.75 + 0.9847)/2 ≈ <strong>0.867</strong>.</li>
+<li><strong>MCC</strong> = (15×965 − 15×5)/√(30×20×980×970) = (14475−75)/√(570,360,000) = 14400/23881 ≈ <strong>0.603</strong>.</li>
+</ul>
+<p>Read the story: accuracy 0.98 is a lie; balanced accuracy 0.87 is inflated by the easy negatives; F1 0.60 and MCC 0.60 agree the model is mediocre — decent recall, poor precision. If each false alarm costs an investigator an hour, precision 0.50 is the number the business actually feels.</p>
+<h3 id="threshold-tuning-is-part-of-the-method">Threshold tuning is part of the method</h3>
+<p>On imbalanced data, the default 0.5 threshold is almost never right. Because positives are rare, you typically <strong>lower the threshold</strong> to catch more of them, accepting more false alarms — then report the full precision-recall curve so readers see the trade-off you chose. Tune the threshold on the <strong>validation</strong> set (never the test set), optimizing the metric you actually care about (often F1 or a cost-weighted score). Report the chosen threshold in the paper. "We operate at threshold 0.22, maximizing F1 on validation" is a complete, honest sentence.</p>
+<h3 id="sampling-fixes-change-the-evaluation-not-just-the-training">Sampling fixes change the evaluation, not just the training</h3>
+<p>Common imbalance remedies — oversampling the minority class, undersampling the majority, SMOTE, class weights — change the <em>training</em> distribution. Critical rule: <strong>evaluate on the natural distribution.</strong> If you oversample fraud to 50% in training but deploy into a world with 0.1% fraud, your test set must reflect the 0.1% world, or your precision estimate is fantasy. Resample the training folds; keep validation and test folds at natural prevalence. (And with cross-validation: resample <em>inside</em> each fold's training portion, never before splitting — resampling first leaks information across folds.)</p>
+<h3 id="report-prevalence-always">Report prevalence, always</h3>
+<p>Every imbalanced-data paper must state the class ratio plainly: "fraud prevalence 0.18% in the test set." Without it, precision and F1 are uninterpretable — precision 0.5 means something completely different at 10% prevalence vs 0.1%. Reviewers in applied fields check this first.</p>
+<h3 id="walking-the-pr-curve-mini-worked-example">Walking the PR curve (mini worked example)</h3>
+<p>Take the fraud example's spirit but smaller, so you can compute by hand. Ten transactions, 3 fraud (F), 7 legitimate (L), model scores:</p>
+<p>F 0.95, L 0.85, F 0.70, L 0.60, F 0.55, L 0.40, L 0.30, L 0.20, L 0.10, L 0.05.</p>
+<p>Compute (recall, precision) at thresholds:</p>
+<ul>
+<li>Thr 0.9 (flag top 1): R = 1/3 ≈ 0.33, P = 1/1 = 1.0</li>
+<li>Thr 0.8 (flag top 2): R ≈ 0.33, P = 1/2 = 0.5</li>
+<li>Thr 0.65 (flag top 3): R = 2/3 ≈ 0.67, P = 2/3 ≈ 0.67</li>
+<li>Thr 0.5 (flag top 5): R = 1.0, P = 3/5 = 0.6</li>
+<li>Thr 0.0 (flag all): R = 1.0, P = 3/10 = 0.3</li>
+</ul>
+<p>The PR curve starts at (0.33, 1.0), dips to (0.33, 0.5) — that legitimate transaction scoring 0.85 costs half your precision instantly — recovers, then slides to (1.0, 0.3). That dip is the reality of rare-event detection: one confident false alarm devastates precision because true positives are so few. PR-AUC (≈0.68 here by trapezoid) summarizes the whole trade-off in the currency you actually care about.</p>
+<h3 id="cost-sensitive-evaluation-putting-a-price-on-errors">Cost-sensitive evaluation: putting a price on errors</h3>
+<p>When you can estimate real costs, skip abstract metrics and compute <strong>expected cost</strong> directly (as in Chapter 4's clinic example).</p>
+<p><strong>Worked example.</strong> Fraud team: each missed fraud costs $2,000 on average; each false alarm costs $25 of investigator time. Model X: 20 frauds in test, catches 15 (FN=5), raises 60 false alarms (FP=60). Model Y (higher threshold): catches 12 (FN=8), only 15 false alarms (FP=15).</p>
+<ul>
+<li>Cost(X) = 5 × $2,000 + 60 × $25 = $10,000 + $1,500 = <strong>$11,500</strong></li>
+<li>Cost(Y) = 8 × $2,000 + 15 × $25 = $16,000 + $375 = <strong>$16,375</strong></li>
+</ul>
+<p>Model X wins on cost despite far worse precision (15/75 = 0.20 vs 12/27 ≈ 0.44), because missed fraud dominates the budget. If the business instead capped investigator hours, the ranking could flip — which is precisely why the cost model must come from the stakeholder, not the researcher. Report the cost assumptions; they're the most-argued-over and most-useful line in an applied paper.</p>
+<h3 id="a-note-on-anomaly-detection">A note on anomaly detection</h3>
+<p>In pure anomaly detection (network intrusion, equipment failure), "positives" may be unlabeled — you only know normal behavior. Standard precision/recall need labels, so evaluation adapts: inject synthetic anomalies with known labels, use time-to-detection on historical incidents, or report precision@k ("of the top-100 flagged events, how many were real incidents per expert review?"). The principle never changes: measure what the deployment actually needs, on data shaped like deployment.</p>
+<h3 id="report-both-threshold-dependent-and-threshold-independent-metrics">Report both threshold-dependent and threshold-independent metrics</h3>
+<p>A complete imbalanced-data results table has two layers:</p>
+<ol>
+<li><strong>Threshold-independent</strong> (ranking quality): PR-AUC, ROC-AUC. Answers "does the model rank positives above negatives?"</li>
+<li><strong>Threshold-dependent</strong> (operating-point quality): precision, recall, F1 at the <em>chosen, validation-tuned</em> threshold. Answers "how does it perform where we'll actually deploy it?"</li>
+</ol>
+<p>Papers that report only layer 1 leave readers guessing about real performance; papers that report only layer 2 hide whether a better threshold was available. Together they tell the full story — and the PR curve figure connects them visually, with your operating point marked.</p>
+<h3 id="calibration-are-the-probabilities-honest">Calibration: are the probabilities honest?</h3>
+<p>Imbalanced models often output scores, not just rankings — "87% probability of fraud." <strong>Calibration</strong> asks whether 87% means 87%: among all cases scored ~0.87, do ~87% turn out positive? Check with a <strong>reliability diagram</strong> (bin predictions by score, plot mean score vs actual positive rate per bin) or the <strong>Brier score</strong> (mean squared error of probabilities). Miscalibrated models are dangerous when scores drive decisions (auto-blocking transactions above 0.9) — a model can rank perfectly (AUC 1.0) while its probabilities are nonsense. If your deployment acts on probability values rather than just rankings, report calibration. It's a one-paragraph addition that applied reviewers notice and appreciate. As a quick first check, compare the model's average predicted probability on the test set against the actual positive rate — a large gap means the scores are systematically over- or under-confident, and any threshold you set from them will misbehave in production.</p>
+<blockquote>
+<p><strong>For your research:</strong> If your positive class is under ~10%, build your results around PR curves, F1/MCC, and per-class precision/recall — not accuracy or ROC-AUC alone. State prevalence, describe how you handled imbalance in training, confirm the test set kept natural prevalence, and report your tuned threshold. This checklist is what separates a publishable rare-event paper from one that gets rejected with "the evaluation does not address class imbalance."</p>
+</blockquote>
+<p><strong>Key takeaways</strong>
+- On rare events, accuracy lies; use precision/recall/F1 on the minority class, balanced accuracy, MCC, and PR-AUC.
+- MCC (±1 scale) is the most trustworthy single-number summary for binary imbalance.
+- Tune the decision threshold on validation data for the metric you care about; report the threshold.
+- Fix imbalance in training only — test on the natural class distribution, resampling inside CV folds.
+- Always report class prevalence; without it your metrics cannot be interpreted.</p>
+<hr />
+<h2 id="chapter-10-beyond-metrics-error-analysis-and-slicing-results">Chapter 10: Beyond Metrics — Error Analysis and Slicing Results</h2>
+<h3 id="numbers-dont-explain-themselves">Numbers don't explain themselves</h3>
+<p>Suppose your model reaches 90% accuracy and beats the baseline significantly. Are you done? No — you still don't know <em>why</em> it fails on the remaining 10%, and that 10% contains your next paper. <strong>Error analysis</strong> is the systematic study of your model's mistakes: collecting the errors, categorizing them, and finding patterns. Every strong results section does this; weak ones stop at the metric table.</p>
+<p>There is a second reason: aggregate metrics can hide that a model works well on average but fails catastrophically for one subgroup. A skin-lesion classifier at 92% overall accuracy that scores 60% on dark skin is not a 92% model — it is a biased model. <strong>Slicing</strong> results by meaningful subgroups (demographics, image conditions, classes, time periods) is how you find out.</p>
+<h3 id="how-to-do-error-analysis-a-protocol">How to do error analysis: a protocol</h3>
+<ol>
+<li><strong>Collect the errors.</strong> Pull every test example the model got wrong (false positives and false negatives separately — they usually have different causes).</li>
+<li><strong>Sample and inspect manually.</strong> Look at 50–100 errors yourself. This is tedious and irreplaceable; no metric substitutes for looking.</li>
+<li><strong>Build an error taxonomy.</strong> Group errors into categories with names: "blurry image," "occluded object," "label looks wrong," "rare class confused with similar class." Aim for 4–8 categories covering most errors.</li>
+<li><strong>Count and prioritize.</strong> What fraction of errors falls in each bucket? Fix the biggest bucket first — that is where the next accuracy points live.</li>
+<li><strong>Check the labels.</strong> In every error analysis, some "errors" turn out to be mislabeled test data. If 10% of your errors are actually correct predictions with wrong labels, say so — it bounds how much better any model could do, and reviewers respect the honesty.</li>
+</ol>
+<p><strong>Worked example.</strong> A crop-disease classifier: 200 test images, 24 errors (88% accuracy). Manual review of all 24:</p>
+<ul>
+<li>9 errors (37.5%): images taken in low light — disease spots invisible even to the agronomist.</li>
+<li>6 errors (25%): early-stage disease, visually ambiguous.</li>
+<li>5 errors (20.8%): two similar diseases confused (blight vs. rust).</li>
+<li>3 errors (12.5%): mislabeled in the dataset (model was actually right).</li>
+<li>1 error (4.2%): corrupted image file.</li>
+</ul>
+<p>The research plan writes itself: the biggest bucket (low light) suggests adding low-light augmentation or a "retake photo" prompt in the app; the blight/rust confusion suggests a focused two-class follow-up study; the 3 mislabels mean true accuracy is arguably 91.5%, not 88%. None of this came from the 88% — it came from looking.</p>
+<h3 id="slicing-the-subgroup-audit">Slicing: the subgroup audit</h3>
+<p>Choose slice dimensions <em>before</em> you look at results (to avoid cherry-picking), based on domain knowledge: patient age group, image lighting, geographic region, class rarity, text length, time of year. Compute your primary metric per slice. Look for two things:</p>
+<ul>
+<li><strong>Weak slices:</strong> performance far below average → targeted data collection or modeling.</li>
+<li><strong>Disparate impact:</strong> systematically worse for a protected or important group → a fairness problem that must be disclosed and addressed, not averaged away.</li>
+</ul>
+<p><strong>Worked example.</strong> A loan-approval model's overall accuracy is 91%. Sliced by applicant region:</p>
+<table>
+<thead>
+<tr>
+<th>Region</th>
+<th>n</th>
+<th>Accuracy</th>
+<th>Approval recall</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>North</td>
+<td>400</td>
+<td>0.94</td>
+<td>0.93</td>
+</tr>
+<tr>
+<td>South</td>
+<td>350</td>
+<td>0.92</td>
+<td>0.90</td>
+</tr>
+<tr>
+<td>East</td>
+<td>150</td>
+<td>0.89</td>
+<td>0.85</td>
+</tr>
+<tr>
+<td>West (rural)</td>
+<td>100</td>
+<td>0.74</td>
+<td>0.61</td>
+</tr>
+</tbody>
+</table>
+<p>Overall 91% hides that the model fails rural Western applicants — recall 0.61 means nearly 4 in 10 creditworthy applicants there are wrongly rejected. Possible causes: fewer training examples from that region, or features that don't transfer (urban income patterns vs rural). The fix is more data from the weak slice or region-specific calibration — and ethically, this model should not deploy until the gap is addressed. A paper that reports only the 91% is misleading; a paper that reports the slice table and discusses it is doing science.</p>
+<h3 id="ablation-which-parts-earn-their-keep">Ablation: which parts earn their keep?</h3>
+<p>If your method has multiple components (a new feature set + a new architecture + a new loss function), an <strong>ablation study</strong> removes them one at a time and re-measures. Result: "removing the texture features costs 4.1 F1 points; removing the new loss costs 0.3." This tells readers — and you — which ideas actually matter. Components that cost nothing when removed should be cut from the paper's claims (or from the model). Reviewers routinely ask "is the gain from X or from Y?"; an ablation table answers before they ask.</p>
+<h3 id="presenting-it">Presenting it</h3>
+<p>Dedicate a real subsection to error analysis ("Error Analysis" or "Qualitative Results"), with: the taxonomy table with counts, 2–4 example error images/cases in a figure, the slice table, and one paragraph of interpretation linking patterns to concrete next steps. This section is often what examiners and reviewers quote — it proves you understand your model rather than just operating it.</p>
+<h3 id="error-analysis-for-regression">Error analysis for regression</h3>
+<p>Error analysis isn't only for classifiers. For regression, <strong>slice residuals</strong> by predicted value, by subgroup, or by feature ranges:</p>
+<p><strong>Worked example.</strong> A house-price model: overall MAE = $12,000. Sliced by price band:</p>
+<table>
+<thead>
+<tr>
+<th>Band</th>
+<th>n</th>
+<th>MAE</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Under $100k</td>
+<td>120</td>
+<td>$6,000</td>
+</tr>
+<tr>
+<td>$100k–$300k</td>
+<td>200</td>
+<td>$11,000</td>
+</tr>
+<tr>
+<td>Over $300k</td>
+<td>60</td>
+<td>$28,000</td>
+</tr>
+</tbody>
+</table>
+<p>The model is twice as bad (relatively and absolutely) on expensive houses — perhaps because they're rarer in training, or luxury features aren't captured. The fix differs by cause: more luxury examples, or new features (lot size, neighborhood). Also plot residuals vs each input feature: a trend (e.g., residuals growing with house age) means the model mishandles that feature — a modeling insight no aggregate metric provides.</p>
+<h3 id="turning-patterns-into-experiments-the-loop">Turning patterns into experiments: the loop</h3>
+<p>Error analysis earns its keep when it drives the next experiment. The loop:</p>
+<ol>
+<li><strong>Pattern:</strong> "37% of errors are low-light images" (Chapter 10's crop example).</li>
+<li><strong>Hypothesis:</strong> "The model never learned low-light features because training images are all daylight."</li>
+<li><strong>Intervention:</strong> add brightness augmentation + collect 200 low-light training images.</li>
+<li><strong>Measurement:</strong> re-run the <em>same</em> evaluation; check the low-light slice specifically, not just overall accuracy.</li>
+</ol>
+<p>If the slice improves and nothing else regresses, the analysis paid off — and the paper gains a paragraph showing scientific iteration rather than lucky tuning. Document the loop; reviewers love "error analysis revealed X, so we did Y, which improved slice Z by N points."</p>
+<h3 id="the-qualitative-figure">The qualitative figure</h3>
+<p>Reserve one figure for qualitative results: 2–4 example predictions with brief captions — one success, two characteristic failures, one interesting edge case. For vision: the images with predicted/true labels. For text: the sentences with model output. This figure does three jobs: it proves you looked at real outputs, it makes failure modes tangible for readers, and it often becomes the most-remembered part of your paper. Caption each example with <em>why</em> it matters ("typical low-light failure from error category 1"), not just what it shows.</p>
+<h3 id="starter-taxonomies-by-domain">Starter taxonomies by domain</h3>
+<p>Don't start your error taxonomy from a blank page — adapt these:</p>
+<ul>
+<li><strong>Medical imaging:</strong> image quality (blur, artifacts) / anatomical variant / early-stage subtlety / label disagreement between annotators / rare condition.</li>
+<li><strong>NLP/text:</strong> negation handling / sarcasm / domain slang / long-range context / annotation guideline edge cases.</li>
+<li><strong>Tabular/business:</strong> missing-value patterns / outlier inputs / distribution shift (new region, new season) / label noise from heuristic labeling.</li>
+<li><strong>Vision (general):</strong> occlusion / lighting / small objects / unusual viewpoints / background confusion.</li>
+</ul>
+<p>Expect 1–2 categories to dominate; that's normal and useful — it focuses your next experiment. And always include a "label looks wrong" bucket: in most real datasets, 2–10% of "errors" are annotation mistakes, and quantifying them sets a ceiling on achievable performance that reviewers find credible.</p>
+<h3 id="knowing-when-to-stop">Knowing when to stop</h3>
+<p>Error analysis has diminishing returns. Stop when new errors stop forming new categories — typically after 50–150 inspected cases — and when the remaining errors look like irreducible noise (genuinely ambiguous cases even experts disagree on). Document that stopping point: "manual review of 120 errors; categories saturated after ~80." It shows method, not exhaustion, and it keeps the analysis chapter proportionate to the rest of the thesis.</p>
+<blockquote>
+<p><strong>For your research:</strong> Budget two full days for error analysis before writing your results chapter — it is the highest-insight-per-hour work in the project. Pre-commit to your slice dimensions in your evaluation plan (Chapter 12) so the audit is principled, not a hunt for flattering subgroups. And when you find an embarrassing weakness (you will), report it: a discussed weakness is a future-work paragraph and a sign of maturity; a hidden one is a rejection reason when the reviewer finds it.</p>
+</blockquote>
+<p><strong>Key takeaways</strong>
+- Aggregate metrics hide error patterns and subgroup failures; error analysis and slicing reveal them.
+- Protocol: collect errors, inspect manually, build a taxonomy, count, check labels, prioritize the biggest bucket.
+- Slice results by domain-meaningful subgroups chosen in advance; watch for disparate impact.
+- Ablation studies show which components of your method actually earn their performance.
+- Give error analysis its own subsection with tables, examples, and interpretation — reviewers read it closely.</p>
+<hr />
+<h2 id="chapter-11-how-research-papers-report-evaluation-reading-results-sections-critically">Chapter 11: How Research Papers Report Evaluation (Reading Results Sections Critically)</h2>
+<h3 id="why-you-must-read-like-a-reviewer">Why you must read like a reviewer</h3>
+<p>You will read dozens of papers before writing your own. Most students read results sections passively — "they got 94%, good." Researchers read adversarially: <em>should I believe this number?</em> This chapter is a checklist for that reading. It also secretly teaches you how to write your own results section, because every trap you learn to spot is a trap you will avoid setting.</p>
+<h3 id="the-critical-reading-checklist">The critical reading checklist</h3>
+<p><strong>1. What exactly was measured, and on what?</strong> Find the dataset, the split, and the metric definition. Red flags: metric named but not defined ("we report accuracy" — on which class? which split?), test set size missing, or "we split randomly" with no seed or ratio.</p>
+<p><strong>2. Is there a real baseline?</strong> A result without a baseline is a number without meaning. Strong papers compare against the best known method, tuned fairly. Red flags: comparing only against weak or outdated baselines, against the authors' own reimplementation with no tuning details, or against nothing at all ("our model achieves 92%").</p>
+<p><strong>3. Were baselines tuned fairly?</strong> The classic trick: spend weeks tuning your own model, run baselines with default settings, then celebrate the gap. Honest papers tune baselines with comparable effort (same validation data, similar search budget) and say so. If tuning effort isn't described, assume it wasn't equal.</p>
+<p><strong>4. Is the test set truly untouched?</strong> Look for signs of peeking: model selected by test performance ("we chose the architecture with the best test accuracy"), threshold tuned on test, or preprocessing (like feature selection or scaling) fit on the full dataset before splitting. Any of these is leakage (Chapter 1, Chapter 7).</p>
+<p><strong>5. Are the gains significant?</strong> A table where the proposed method beats five baselines by 0.3–0.8% with no significance test and no error bars is noise presented as victory. Look for ±, confidence intervals, or p-values (Chapter 8). Their absence doesn't prove the result is false — but it means the authors haven't shown it's true.</p>
+<p><strong>6. Do the metrics match the problem?</strong> Accuracy on a 99-to-1 imbalanced dataset (Chapter 9), RMSE reported without units or context (Chapter 6), AUC without a PR curve on rare events (Chapter 5) — metric choice reveals whether the authors understand their own problem.</p>
+<p><strong>7. Can you reproduce it?</strong> Seeds, fold counts, hardware-independent details, code or precise hyperparameters. "We used a neural network" is not reproducible. The trend in top venues is mandatory code release; treat missing code as a yellow flag, not a verdict.</p>
+<h3 id="worked-example-dissecting-a-suspicious-table">Worked example: dissecting a suspicious table</h3>
+<p>You read: <em>"Our method achieves 96.2% accuracy, outperforming Baseline A (91.0%) and Baseline B (93.5%) on the XYZ dataset."</em></p>
+<p>Apply the checklist:</p>
+<ul>
+<li><strong>Metric/problem fit:</strong> What is XYZ's class balance? You check the dataset paper: 95% of samples are the majority class. The majority baseline is 95% — so "96.2%" is 1.2 points above doing nothing, and Baseline A's 91% is <em>below</em> the do-nothing baseline, suggesting A was broken or mistuned. The headline number collapses on inspection.</li>
+<li><strong>Baselines:</strong> Are A and B the current state of the art, or five-year-old methods? You check citations: both from 2019; two 2024 methods exist and aren't compared. Selective baselining.</li>
+<li><strong>Significance:</strong> No ±, no test. With what test size? Not stated. A 1.2-point edge on 200 test samples is ~2 examples — pure noise territory.</li>
+<li><strong>Reproduction:</strong> No seed, no code link, "hyperparameters chosen empirically."</li>
+</ul>
+<p>Verdict: this result is not evidence. A fair version would report balanced metrics on the minority class, compare against 2024 methods tuned on the same validation split, and show significance. Notice you reached this verdict without running a single experiment — critical reading is cheap, and it protects you from building on sand.</p>
+<h3 id="reading-figures-critically">Reading figures critically</h3>
+<ul>
+<li><strong>ROC curves</strong> without the diagonal random line, or with a zoomed axis that exaggerates tiny gaps.</li>
+<li><strong>Bar charts</strong> with truncated y-axes (bars starting at 80% make a 2-point gap look enormous).</li>
+<li><strong>Loss curves</strong> showing training loss only (hides overfitting) — demand validation curves.</li>
+<li><strong>Confusion matrices</strong> with unlabeled axes (Chapter 4).</li>
+</ul>
+<h3 id="turning-criticism-into-writing-guidance">Turning criticism into writing guidance</h3>
+<p>Every item above inverts into a rule for your own paper: define metrics precisely, tune baselines fairly and say so, lock the test set, show uncertainty, match metrics to the problem, release code and seeds. Writ

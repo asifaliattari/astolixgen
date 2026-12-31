@@ -1,0 +1,26 @@
+om the test set or future improperly influences training, producing falsely good results.</li>
+<li><strong>Ablation study:</strong> an experiment removing parts of a method to show each part's contribution.</li>
+</ul>
+<h2 id="practice-exercises">Practice Exercises</h2>
+<ol>
+<li><strong>Draw the map.</strong> From memory, sketch the five territories of AI (Chapter 1) with their dependency order, and write two sentences on what each contains. Check against the chapter and note what you missed.</li>
+<li><strong>Dot-product model.</strong> Using only NumPy, implement a linear model prediction <code>y = w·x + b</code> for five houses with three features each. Then change one weight and describe in words how the predictions move.</li>
+<li><strong>Hand-derive a gradient.</strong> For the loss L = (y − wx)², derive dL/dw on paper, then verify your formula numerically in Python by comparing against a tiny finite-difference computation.</li>
+<li><strong>Bayes by hand.</strong> A test is 99% accurate for a disease affecting 1 in 1,000 people. Compute the probability that a person testing positive actually has the disease, and explain the result in one paragraph.</li>
+<li><strong>Data diary.</strong> Find a public CSV dataset with at least 1,000 rows. Produce a one-page data diary: column documentation, missing-value counts, distributions of key features, and three observations plus three questions.</li>
+<li><strong>Weekend project.</strong> Complete the Chapter 4 house-price project (or an equivalent regression problem) end to end in one weekend: framing paragraph, baseline, stronger model, cross-validation, experiment log, one-page report.</li>
+<li><strong>Tiny network by hand.</strong> Implement a 2-layer neural network forward pass in NumPy (no frameworks) on a toy 2D classification dataset, then train it with numerical gradients. Plot the decision boundary.</li>
+<li><strong>Three-pass a paper.</strong> Choose a paper from your field and apply the three-pass method: 15-minute triage with written answers, 1-hour working read with a hostile summary, and a one-page paper log entry.</li>
+<li><strong>Break it deliberately.</strong> Take a working tutorial model and remove one preprocessing step (e.g., feature scaling). Document what happens to training and explain why, in a half-page write-up.</li>
+<li><strong>Design your ladder.</strong> Write your five-rung project ladder (Chapter 8) with calendar dates, a definition of done for each rung, and the one new skill each rung teaches. Share it with a peer or mentor for feedback.</li>
+</ol>
+<h2 id="references">References</h2>
+<p>[1] A. Géron, <em>Hands-On Machine Learning with Scikit-Learn, Keras, and TensorFlow</em>, 3rd ed. Sebastopol, CA, USA: O'Reilly Media, 2022.</p>
+<p>[2] I. Goodfellow, Y. Bengio, and A. Courville, <em>Deep Learning</em>. Cambridge, MA, USA: MIT Press, 2016.</p>
+<p>[3] Y. LeCun, Y. Bengio, and G. Hinton, "Deep learning," <em>Nature</em>, vol. 521, no. 7553, pp. 436–444, 2015.</p>
+<p>[4] T. M. Mitchell, <em>Machine Learning</em>. New York, NY, USA: McGraw-Hill, 1997.</p>
+<p>[5] S. Russell and P. Norvig, <em>Artificial Intelligence: A Modern Approach</em>, 4th ed. Hoboken, NJ, USA: Pearson, 2020.</p>
+<p>[6] C. M. Bishop, <em>Pattern Recognition and Machine Learning</em>. New York, NY, USA: Springer, 2006.</p>
+<p>[7] G. James, D. Witten, T. Hastie, and R. Tibshirani, <em>An Introduction to Statistical Learning: With Applications in R</em>. New York, NY, USA: Springer, 2013.</p>
+<p>[8] A. Burkov, <em>The Hundred-Page Machine Learning Book</em>. Quebec City, QC, Canada: Andriy Burkov, 2019.</p>
+<p><em>End of Book 47.</em></p>

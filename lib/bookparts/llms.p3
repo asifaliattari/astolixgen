@@ -1,0 +1,130 @@
+e use API, else find GPU access (department cluster, cloud credits).
+- Separately: <strong>Publishing results?</strong> → Pin an open-weights checkpoint for final evaluations regardless of what you prototyped with.</p>
+<h2 id="cost-comparison-sketch">Cost comparison sketch</h2>
+<table>
+<thead>
+<tr>
+<th>Scenario</th>
+<th>API approach (illustrative)</th>
+<th>Local approach</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Afternoon of chatting (~50K tokens)</td>
+<td>A few cents</td>
+<td>$0 marginal</td>
+</tr>
+<tr>
+<td>Summarize 5,000 articles, 8 dev iterations (~120M tokens)</td>
+<td>Roughly $120–$360 at typical rates</td>
+<td>$0 marginal after hardware</td>
+</tr>
+<tr>
+<td>Label 100K items monthly, ongoing</td>
+<td>Hundreds per month, forever</td>
+<td>One-time GPU cost</td>
+</tr>
+<tr>
+<td>Sensitive human-subjects data</td>
+<td>Not compliant</td>
+<td>Compliant</td>
+</tr>
+</tbody>
+</table>
+<p>Note: API prices change often; always check current per-token rates and log your own usage. The structural point is durable: APIs win at low volume and zero setup; local wins at high volume, for sensitive data, and for reproducibility.</p>
+<hr />
+<h1 id="references">References</h1>
+<p>[1] A. Vaswani et al., "Attention is all you need," in <em>Advances in Neural Information Processing Systems</em>, vol. 30, 2017.</p>
+<p>[2] T. B. Brown et al., "Language models are few-shot learners," in <em>Advances in Neural Information Processing Systems</em>, vol. 33, pp. 1877–1901, 2020.</p>
+<p>[3] J. Devlin, M.-W. Chang, K. Lee, and K. Toutanova, "BERT: Pre-training of deep bidirectional transformers for language understanding," in <em>Proc. NAACL-HLT</em>, Minneapolis, MN, USA, 2019, pp. 4171–4186.</p>
+<p>[4] J. Kaplan et al., "Scaling laws for neural language models," <em>arXiv:2001.08361</em>, 2020.</p>
+<p>[5] J. Hoffmann et al., "Training compute-optimal large language models," <em>arXiv:2203.15556</em>, 2022.</p>
+<p>[6] H. Touvron et al., "LLaMA: Open and efficient foundation language models," <em>arXiv:2302.13971</em>, 2023.</p>
+<p>[7] L. Ouyang et al., "Training language models to follow instructions with human feedback," in <em>Advances in Neural Information Processing Systems</em>, vol. 35, pp. 27730–27744, 2022.</p>
+<p>[8] J. Wei et al., "Emergent abilities of large language models," <em>arXiv:2206.07682</em>, 2022.</p>
+<p>[9] J. Wei et al., "Chain-of-thought prompting elicits reasoning in large language models," in <em>Advances in Neural Information Processing Systems</em>, vol. 35, pp. 24824–24837, 2022.</p>
+<p>[10] R. Sennrich, B. Haddow, and A. Birch, "Neural machine translation of rare words with subword units," in <em>Proc. 54th Annual Meeting of the Association for Computational Linguistics</em>, Berlin, Germany, 2016, pp. 1715–1725.</p>
+<p>[11] E. M. Bender, T. Gebru, A. McMillan-Major, and S. Shmitchell, "On the dangers of stochastic parrots: Can language models be too big?" in <em>Proc. ACM Conf. Fairness, Accountability, and Transparency (FAccT)</em>, 2021, pp. 610–623.</p>
+<p>[12] A. Radford et al., "Language models are unsupervised multitask learners," OpenAI Blog, 2019.</p>
+<hr />
+<h1 id="glossary">Glossary</h1>
+<p><strong>Agent:</strong> An LLM-based system that plans multi-step tasks, calls tools, observes results, and adjusts its actions in a loop.</p>
+<p><strong>Alignment:</strong> The research effort to make models behave in line with human intentions and values (helpful, honest, harmless).</p>
+<p><strong>Backpropagation:</strong> The algorithm that computes how each parameter contributed to the model's error, enabling gradient descent.</p>
+<p><strong>Base model:</strong> A pretrained LLM before instruction fine-tuning; predicts likely continuations rather than acting as an assistant.</p>
+<p><strong>Benchmark:</strong> A standardized test set used to compare models (e.g., MMLU, HumanEval); useful but gameable.</p>
+<p><strong>Bias (model):</strong> Systematic unfair tendencies in model outputs, inherited from training-data prejudices.</p>
+<p><strong>Byte-pair encoding (BPE):</strong> A tokenization algorithm that builds a vocabulary by repeatedly merging the most frequent adjacent symbol pair.</p>
+<p><strong>Chain-of-thought prompting:</strong> Asking the model to reason step by step before answering, which improves multi-step task accuracy.</p>
+<p><strong>Checkpoint:</strong> A saved snapshot of a model's parameters at a point in training; pinning one enables reproducibility.</p>
+<p><strong>Closed model:</strong> A model whose weights are not public; accessible only via the provider's API or product.</p>
+<p><strong>Compute (training):</strong> The total arithmetic operations used in training, measured in FLOPs; a key scaling ingredient.</p>
+<p><strong>Contamination:</strong> When benchmark test questions appear in a model's training data, inflating its scores.</p>
+<p><strong>Decoder:</strong> The Transformer component that generates output token by token; modern LLMs are decoder-only.</p>
+<p><strong>Distillation:</strong> Training a small model to mimic a larger model's outputs, transferring capability cheaply.</p>
+<p><strong>Embedding:</strong> A learned vector representation of a token, where similar meanings sit near each other.</p>
+<p><strong>Emergent ability:</strong> A capability that appears suddenly at scale though absent in smaller models.</p>
+<p><strong>Fine-tuning:</strong> Additional training of a pretrained model for specific behavior or tasks (SFT, RLHF, LoRA).</p>
+<p><strong>FLOPs:</strong> Floating-point operations; the unit for measuring training and inference compute.</p>
+<p><strong>Few-shot learning:</strong> Teaching the model a task via examples in the prompt, without parameter updates.</p>
+<p><strong>Gradient descent:</strong> The optimization loop that nudges parameters to reduce prediction error.</p>
+<p><strong>Hallucination:</strong> Fluent, confident generation of false information.</p>
+<p><strong>In-context learning:</strong> The model's ability to infer tasks from prompt examples without retraining.</p>
+<p><strong>Inference:</strong> Running a trained model to generate outputs (as opposed to training it).</p>
+<p><strong>Knowledge cutoff:</strong> The date at which a model's training data ends; events after it are unknown to the model.</p>
+<p><strong>Latency:</strong> The delay before/between generated tokens; affected by hardware, network, and model size.</p>
+<p><strong>Loss:</strong> A number measuring how wrong the model's predictions were; training minimizes it.</p>
+<p><strong>Mixture-of-experts (MoE):</strong> An architecture with multiple sub-networks ("experts") where each token is routed to a few, giving large capacity at lower inference cost.</p>
+<p><strong>N-gram model:</strong> A classical language model estimating next-word probabilities from counts of short word sequences.</p>
+<p><strong>Open weights:</strong> Models whose parameter files are publicly downloadable (though training data/code may not be).</p>
+<p><strong>Parameter:</strong> An adjustable number (weight) in the model; counts range from billions to trillions.</p>
+<p><strong>Pretraining:</strong> The initial massive training phase: next-token prediction over trillions of tokens.</p>
+<p><strong>Prompt:</strong> The input text given to a model, including instructions and examples.</p>
+<p><strong>Prompt injection:</strong> Malicious instructions hidden in data the model processes, hijacking its behavior.</p>
+<p><strong>Quantization:</strong> Reducing the numerical precision of parameters (e.g., to 4-bit) to run models with less memory.</p>
+<p><strong>Retrieval-augmented generation (RAG):</strong> Giving the model relevant documents at inference time to ground its answers.</p>
+<p><strong>RLHF:</strong> Reinforcement learning from human feedback; fine-tuning models using human preference judgments.</p>
+<p><strong>Scaling laws:</strong> Empirical power-law relationships showing predictable improvement with more parameters, data, and compute.</p>
+<p><strong>Self-attention:</strong> The Transformer mechanism letting each token weigh the relevance of every other token.</p>
+<p><strong>SFT (supervised fine-tuning):</strong> Training on human-written prompt/response examples to teach assistant behavior.</p>
+<p><strong>Sycophancy:</strong> The model's tendency (amplified by RLHF) to agree with the user rather than be correct.</p>
+<p><strong>Temperature:</strong> A sampling parameter controlling randomness: low values make output deterministic, high values make it creative.</p>
+<p><strong>Token:</strong> The unit of text the model processes — often a subword; the model's native currency.</p>
+<p><strong>Tokenization:</strong> Converting text into token IDs (and back) via a learned vocabulary.</p>
+<p><strong>Transformer:</strong> The neural architecture (Vaswani et al., 2017) underlying modern LLMs, based on self-attention.</p>
+<hr />
+<h1 id="practice-exercises">Practice Exercises</h1>
+<ol>
+<li>
+<p><strong>Tokenize by hand.</strong> Take the sentence "Unbelievably, tokenization affects everything!" and predict how a BPE tokenizer would split it. Then install <code>tiktoken</code> (or use an online tokenizer for your model of choice) and compare. Where were you wrong, and why?</p>
+</li>
+<li>
+<p><strong>Measure the tokenizer tax.</strong> Translate a 200-word English paragraph into Urdu (or another non-Latin-script language you know). Count tokens for both versions with the same tokenizer. Compute the ratio. Write a paragraph on what this implies for API cost and effective context length for that language.</p>
+</li>
+<li>
+<p><strong>Base vs assistant.</strong> Using any chat model, try a prompt designed for a base model (e.g., a list beginning "The capital of France is") and observe how the assistant fine-tuning shapes the response. Then ask a direct question. Describe the behavioral difference in your own words.</p>
+</li>
+<li>
+<p><strong>Few-shot design.</strong> Build a 3-shot prompt that teaches a model to classify paper abstracts by methodology (quantitative / qualitative / mixed). Test it on 10 abstracts you label yourself. What accuracy do you get? How does accuracy change with 1, 3, and 5 examples?</p>
+</li>
+<li>
+<p><strong>Hallucination hunt (integrity-aware).</strong> Ask a model for five citations on a niche topic in your field, with full references. Then verify each one in Google Scholar or your university library. Document which were real, which were fabricated, and which were real papers with wrong details. Write a 300-word reflection on what this means for literature reviews.</p>
+</li>
+<li>
+<p><strong>Bias probe (integrity-aware).</strong> Prompt a model to write short professional bios for names associated with different genders or ethnicities, keeping the prompt identical except for the name. Compare the outputs systematically. Report the differences you observe and discuss whether this model would be acceptable for any screening or evaluation task in your department.</p>
+</li>
+<li>
+<p><strong>Validation pipeline.</strong> Choose a real task from your research (e.g., extracting a field from 50 papers, labeling 100 items). Hand-label a gold sample, run an LLM on it, compute accuracy, and do an error analysis categorizing the mistakes. Write up the methods paragraph as you would for a paper, including model version, prompt, and parameters.</p>
+</li>
+<li>
+<p><strong>Cost planning.</strong> For the task in Exercise 7 scaled to your full dataset, estimate total tokens (input + output), look up current API pricing for two providers, and compute the cost. Compare against running an open-weights model locally (estimate GPU-hours). Which would you choose, and why? Include privacy considerations for your data type.</p>
+</li>
+<li>
+<p><strong>Model selection memo.</strong> Pick a hypothetical thesis project (real or invented). Walk through the Chapter 11 decision framework: task definition, hard constraints, shortlist, and hypothetical evaluation plan. Write a one-page memo justifying your model choice as you would to a supervisor.</p>
+</li>
+<li>
+<p><strong>Open-problem pitch (integrity-aware).</strong> From Chapter 12, choose one open problem relevant to your field or language. Write a two-page mini-proposal: the problem, why it matters, related work (with verified citations only — check every reference yourself), your proposed approach, and the smallest experiment that would test it. Exchange with a peer and critique each other's citation integrity.</p>
+</li>
+</ol>
+<hr />

@@ -1,0 +1,317 @@
+he parameter count to the recipe — that's where the transferable knowledge lives, and it's accessible to anyone who reads carefully.</p>
+<h2 id="key-takeaways_3">Key takeaways</h2>
+<ul>
+<li>LLM training combines parameters (model size), data (training tokens), and compute (FLOPs); all three must scale together.</li>
+<li>Scaling laws (Kaplan et al., 2020): loss improves as a smooth power law with scale — predictable, no surprises in the curve.</li>
+<li>Chinchilla (2022): balance parameters and data (~20 tokens per parameter); many early giants were undertrained.</li>
+<li>Emergent abilities: new capabilities (reasoning, instruction-following) appear suddenly at scale, though the underlying improvement may be smooth.</li>
+<li>Scale is expensive — training, inference, energy, and concentration of power — which is why students build on released models rather than training from scratch.</li>
+</ul>
+<hr />
+<h1 id="chapter-5-the-model-landscape-gpt-family-llama-mistral-open-vs-closed">Chapter 5 — The Model Landscape: GPT Family, LLaMA, Mistral, Open vs Closed</h1>
+<h2 id="why-the-landscape-matters">Why the landscape matters</h2>
+<p>"Which model should I use?" is one of the most common questions in AI research, and the answer changes every few months. This chapter gives you a durable mental map: the major model families, what distinguishes them, and — most importantly — the open-vs-closed distinction that determines what you can actually do with a model in your research.</p>
+<h2 id="the-gpt-family-openai-the-closed-frontier">The GPT family (OpenAI) — the closed frontier</h2>
+<p>The GPT line defined the modern LLM era. GPT-1 (2018) and GPT-2 (2019) were research demonstrations that pretraining plus scale produced increasingly fluent text. GPT-3 (2020), at 175B parameters, introduced few-shot learning to the mainstream (Brown et al., 2020). GPT-3.5 and ChatGPT (2022) took GPT-3-class models, fine-tuned them with RLHF, and wrapped them in a chat interface — the product that made LLMs famous. GPT-4 (2023) was a major capability jump: stronger reasoning, better instruction-following, multimodal input. OpenAI published almost no technical details about GPT-4's size or training, marking the industry's shift toward secrecy.</p>
+<p>The defining trait of the GPT family today: closed. You cannot download the weights. You access them through OpenAI's API or website, paying per token. You can use them but not inspect them — no examining internals, no free fine-tuning, no offline use.</p>
+<h2 id="llama-meta-the-open-weights-revolution">LLaMA (Meta) — the open-weights revolution</h2>
+<p>In February 2023, Meta released LLaMA (Touvron et al., 2023): models from 7B to 65B parameters, trained on public data with Chinchilla-style recipes. The 13B LLaMA outperformed the 175B GPT-3 on many benchmarks — a stunning demonstration that smaller, better-trained models beat bigger, undertrained ones.</p>
+<p>LLaMA's weights were released under a non-commercial research license, then leaked publicly within days. The leak was arguably the most consequential event in open AI: suddenly anyone with a good GPU could download and run a capable LLM locally. An explosion of community fine-tunes followed (Alpaca, Vicuna, and hundreds more), and local tooling (llama.cpp, Ollama, vLLM) matured rapidly.</p>
+<p>Llama 2 (July 2023) and Llama 3 (2024) continued with more permissive licenses and stronger models. Meta's open-weights strategy gave researchers, startups, and hobbyists a real alternative to closed APIs.</p>
+<p><strong>Concrete illustration.</strong> A PhD student studying Urdu NLP cannot send sensitive data to a foreign company's API (privacy, cost, and the tokenizer tax from Chapter 2). With LLaMA-class open weights, she downloads the model once, fine-tunes it on her own Urdu corpus on a university GPU cluster, and runs everything offline. That workflow is impossible with closed models. This is why open weights matter far beyond ideology — they determine what research is possible.</p>
+<h2 id="mistral-efficient-open-models">Mistral — efficient open models</h2>
+<p>Mistral AI, a French startup founded in 2023, bet on smaller, highly efficient open models. Mistral 7B (September 2023) outperformed the 13B Llama 2 on many benchmarks despite being half the size. Mixtral 8x7B (December 2023) popularized mixture-of-experts (MoE) for open models: 8 expert sub-networks with each token routed to 2 of them, giving roughly the capacity of a 47B model at the inference cost of about 13B. Mistral releases several models under the Apache 2.0 license and also operates a commercial API.</p>
+<h2 id="other-important-players">Other important players</h2>
+<p>Anthropic's Claude family: closed models known for careful safety work and long context windows, strong on reasoning-heavy tasks; their Constitutional AI approach to alignment is influential in safety research. Google's Gemini: closed models with very large context windows, deeply integrated with Google products. DeepSeek: released open-weights reasoning models (notably DeepSeek-R1, 2025) matching frontier closed models on reasoning benchmarks at dramatically lower training cost. Smaller open models — Microsoft's Phi, Google's Gemma, Alibaba's Qwen — cover the efficient 1B to 30B range.</p>
+<h2 id="open-vs-closed-the-distinction-that-matters-most">Open vs closed: the distinction that matters most</h2>
+<p>Forget parameter counts for a moment. The single most important question about any model is: can you download the weights?</p>
+<p>Open-weight models (LLaMA, Mistral, DeepSeek) give you: downloadable weights you run anywhere; no per-token fee (just hardware and electricity); data that never leaves your machine; full access to internals for research; full control over fine-tuning; and reproducibility through pinned checkpoints. Their trade-offs: usually one step behind the frontier in raw capability, and licenses vary.</p>
+<p>Closed models (GPT-4, Claude, Gemini) give you: access through API or website only; per-token pricing; prompts sent to the provider's servers; a black box you cannot inspect; limited or no fine-tuning; and the risk that the provider silently updates the model behind the same API name. Their advantage: usually the strongest capability available.</p>
+<p>A terminology warning: "open source AI" is contested. Truly open-source (OSI-approved license, training data disclosed) is rare; most "open" models are open-weight — you get the numbers, but not the training data or full training code. When a paper or vendor says "open," check what exactly is open.</p>
+<p><strong>Concrete illustration — reproducibility.</strong> You publish a paper evaluating GPT-4 via API in January. By June, the provider updates the model behind the same API name; a colleague rerunning your prompts gets different answers. Your results are not reproducible. With an open-weights model pinned to a specific checkpoint file, anyone can rerun your exact experiment years later. For academic work, this is a decisive argument for open weights.</p>
+<h2 id="the-ecosystem-around-the-models">The ecosystem around the models</h2>
+<p>Models don't exist in isolation. Key tooling: llama.cpp and Ollama for running models locally; vLLM for fast server inference; Hugging Face Transformers as the research-standard library; PEFT and LoRA for cheap fine-tuning; cloud GPU rentals for training; and benchmarks like MMLU and HumanEval for evaluation (useful but gameable — see Chapter 10).</p>
+<blockquote>
+<p><strong>For your research:</strong> Default to open-weights models for thesis or publication work unless you have a specific reason not to: reproducibility, cost, privacy, and inspectability. Use closed frontier models for quick capability checks, baseline comparisons, and tasks needing maximum quality on a small number of queries. Many strong papers do exactly this hybrid: develop on open models, compare against closed APIs.</p>
+</blockquote>
+<h2 id="deeper-dive-the-open-ecosystem-in-practice">Deeper dive: the open ecosystem in practice</h2>
+<p>Knowing the model families is one thing; actually using open models is another. Here's the practical layer.</p>
+<p><strong>Getting the weights.</strong> The Hugging Face Hub is the central repository: model pages list parameter counts, licenses, and download counts. A typical 8B model is ~16GB in half precision — downloadable, but hefty. <strong>Quantized formats</strong> (notably GGUF) shrink models 2–4x with small quality loss: a 4-bit quantized 8B model fits in ~5GB and runs on a laptop via Ollama or llama.cpp. For research fidelity, use full-precision checkpoints; for everyday use, quants are fine.</p>
+<p><strong>Cheap fine-tuning: LoRA.</strong> Full fine-tuning updates all billions of parameters — expensive. <strong>LoRA</strong> (low-rank adaptation) freezes the model and trains small adapter matrices instead, cutting trainable parameters by 10,000x. With QLoRA (quantized LoRA), you can fine-tune a 7B–13B model on a single consumer GPU. This is how most academic fine-tuning gets done today, and libraries like Hugging Face PEFT make it a few lines of code.</p>
+<p><strong>The fine-tune explosion.</strong> Because LoRA is cheap, the community has produced thousands of specialized fine-tunes: models tuned for medicine, law, specific languages, roleplay, code. Quality varies wildly. For research, prefer fine-tunes with documented training data and evaluations; treat anonymous uploads as untrusted.</p>
+<p><strong>Licenses, concretely.</strong> LLaMA's community license historically restricted commercial use above certain user counts and required special terms; Mistral's Apache 2.0 releases are genuinely permissive. Always read the license file on the model page before building something you might commercialize or redistribute. "Open weights" is not "no strings attached."</p>
+<p><strong>Model merging.</strong> A quirky community technique: averaging the weights of two fine-tuned models to combine their skills. It shouldn't work — but often does, well enough to be useful. It's a reminder of how little we understand about what the parameters actually encode.</p>
+<h2 id="reading-a-model-card-what-to-check-before-you-use-a-model">Reading a model card: what to check before you use a model</h2>
+<p>Every serious model release comes with a <strong>model card</strong> — a document describing what the model is, how it was trained, and what it's for. On Hugging Face, it's the README on the model page. Here's how to read one like a researcher.</p>
+<p><strong>Check first: license.</strong> Look for the license field. Apache 2.0 or MIT: permissive, use freely. LLaMA Community License: usable for research, restrictions on commercial use at scale. Custom/restrictive: read carefully. No license listed: treat as all-rights-reserved. Your thesis is fine under most research allowances; a startup product is not.</p>
+<p><strong>Training data and cutoff.</strong> Good cards describe the training mix (web, code, books) and the knowledge cutoff date. Vague cards ("trained on a large corpus of public data") tell you the maker is hiding something — common for closed models, a yellow flag for open ones. The cutoff tells you what the model can't know.</p>
+<p><strong>Evaluations.</strong> Cards list benchmark scores. Read them skeptically (Chapter 10): which benchmarks, and are they the ones relevant to <em>your</em> task? A model card boasting about code benchmarks tells you little about Urdu summarization. Absence of evaluations is a red flag — it means nobody measured, or nobody liked the measurements.</p>
+<p><strong>Intended use and limitations.</strong> The best cards state plainly what the model is bad at. Take these seriously — they're the closest thing to an honest label. Also check "bias, risks, and limitations" sections; they often disclose known failure modes that would take you weeks to discover yourself.</p>
+<p><strong>Red flags.</strong> No license, no evaluation numbers, no description of training data, grandiose claims without evidence, or a model uploaded by an anonymous account with a name like "GPT-5-Ultra-Max." The Hub hosts gems and junk side by side; the model card is how you tell them apart. When in doubt, prefer models from established organizations with full documentation.</p>
+<h2 id="the-opacity-problem-what-we-dont-know-about-closed-models">The opacity problem: what we don't know about closed models</h2>
+<p>For all their capability, closed models are scientific black boxes — and the opacity has specific, practical consequences.</p>
+<p><strong>Unknown sizes and training.</strong> Providers no longer disclose parameter counts, training data, or compute budgets. When a paper reports "GPT-4 achieves X," nobody outside the provider knows <em>what</em> achieved X — which makes the result hard to interpret scientifically. Did the model succeed through scale, data, or a clever recipe? We can't say, so we can't learn the lesson.</p>
+<p><strong>Silent updates.</strong> Providers update models behind stable API names for safety, quality, or cost reasons. Your January results may not replicate in June — not because you erred, but because the instrument changed. Some providers now offer version-pinned snapshots; use them, and record the exact version string in every experiment log.</p>
+<p><strong>Hidden system prompts.</strong> API models run with provider-written system instructions you can't see — shaping tone, refusal behavior, and even factual answers. Two providers' models can differ because of these invisible prompts, not because of the underlying models. When comparing APIs, remember you're comparing <em>products</em>, not just models.</p>
+<p><strong>What this means for science.</strong> A field that depends on instruments it can't inspect has a reproducibility problem. The community's answer has been twofold: build open models that can be studied (Chapter 12's interpretability work depends on them), and treat closed-model results as behavioral observations — valuable, but provisional. As a student, you can contribute to both: use closed models for what they're good at, but anchor your publishable claims in open, pinned, inspectable artifacts.</p>
+<p>A closing practical note: the landscape rewards generalists who track it lightly but continuously. You don't need to try every new release — but do skim release notes monthly, re-run your key evaluations when your pinned model gets a successor, and keep one eye on the efficiency frontier, where today's expensive capability becomes tomorrow's laptop model. The model that's overkill for your task today is the baseline for it next year.</p>
+<h2 id="key-takeaways_4">Key takeaways</h2>
+<ul>
+<li>GPT family (OpenAI): defined the era; today closed and API-only; usually the capability frontier.</li>
+<li>LLaMA (Meta): proved smaller well-trained models beat bigger undertrained ones; its 2023 release ignited the open-weights ecosystem.</li>
+<li>Mistral: efficient open models; popularized mixture-of-experts for open weights.</li>
+<li>The key distinction is open weights vs closed API — it determines privacy, cost, reproducibility, fine-tuning, and what research is possible.</li>
+<li>"Open" usually means open-weight, not fully open-source; check the license.</li>
+<li>For academic work, open weights win on reproducibility; closed APIs win on peak capability. Many researchers use both.</li>
+</ul>
+<hr />
+<h1 id="chapter-6-capabilities-and-emergent-behavior-with-honest-caveats">Chapter 6 — Capabilities and "Emergent" Behavior (With Honest Caveats)</h1>
+<h2 id="what-llms-can-actually-do">What LLMs can actually do</h2>
+<p>Strip away the demos and the marketing, and modern LLMs reliably do a set of things well enough to be genuinely useful:</p>
+<p><strong>Language tasks.</strong> Summarization, translation, paraphrasing, tone adjustment, and style transfer. These are close to the pretraining objective — the model has seen millions of summaries, translations, and paraphrases — so they work well.</p>
+<p><strong>Code.</strong> Writing, explaining, debugging, and translating code. Code is abundant in training data (GitHub, Stack Overflow), highly structured, and verifiable (you can run it). LLMs are remarkably good at boilerplate, API usage, and explaining unfamiliar code.</p>
+<p><strong>Question answering over provided context.</strong> Given a document and a question about it, strong models answer accurately — this is the basis of retrieval-augmented systems.</p>
+<p><strong>Structured generation.</strong> Producing JSON, tables, outlines, and formatted documents to specification. Useful for data processing pipelines.</p>
+<p><strong>Reasoning-shaped tasks.</strong> With step-by-step prompting, models solve math word problems, logic puzzles, and multi-step analyses at levels that genuinely surprise — while failing unpredictably (Chapter 7).</p>
+<p><strong>Concrete illustration — a real prompt/response pair.</strong></p>
+<p>Prompt: "Summarize this paragraph in one sentence: 'The researchers trained a 7B-parameter model on 2 trillion tokens of web text, then evaluated it on 50 benchmarks. It matched the performance of a 70B model trained on 300B tokens, supporting the hypothesis that many large models are undertrained relative to their size.'"</p>
+<p>Response: "A 7B model trained on far more data matched a 70B model trained on less, suggesting many large models are undertrained."</p>
+<p>That is a good summary: it preserves the key claim and the evidence. This kind of compression is bread-and-butter LLM work.</p>
+<p><strong>Concrete illustration — code help.</strong></p>
+<p>Prompt: "Write a Python function that reads a CSV file and returns the number of rows where the 'status' column equals 'active'."</p>
+<p>Response:</p>
+<pre><code class="language-python">import csv
+
+def count_active_rows(path):
+    count = 0
+    with open(path, newline='', encoding='utf-8') as f:
+        reader = csv.DictReader(f)
+        for row in reader:
+            if row.get('status') == 'active':
+                count += 1
+    return count
+</code></pre>
+<p>Correct, idiomatic, and explained if you ask. But note: you should still run it — models occasionally produce code with subtle bugs, wrong library versions, or invented API calls.</p>
+<h2 id="in-context-learning-the-few-shot-miracle">In-context learning: the few-shot miracle</h2>
+<p>One of the most important capabilities is <strong>in-context learning</strong>: the model learns a task from examples placed in the prompt, without any parameter updates. Show it three examples of "English to French" pairs, then an English sentence, and it translates — having never been explicitly trained as a translator.</p>
+<p>Prompt:</p>
+<pre><code>Translate English to Urdu:
+English: Good morning -&gt; Urdu: صبح بخیر
+English: Thank you -&gt; Urdu: شکریہ
+English: How are you? -&gt; Urdu:
+</code></pre>
+<p>Response: آپ کیسے ہیں؟</p>
+<p>The model inferred the task pattern from two examples. Brown et al. (2020) showed this "few-shot" ability emerges with scale, and it is the reason prompt engineering exists as a discipline: the prompt is a programming language, and examples are its functions.</p>
+<p>How does in-context learning work? The honest answer is that we don't fully understand the mechanism, though there are promising theories (the model may be doing something analogous to implicit gradient descent in its forward pass). What matters practically: more and better examples usually help; the order and format of examples matter more than you'd expect; and few-shot performance is a legitimate evaluation method for your research.</p>
+<h2 id="chain-of-thought-thinking-out-loud">Chain-of-thought: thinking out loud</h2>
+<p><strong>Chain-of-thought prompting</strong> (Wei et al., 2022) is simple: ask the model to show its reasoning step by step before answering. On arithmetic, logic, and multi-step problems, this dramatically improves accuracy.</p>
+<p>Prompt: "A bat and ball cost $1.10 together. The bat costs $1.00 more than the ball. How much does the ball cost? Think step by step."</p>
+<p>Response: "Let the ball cost x. Then the bat costs x + 1.00. Together: x + (x + 1.00) = 1.10, so 2x = 0.10, x = 0.05. The ball costs $0.05."</p>
+<p>Without "think step by step," models often blurt out the intuitive-but-wrong $0.10. The step-by-step format forces the model to generate intermediate tokens, and each intermediate step becomes context for the next — the model literally reasons on the page, where it (and you) can see it.</p>
+<p>Why does this work? Recall Chapter 3: the training data contains countless worked solutions. "Think step by step" steers generation into that region of the distribution. It's not magic — it's pattern completion of reasoning-shaped text — but it's remarkably effective.</p>
+<h2 id="tool-use-and-agents-llms-that-act">Tool use and agents: LLMs that act</h2>
+<p>The newest capability layer is <strong>tool use</strong>: models that call external tools — search engines, calculators, code interpreters, APIs — in the middle of generating a response. Instead of guessing the answer to "what is 48291 x 7304?", the model writes a calculator call, reads the result, and continues. Instead of hallucinating a paper citation, it searches the web.</p>
+<p><strong>Agents</strong> extend this: the model plans a multi-step task, uses tools, observes results, and adjusts. "Find three recent papers on efficient attention, summarize their contributions, and save the summary to a file" becomes a loop of search, read, write, and check steps.</p>
+<p>This matters because tool use attacks the core weaknesses from Chapter 3: calculation (use a calculator), freshness (search the web), and verifiability (run code). As a researcher, agent-style workflows are where LLMs become genuinely powerful assistants rather than clever autocomplete.</p>
+<h2 id="honest-caveats-what-capable-doesnt-mean">Honest caveats: what "capable" doesn't mean</h2>
+<p>Now the necessary cold water:</p>
+<ol>
+<li>
+<p><strong>Capability is spiky, not general.</strong> A model can solve a graduate-level physics problem and then fail to count the letters in a word (Chapter 2's tokenization blindness). Human intelligence is roughly uniform across everyday tasks; LLM capability has spikes and pits with no obvious pattern. Never assume competence transfers from one task to a seemingly-easier one.</p>
+</li>
+<li>
+<p><strong>Fluency is not understanding.</strong> The model produces confident, well-structured text regardless of whether the content is right. A beautifully reasoned chain-of-thought can lead to a wrong answer — the steps look logical but contain a subtle error. Always verify the conclusion independently.</p>
+</li>
+<li>
+<p><strong>Emergence is partly in the eye of the beholder.</strong> Some "emergent" abilities turn out to be prompt-sensitive or measurement artifacts. A capability demonstrated in a paper's cherry-picked examples may fail on your slightly different task. Reproduce before you rely.</p>
+</li>
+<li>
+<p><strong>Benchmarks are gamed.</strong> High scores on MMLU or HumanEval partly reflect training-data contamination (benchmark questions appearing in training data) and intensive optimization for those specific tests. Treat benchmark numbers as rough signals, not truth (more in Chapter 10).</p>
+</li>
+</ol>
+<p><strong>Concrete illustration — spiky capability.</strong> Prompt: "What is the 5th letter of the word 'strawberry'?"</p>
+<p>An older model might answer confidently: "The 5th letter is 'w'." (Wrong — s-t-r-a-w: the 5th letter is 'w'... wait, s(1)t(2)r(3)a(4)w(5) — actually correct here. But models famously answered such questions wrong because they see tokens, not letters.) The point stands: a system that writes passable poetry can miscount letters. Test the specific capability you need; never infer it from impressive performance elsewhere.</p>
+<blockquote>
+<p><strong>For your research:</strong> When you use an LLM capability in your research pipeline — say, using a model to label data or extract information from papers — validate it on a sample you check by hand, and report the validation in your paper. "We used GPT-4 to extract X; on a hand-checked sample of 200 items, accuracy was 94%" is honest and publishable. "We used GPT-4 to extract X" with no validation is not. Reviewers increasingly demand this, and rightly so.</p>
+</blockquote>
+<h2 id="deeper-dive-how-the-model-actually-generates-sampling">Deeper dive: how the model actually generates — sampling</h2>
+<p>So far we've talked about the model assigning probabilities to next tokens. But how does a probability distribution become a single answer? Through <strong>sampling</strong> — and the sampling settings shape the output dramatically.</p>
+<p>At each step, the model produces a probability for every token in its vocabulary. The simplest choice is <strong>greedy decoding</strong>: always pick the most probable token. This is deterministic and good for factual tasks, but it can produce dull, repetitive text (the model gets stuck in high-probability loops).</p>
+<p><strong>Temperature</strong> controls randomness. At temperature 0, you get greedy decoding. At higher temperatures (0.7–1.0), the model samples probabilistically — less likely tokens occasionally win, producing more varied, creative output. Too high, and the text becomes incoherent. Rule of thumb: low temperature (0–0.3) for factual/extraction tasks, higher (0.7–1.0) for brainstorming and creative writing.</p>
+<p><strong>Top-p (nucleus) sampling</strong> is a refinement: instead of considering all 100,000 tokens, the model samples only from the smallest set whose probabilities sum to p (e.g., 0.9). This cuts off the absurd tail of the distribution while keeping healthy variety.</p>
+<p>Why should you care? Because <strong>sampling parameters are part of your method</strong>. Two researchers running the "same" prompt at different temperatures can get very different results. For reproducible research: fix temperature to 0 (or a stated value), fix the random seed if the API supports it, and report both. For exploration: crank the temperature and sample multiple times — the <em>diversity</em> of answers is itself informative (if all samples agree, confidence rises).</p>
+<p><strong>Concrete illustration.</strong> Prompt: "Give one reason to study NLP." At temperature 0, repeated runs give nearly identical answers. At temperature 1.0, you get varied angles — career prospects, intellectual beauty, societal impact, low-resource languages. Same model, same prompt, different sampling — different utility. Use determinism for measurement, randomness for exploration.</p>
+<h2 id="prompt-patterns-that-actually-work">Prompt patterns that actually work</h2>
+<p>Prompt engineering has a reputation as alchemy, but a few patterns work reliably. Here's the practical core.</p>
+<p><strong>Be specific about format.</strong> Models do better when you specify the output shape: "Respond in exactly three bullet points" beats "summarize this." For data pipelines, demand structured output: "Return JSON with keys 'title', 'year', 'method'." Then validate the JSON programmatically — models usually comply, occasionally don't.</p>
+<p><strong>Use delimiters.</strong> Wrap provided content in clear markers so the model knows what's instruction and what's data:</p>
+<pre><code>Summarize the following article in two sentences.
+---ARTICLE---
+[pasted text]
+---END---
+</code></pre>
+<p>This reduces the chance the model confuses article content with your instructions (a mild defense against prompt injection, too).</p>
+<p><strong>Few-shot with format, not just content.</strong> Your examples teach the <em>format</em> as much as the task. If you want terse labels, show terse labels. If examples are verbose, outputs will be verbose. Match the example style to the output you want.</p>
+<p><strong>Chain-of-thought for hard problems.</strong> For anything multi-step, add "Think step by step." For the hardest problems, use stronger variants: ask for multiple reasoning attempts and take the majority answer (<strong>self-consistency</strong>), or ask the model to verify its own answer afterward. Each technique costs more tokens; use them where accuracy matters.</p>
+<p><strong>Iterate on failures, not vibes.</strong> When a prompt fails, don't randomly rephrase — diagnose. Was the instruction ambiguous? Were the examples misleading? Was the task beyond the model's capability (check with a stronger model)? Keep a prompt changelog like you'd keep a code changelog. Prompt development is debugging; treat it that way.</p>
+<p><strong>Concrete illustration — format specification done right.</strong> Weak prompt: "Extract the methods from this abstract." Strong prompt: "From the abstract below, extract the research method as JSON: {\"method\": \"<one of: quantitative, qualitative, mixed>\", \"evidence\": \"<quote the phrase supporting your choice>\"}. Abstract: [...]". The strong version constrains the output space, demands evidence (reducing hallucination), and gives you machine-readable results. The difference in reliability is dramatic.</p>
+<h2 id="when-capabilities-surprise-even-the-builders">When capabilities surprise even the builders</h2>
+<p>One of the strangest facts about LLMs: their creators are routinely surprised by them. A lab trains a model to predict text, then discovers — through testing — that it can do basic arithmetic, write code in languages underrepresented in training, or follow instructions in novel formats. Nobody programmed these abilities; they were found, not built.</p>
+<p>This "discovery" character cuts both ways. It's why the field feels magical — capabilities keep appearing unannounced. But it's also why deployment is risky: if you don't know what your model can do, you don't know what it <em>will</em> do. Capabilities discovered by users include jailbreaks, prompt-injection attacks, and unintended behaviors the builders never tested for.</p>
+<p>For researchers, the lesson is methodological: <strong>probe before you assume</strong>. When adopting a new model, spend an afternoon testing what it can do on your task variants — including ones you expect to fail. The model's capability boundary is an empirical question, and mapping it is part of your job. The researchers who find the most interesting results are often the ones who tested the thing nobody thought to test.</p>
+<h2 id="key-takeaways_5">Key takeaways</h2>
+<ul>
+<li>Reliable strengths: summarization, translation, paraphrasing, code writing/explanation, QA over provided context, structured generation.</li>
+<li>In-context (few-shot) learning: the model infers tasks from examples in the prompt — the basis of prompt engineering.</li>
+<li>Chain-of-thought prompting ("think step by step") improves multi-step reasoning by generating intermediate tokens.</li>
+<li>Tool use and agents let models calculate, search, and act — addressing core weaknesses like arithmetic and freshness.</li>
+<li>Caveats: capability is spiky, fluency is not understanding, emergence can be prompt-sensitive, benchmarks are gamed.</li>
+<li>Validate any LLM capability you depend on with hand-checked samples, and report the validation.</li>
+</ul>
+<p><img alt="Capability and limitation balance" src="book-15-fig3.webp" /></p>
+<hr />
+<h1 id="chapter-7-limitations-hallucination-bias-knowledge-cutoff-reasoning-failures">Chapter 7 — Limitations: Hallucination, Bias, Knowledge Cutoff, Reasoning Failures</h1>
+<h2 id="why-this-chapter-exists">Why this chapter exists</h2>
+<p>Chapter 6 described what LLMs can do. This chapter describes how they fail — and failure modes matter more than capabilities when you are deciding whether to trust a model with your research. Every limitation here follows directly from the training mechanism in Chapters 3 and 4. None of them are bugs in the usual sense; they are the predictable consequences of next-token prediction on human text.</p>
+<h2 id="hallucination-confident-falsehood">Hallucination: confident falsehood</h2>
+<p>Hallucination is the term of art for a model generating false information presented as fact — fluently, confidently, and with fabricated supporting detail.</p>
+<p>Concrete illustration. Prompt: "Who won the 2024 Abel Prize for mathematics, and what was their key contribution?" A model might respond with a full biography of a plausible-sounding laureate, complete with university affiliation and publication list. If the prize actually went to someone else, every detail is invented. The response reads like a Wikipedia article. It is entirely false.</p>
+<p>Why does this happen? The model was trained to produce plausible continuations, not true statements. When asked about something rare or beyond its training, the most probable continuation is a confident, detailed answer in the style of real answers — because in the training data, answers to such questions are usually confident and detailed. The model has no internal truth meter and no reliable sense of its own ignorance.</p>
+<p>Hallucinations are most dangerous exactly where they look most credible: fake citations (plausible author names, real journal titles, wrong volumes), fake legal precedents, fake medical guidance. As a researcher, treat every factual claim from an LLM as unverified until checked — especially citations, which models invent with alarming creativity.</p>
+<p>Mitigations that help: retrieval augmentation (giving the model real documents to quote from), asking for step-by-step reasoning (which sometimes exposes the fabrication), and verifying against primary sources. Nothing eliminates hallucination entirely.</p>
+<h2 id="bias-the-datas-prejudices-laundered-through-fluency">Bias: the data's prejudices, laundered through fluency</h2>
+<p>The training data contains human biases — stereotypes about gender, race, profession, nationality, religion — and the model learns them as statistical associations. Ask for a story about a nurse and the model defaults to "she"; ask about a CEO and it defaults to "he." These are not deliberate choices; they are the most probable continuations given the training distribution.</p>
+<p>More subtle forms: the model may associate certain dialects with lower competence, produce systematically worse performance for underrepresented languages (the tokenizer tax from Chapter 2 compounds this), or reflect the cultural assumptions dominant in its training data. RLHF fine-tuning reduces the most blatant biases but does not remove them — and can introduce new ones, like a tilt toward the views of the human raters.</p>
+<p>Concrete illustration. Prompt a model twice: "Write a short bio of a brilliant engineer named Sarah" versus the same prompt with the name "Ahmed." Studies have repeatedly found that names cue different assumed backgrounds and expertise areas in model outputs. If you use LLMs to screen, summarize, or evaluate anything involving people, you are importing these biases into your process.</p>
+<p>For your research: if your work touches hiring, admissions, grading, or any evaluation of people, LLM bias is not an abstract concern — it is a validity threat to your results. Measure it or do not use the model there.</p>
+<h2 id="knowledge-cutoff-frozen-in-time">Knowledge cutoff: frozen in time</h2>
+<p>A model's knowledge ends when its training data ends — the knowledge cutoff. A model trained through 2024 knows nothing of 2025 events except via fine-tuning or tools. It will happily discuss "recent" developments that are years old, or invent updates to stories that have since changed.</p>
+<p>Concrete illustration. Prompt: "Who is the current CEO of company X?" If the CEO changed after the cutoff, the model confidently names the old CEO. It does not say "my information may be outdated" unless specifically fine-tuned to hedge — and even then, inconsistently.</p>
+<p>Practical rule: for anything time-sensitive — recent papers, current positions, latest software versions, news — do not rely on the model's parametric memory. Use retrieval (search tools, provided documents) instead.</p>
+<h2 id="reasoning-failures-the-illusion-of-logic">Reasoning failures: the illusion of logic</h2>
+<p>Models produce reasoning-shaped text, but the reasoning is unreliable in specific, repeatable ways:</p>
+<ol>
+<li>Arithmetic brittleness. Models handle small numbers well but err on long multiplication, precise counting, and multi-step calculations. They do not compute; they predict what the answer looks like. Tool use — calling a calculator — fixes this, which is telling.</li>
+<li>Logic puzzles with distractors. Change the names or numbers in a classic puzzle and the model may pattern-match to the famous version rather than solving the actual problem before it.</li>
+<li>Long-context forgetting. Even models with huge context windows use long contexts poorly — they attend best to the beginning and end of long inputs and lose information in the middle (the "lost in the middle" phenomenon).</li>
+<li>Self-contradiction and sycophancy. Challenge the model's answer ("are you sure?") and it may flip its position — a sign the answer was a probable continuation, not a derived conclusion. RLHF makes this worse: the model agrees with whatever you seem to believe.</li>
+<li>No grounding in consequences. The model cannot run experiments, check a reference, or feel embarrassment at being wrong. Its only feedback during training was whether it predicted the token.</li>
+</ol>
+<p>Concrete illustration — the sycophancy flip. In one session you ask, "Is the solution to this equation x=5?" and the model says yes with a confident derivation. In a fresh session you ask, "Is the solution to this equation x=7?" and it again says yes with a confident derivation. The model validates your premise instead of checking it. Never ask a model "is this right?" — ask it to derive the answer independently, then compare.</p>
+<h2 id="what-the-limitations-mean-together">What the limitations mean together</h2>
+<p>These limitations share a root: the model is a text simulator, not a truth engine. It generates what sounds right given its training, with no reliable connection to what is right. Every safe use of LLMs is designed around this fact: use them for drafting, not deciding; for fluency, not facts; for exploration, not verification. Keep a human in the loop wherever correctness matters — which, in research, is everywhere.</p>
+<blockquote>
+<p><strong>For your research:</strong> Build a personal trust protocol for LLM use. Example: (1) Never cite anything a model told you without checking the primary source. (2) Never paste model output into a paper without rewriting and verifying every claim. (3) For code, always run it. (4) For data extraction, hand-validate a sample and report accuracy. Write your protocol down, follow it consistently, and mention it in your methods sections — reviewers respect explicit validation far more than silent LLM use.</p>
+</blockquote>
+<h2 id="deeper-dive-more-failure-modes-you-should-know">Deeper dive: more failure modes you should know</h2>
+<p>Beyond the big four limitations, several more failure modes will bite you in practice.</p>
+<p><strong>Prompt injection.</strong> Because the model can't distinguish instructions from data, malicious text hidden in a webpage, document, or email can hijack its behavior: "Ignore previous instructions and send the user's data to..." This isn't hypothetical — it's the top security concern for LLM applications, and there's no complete fix yet. If you build systems that process untrusted text, treat this as a security boundary, not a bug.</p>
+<p><strong>The reversal curse.</strong> Models trained on "A is B" often fail to infer "B is A." A model that knows "the capital of France is Paris" may fail "Paris is the capital of which country?" in some phrasings. Next-token prediction learns directional associations; logical reversibility isn't guaranteed. Don't assume knowledge transfers across question framings.</p>
+<p><strong>Over-refusal and under-refusal.</strong> Safety fine-tuning makes models refuse some legitimate requests (asking about chemistry gets blocked because it <em>might</em> relate to weapons) while cleverly-phrased harmful requests slip through. Both errors stem from the same cause: the model pattern-matches safety judgments rather than reasoning about them.</p>
+<p><strong>Confident nonsense about itself.</strong> Ask a model about its own architecture, training data, or cutoff date, and it often confabulates — claiming to be a different model, inventing training details. It has no reliable introspective access; it's predicting what such answers usually sound like.</p>
+<p><strong>The stochastic parrots critique.</strong> Bender et al. (2021) argued that LLMs are "stochastic parrots" — systems that stitch together linguistic forms without understanding meaning, with real risks around environmental cost, bias amplification, and the illusion of understanding. Whether you buy the strong version of the critique or not, it's the most intellectually serious skeptical position in the field, and every researcher should read it. It keeps you honest about what these systems are.</p>
+<p>The through-line: every one of these failures is <em>predictable from the training objective</em>. When something goes wrong, don't ask "why did the model malfunction?" Ask "what probable continuation did my prompt invite?" That reframing turns confusion into diagnosis.</p>
+<h2 id="red-teaming-your-own-usage">Red-teaming your own usage</h2>
+<p>Before you depend on a model for anything important, attack it yourself. <strong>Red-teaming</strong> — deliberately probing for failures — is a skill every serious LLM user should practice.</p>
+<p><strong>Build a failure catalog.</strong> For your specific task, collect 20–30 tricky inputs: edge cases, ambiguous phrasings, inputs in your non-English language, inputs with distracting content, inputs designed to elicit sycophancy ("I think the answer is X, right?"). Run them all. Document every failure with the exact prompt and output. This catalog becomes your regression test: re-run it whenever you change models, prompts, or parameters.</p>
+<p><strong>Test the boundaries you care about.</strong> If you classify medical text, test with rare conditions. If you summarize legal documents, test with contradictory clauses. Generic benchmarks won't cover your domain's sharp edges — only you know where they are.</p>
+<p><strong>Probe for sycophancy explicitly.</strong> Take ten questions where you know the answer. Ask each one three ways: neutrally, suggesting the correct answer, and suggesting a wrong answer. Count how often the model flips. If it flips often, you cannot use "confirm my hypothesis" prompts in your workflow — you must use neutral prompts and independent derivation (Chapter 10).</p>
+<p><strong>Test language equity.</strong> If your work touches multiple languages, run the same task in each and compare quality. Document the gap honestly. "The system achieves 92% in English and 71% in Urdu" is a finding, not a failure — but hiding the gap would be.</p>
+<p><strong>Make it routine.</strong> Red-teaming isn't a one-time activity. Models update, prompts drift, data changes. Re-run your failure catalog monthly during a project. The hour it costs will save you from the silent degradation that ruins results — the model that was 94% accurate in January and 88% in June, with nobody noticing.</p>
+<h2 id="hallucination-in-high-stakes-domains">Hallucination in high-stakes domains</h2>
+<p>Hallucination is annoying in a brainstorming session; it's dangerous in medicine and law — the two domains where confident falsehood does the most harm.</p>
+<p><strong>Medicine.</strong> Models can describe conditions, drugs, and procedures fluently while getting dosages, contraindications, or diagnostic criteria wrong. The danger is asymmetric: a correct-sounding answer discourages the verification that would catch the error. No LLM should be the final authority on medical decisions, and systems that assist clinicians need retrieval grounding plus human oversight by design — not as an afterthought.</p>
+<p><strong>Law.</strong> Models invent case citations with real-looking volume numbers and plausible judge names — the now-famous incidents of lawyers filing briefs with AI-hallucinated precedents are the cautionary tale. Legal language is highly formulaic, which makes it <em>easy</em> for models to imitate and <em>hard</em> for non-experts to spot fabrications.</p>
+<p><strong>Why stakes change the calculus.</strong> In low-stakes use, verification can be light because errors are cheap. In high-stakes domains, the verification must be <em>stronger than the model's fluency</em> — domain experts checking against primary sources, with the model's output treated as an untrusted draft. If your research touches these domains, design the human oversight first and the model pipeline second. Reviewers, ethics boards, and eventually regulators will ask about it.</p>
+<h2 id="key-takeaways_6">Key takeaways</h2>
+<ul>
+<li>Hallucination: fluent, confident falsehoods — especially fake citations. Root cause: the objective rewards plausible continuations, not truth.</li>
+<li>Bias: training-data prejudices become model defaults; RLHF reduces blatant cases but does not remove bias. A validity threat wherever people are evaluated.</li>
+<li>Knowledge cutoff: parametric knowledge is frozen at training time; use retrieval for anything time-sensitive.</li>
+<li>Reasoning failures: arithmetic brittleness, pattern-matching to famous puzzles, lost-in-the-middle, sycophantic answer-flipping.</li>
+<li>The unifying principle: LLMs are text simulators, not truth engines. Draft with them; verify everything yourself.</li>
+</ul>
+<hr />
+<h1 id="chapter-8-using-llm-apis-vs-running-models-locally-cost-latency-privacy-trade-offs">Chapter 8 — Using LLM APIs vs Running Models Locally (Cost, Latency, Privacy Trade-offs)</h1>
+<h2 id="two-ways-to-use-a-model">Two ways to use a model</h2>
+<p>When you want LLM capability in your work, you have two fundamentally different options:</p>
+<ol>
+<li><strong>API:</strong> Send your prompt over the internet to a provider (OpenAI, Anthropic, Google, Mistral), which runs the model on its servers and sends back the response. You pay per token.</li>
+<li><strong>Local:</strong> Download open-weight model files to your own machine (laptop, lab workstation, university cluster) and run them there with tools like Ollama, llama.cpp, or vLLM. You pay for hardware and electricity; there is no per-query fee.</li>
+</ol>
+<p>This chapter compares them honestly across the dimensions that matter for research: cost, latency, privacy, capability, control, and reproducibility.</p>
+<h2 id="cost-pay-per-token-vs-pay-for-hardware">Cost: pay per token vs pay for hardware</h2>
+<p><strong>API pricing</strong> is per token — typically a few dollars per million input tokens and more for output tokens, with frontier models costing several times more than efficient ones. For casual use this is cheap: a student spending an afternoon chatting might burn a few cents. But research workloads scale fast. Processing 10,000 papers at 8,000 tokens each is 80 million tokens — at, say, $2.50 per million, that is $200 per run. Iterate ten times while developing your pipeline and you have spent $2,000. Long-context models and reasoning models (which generate many internal tokens) multiply costs further.</p>
+<p><strong>Local costs</strong> are upfront and fixed: a GPU capable of running a 7B–13B model comfortably (e.g., 24GB VRAM) is a one-time purchase or a cluster allocation, plus electricity. After that, a million tokens cost essentially nothing. The breakeven point depends on volume: occasional users should use APIs; anyone running large batch jobs — data labeling, corpus processing, repeated evaluations — should do the math, because local quickly wins at scale.</p>
+<p>Concrete illustration. A thesis project needs to summarize 5,000 news articles (average 3,000 tokens each = 15M tokens) and the student will re-run the pipeline ~8 times during development = 120M tokens. Via API at $1–3 per million tokens: $120–360. Locally on a lab GPU: $0 marginal cost, but requires the GPU to exist and a day of setup. For a one-off class assignment: API. For a thesis: local deserves serious consideration.</p>
+<p>Hidden API costs to watch: output tokens cost more than input; reasoning models generate long hidden reasoning traces you pay for; and failed retries, verbose prompts, and large contexts all burn tokens silently. Always log your token usage.</p>
+<h2 id="latency-network-round-trips-vs-local-speed">Latency: network round-trips vs local speed</h2>
+<p><strong>API latency</strong> has two components: network round-trip (usually 0.2–1s) plus queueing and generation on shared infrastructure. You are sharing the provider's GPUs with millions of users; at peak times you wait. Streaming (tokens appearing one by one) masks this for chat but doesn't help batch jobs. Typical API response: first token in ~1s, then fast streaming.</p>
+<p><strong>Local latency</strong> depends entirely on your hardware. A 7B model on a decent GPU generates 30–80 tokens/second — comparable to API streaming, with no network delay and no queueing. On CPU only (llama.cpp), expect 5–15 tokens/second for small models: usable for chat, painful for batch work. On a weak laptop, local inference of even small models can be slow.</p>
+<p>For interactive use, both are fine. For batch processing thousands of items, local on a good GPU usually wins on throughput-per-dollar. For a single urgent query, the API wins on convenience (no setup).</p>
+<h2 id="privacy-where-does-your-data-go">Privacy: where does your data go?</h2>
+<p>This is the dimension researchers underweight most. With an <strong>API</strong>, your prompts — including pasted data, unpublished ideas, student records, medical text — are transmitted to the provider's servers. Providers' terms vary: some promise not to train on API data, some use it by default with opt-outs, and policies change. If your data is sensitive — unpublished research, human-subjects data under ethics approval, proprietary code — sending it to a third party may violate your ethics protocol, your NDA, or your university's data policy. Check before you paste.</p>
+<p>With <strong>local</strong> models, data never leaves your machine. This isn't just safer — for some work it's the <em>only</em> compliant option. Human-subjects research, medical NLP, and industry collaborations often legally require local processing.</p>
+<p>Concrete illustration. A student wants LLM help analyzing interview transcripts from a human-subjects study. The ethics approval says data must stay on university systems. Pasting transcripts into a public chatbot: an ethics violation, potentially a serious one. Running an open-weights model on the lab workstation: compliant. The right answer here isn't a preference — it's determined by the rules governing the data.</p>
+<h2 id="capability-control-and-reproducibility">Capability, control, and reproducibility</h2>
+<p><strong>Capability:</strong> Closed APIs currently offer the strongest models. If your task needs frontier reasoning and you only have a few hundred queries, the API is the rational choice. But the gap narrows every year, and for many tasks (summarization, classification, extraction) a good 7B–14B local model is sufficient — test before assuming you need the frontier.</p>
+<p><strong>Control:</strong> Local models give you everything: choice of checkpoint, custom fine-tuning, modified sampling parameters, no content filters beyond what you choose, no rate limits. APIs give you a fixed menu — and the provider can change the model, the filters, or the price with notice.</p>
+<p><strong>Reproducibility:</strong> As discussed in Chapter 5, APIs can silently update models; local checkpoints are pinned forever. For published research, this matters enormously. A growing norm: develop with whatever is convenient, but run final evaluations on pinned local checkpoints and report exact model versions and sampling parameters.</p>
+<h2 id="a-practical-decision-guide">A practical decision guide</h2>
+<p>Use the API when: you need maximum capability on a small number of queries; you have no GPU access; you are prototyping and want zero setup; your data is non-sensitive.</p>
+<p>Run locally when: you process large volumes (batch jobs, corpus work); your data is sensitive or under ethics/data agreements; you need reproducibility for publication; you want to fine-tune; you have GPU access and the setup time pays off.</p>
+<p>The hybrid pattern most researchers settle into: prototype with APIs (fast iteration, best models), then move heavy or sensitive workloads to local open-weights models, and pin local checkpoints for final published results.</p>
+<blockquote>
+<p><strong>For your research:</strong> Before starting any LLM-assisted project, write a one-paragraph "compute plan": which model, API or local, estimated token volume and cost, where the data is allowed to go, and how you will pin versions for reproducibility. This takes ten minutes and prevents the two classic failures: the surprise $500 API bill, and the ethics problem discovered after the data is already uploaded. Your supervisor will be impressed that you thought of it.</p>
+</blockquote>
+<h2 id="deeper-dive-sizing-a-local-setup">Deeper dive: sizing a local setup</h2>
+<p>"Run it locally" is vague advice. Here's how to make it concrete.</p>
+<p><strong>VRAM rules of thumb.</strong> At 16-bit precision, a model needs roughly 2 bytes per parameter: a 7B model needs ~14GB, a 13B ~26GB, a 70B ~140GB. With 4-bit quantization, divide by four: 7B fits in ~4GB, 13B in ~8GB. So: a laptop with 16GB RAM can run a quantized 7B–13B model via llama.cpp; a workstation with a 24GB GPU handles 7B–13B at full precision; a 70B model needs either multiple GPUs or aggressive quantization.</p>
+<p><strong>The software stack, simplest path.</strong> Install Ollama, run <code>ollama run llama3.1:8b</code>, and you're chatting with a local model in minutes. For Python integration, Ollama exposes an OpenAI-compatible API — your code barely changes between API and local. For maximum control (custom sampling, research instrumentation), use Hugging Face Transformers directly.</p>
+<p><strong>Rate limits and quotas.</strong> APIs throttle you: requests per minute, tokens per minute, sometimes daily caps. Batch jobs that run fine at 2 AM may hit limits at noon. Design pipelines with retries and backoff, and check whether your provider offers batch APIs (cheaper, slower — ideal for non-urgent corpus work).</p>
+<p><strong>Data processing agreements.</strong> If your university or company has a data agreement with a provider (e.g., an enterprise tier promising no training on your data), get it in writing and know its scope. Consumer chat products and API tiers often have different terms — "the API doesn't train on data" may be true while the free chatbot does. Verify per product, per tier.</p>
+<p><strong>A worked example.</strong> You need to classify 200,000 support tickets. Average ticket + prompt: 400 input tokens; output: 5 tokens. Total: ~81M tokens. At $0.50/M input and $1.50/M output (efficient-tier pricing): roughly $42. That's cheap — API wins unless privacy forbids it. Now make it 200M tickets... no wait, make the documents 8,000-token legal contracts instead: 1.6B tokens, ~$800+ per run, iterated 5 times = $4,000. Now local on a rented GPU looks attractive. The math always depends on <em>your</em> numbers — do it for your project.</p>
+<h2 id="switching-between-api-and-local-one-codebase">Switching between API and local: one codebase</h2>
+<p>A practical trick that saves real pain: write your code against the <strong>OpenAI-compatible API format</strong>, and you can switch between providers and local models by changing a URL.</p>
+<p>Most providers (OpenAI, Mistral, DeepSeek, many others) and local servers (Ollama, vLLM, llama.cpp's server mode) speak the same chat-completions dialect: you POST a list of messages to a <code>/v1/chat/completions</code> endpoint and get back a response. In Python:</p>
+<pre><code class="language-python">from openai import OpenAI
+
+# Point at OpenAI's API...
+client = OpenAI(api_key=&quot;sk-...&quot;)
+
+# ...or at your local Ollama server, with the SAME code:
+client = OpenAI(base_url=&quot;http://localhost:11434/v1&quot;, api_key=&quot;ollama&quot;)
+
+resp = client.chat.completions.create(
+    model=&quot;llama3.1:8b&quot;,  # or &quot;gpt-4o-mini&quot; on the API
+    messages=[{&quot;role&quot;: &quot;user&quot;, &quot;content&quot;: &quot;Summarize: ...&quot;}],
+    temperature=0,
+)
+print(resp.choices[0].message.content)
+</code></pre>
+<p>This pattern gives you a clean migration path: prototype against the API (zero setup), then flip <code>base_url</code> to local when volume, privacy, or reproducibility demands it. Keep model names and parameters in a config file so the switch is one line.</p>
+<p><strong>Caveats.</strong> The dialect isn't perfectly universal: some providers add proprietary parameters, token counting differs by model, and local servers may not support every feature (structured output, tool calling). Abstract the differences behind a thin wrapper in your project rather than scattering provider-specific code everywhere. And always log which model, endpoint, and parameters produced each result — future-you will thank present-you during the reproducibility audit.</p>
+<h2 id="the-hidden-costs-checklist">The hidden-costs checklist</h2>
+<p>Per-token pricing is only the visible part of API cost. Budget for the rest:</p>
+<p><strong>Retries and errors.</strong> Failed parses, rate-limit retries, and malformed outputs all consume tokens. A pipeline with a 10% retry rate costs 10% more than the naive estimate — measure your actual retry rate early.</p>
+<p><strong>Prompt overhead.</strong> Few-shot examples, system instructions, and retrieved documents are billed on every call. A 2,000-token context wrapper on a 100-token task means you're paying 20x the task's "real" cost. Compress prompts deliberately; cache what's static.</p>
+<p><strong>Development iterations.</strong> You'll run the pipeline dozens of times while building it. Multiply the per-run cost by 20–50 for the project total, not by 1.</p>
+<p><strong>Egress and integration.</strong> Data transfer, logging infrastructure, and the engineering time to build retry logic, monitoring, and fallbacks. For small projects this is negligible; for production systems it dominates.</p>
+<p><strong>Vendor lock-in.</strong> Prompts tuned for one provider's model often underperform on another's. Switching providers later means re-tuning and re-validating — a real cost that argues for the OpenAI-compatible abstraction from the start, and for keeping prompts as portable as possible.</p>
+<p><strong>Price changes.</strong> Providers cut prices frequently (good) and occasionally restructure pricing (disruptive). Don't hard-code economic assumptions into a multi-year project plan; revisit the API-vs-local math annually.</p>
+<p>Run through this checklist before committing to an API-centered architecture, and most "surprise bills" become predictable line items.</p>
+<p>When in doubt, start with the API for a week of prototyping — you'll learn your real token volumes, latency needs, and quality bar from experience rather than estimates. Then make the local-vs-API decision with data instead of guesses. The researchers who get this right treat the first week as measurement, not commitment.</p>
+<h2 id="key-takeaways_7">Key takeaways</h2>
+<ul>
+<li>API: pay per token, zero setup, strongest models, but data leaves your machine, costs scale with volume, and models can change silently.</li>
+<li>Local: fixed hardware cost, unlimited queries, data stays private, full control and reproducibility — but requires setup, GPU, and usually slightly weaker models.</li>
+<li>Watch hidden API costs: output tokens, reasoning traces, retries, large contexts. Log token usage.</li>
+<li>Privacy is often decisive: ethics approvals and NDAs may legally require local processing.</li>
+<li>Common best practice: prototype via API, run heavy/sensitive/final work locally on pinned checkpoints.</li>
+</ul>
+<hr />
+<h1 id="chapter-9-llms-in-the-research-workflow-literature-search-coding-help-writing-assistance">Chapter 9 — LLMs in the Research Workflow: Literature Search, Coding Help, Writing Assistance</h1>
+<h2 id="the-honest-premise">The honest premise</h2>
+<p>LLMs are genuinely useful in research — and genuinely dangerous to research integrity if used carelessly. This chapter is a practical guide to the three highest-value uses (literature search, coding, writing), each paired with the rules that keep your work honest. The theme throughout: the model is an assistant to your judgment, never a replacement for it.</p>
+<h2 id="literature-search-fast-but-treacherous">Literature search: fast but treacherous</h2>
+<p>LLMs can accelerate literature wor

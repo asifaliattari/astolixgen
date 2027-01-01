@@ -166,6 +166,7 @@ Current facts (2026-10-08):
 
 ## Karachi Homes Map — `/karachi-homes`, menu tab "Misc"
 - App: `public/karachi-homes/map.html` (plain HTML + Leaflet), shown in an iframe by `app/karachi-homes/page.tsx`.
-- Pins are hand-picked real ads (array `S` in map.html): only price, size, floors, beds, area and the link. Re-check or remove them often, since ads get sold or taken down. Houses a visitor adds stay in that visitor's browser (IndexedDB); nothing is shared or sent.
+- Sale only. Area pins (array `A`) link to Zameen's own page for that area; the counts are rough and were last seen on 2027-01-01. Single ads are hand-picked (array `S` in map.html): only price, size, floors, beds, area and the link. Re-check or remove them often, since ads get sold or taken down. Houses a visitor adds stay in that visitor's browser (IndexedDB); nothing is shared or sent.
 - `noindex` and left out of the sitemap until launch.
 - Map tiles come from Esri without an account. Before a real launch, create an ArcGIS Location Platform account and use its key.
+- Buyers: "I want to buy" opens WhatsApp to the site number (`company.phone`) with the request. After a check, add it by hand to the `BUYERS` array in map.html. Remove a buyer as soon as they ask, or after about 60 days.

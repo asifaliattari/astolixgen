@@ -16,7 +16,7 @@ export default function KarachiHomesPage() {
         <div>
           <h1 className="font-display text-xl font-bold text-white">Karachi Homes Map</h1>
           <p className="text-sm text-slate-400">
-            Real ads; each one opens on Zameen. Not connected with Zameen or OLX.
+            Houses for sale by area, and people who want to buy. Not connected with Zameen or OLX.
           </p>
         </div>
         <a

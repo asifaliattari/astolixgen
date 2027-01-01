@@ -59,6 +59,12 @@ fieldset{border:0;padding:0;margin:12px 0 0}legend{font-size:14px;padding:0}
 .ck{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
 form .ck label{display:flex;align-items:center;gap:8px;margin:0;min-height:42px;font-size:15px}form .ck input{width:20px;height:20px;margin:0;flex:none;accent-color:#0b6b57}
 .thumbs{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.thumbs button{position:relative;padding:0;border-radius:8px;overflow:hidden;width:64px;height:64px}.thumbs img{width:100%;height:100%;object-fit:cover;display:block}.thumbs span{position:absolute;right:2px;top:2px;background:#15201d;color:#fff;border-radius:50%;width:22px;height:22px;line-height:21px}
+.ar{position:absolute;transform:translate(-50%,-50%);background:#0b6b57;color:#fff;border:2px solid #fff;border-radius:18px;padding:6px 11px;font:500 13px/1.3 system-ui,Roboto,sans-serif;white-space:nowrap;box-shadow:0 2px 6px #0007}.ar b{color:#ffe08a}
+.dot{position:absolute;transform:translate(-50%,-50%);width:36px;height:36px;display:grid;place-items:center}.dot::after{content:"";width:16px;height:16px;border-radius:50%;background:#0b6b57;border:3px solid #fff;box-shadow:0 1px 4px #0008}
+.by{border-bottom:1px solid #e3e8e6;padding:12px 0}.sel{width:100%;height:46px;border:1px solid #8b9692;border-radius:10px;padding:0 12px;background:#fff}
+.msg{white-space:pre-line;background:#eef2f0;border-radius:12px;padding:12px 14px;margin:10px 0 0;overflow-wrap:anywhere}
+form label.ok{display:flex;gap:10px;align-items:flex-start;margin-top:14px}form .ok input{width:22px;height:22px;flex:none;margin:0;accent-color:#0b6b57}
+.lst{list-style:none;margin:8px 0 0;padding:0}.lst button{display:flex;justify-content:space-between;width:100%;min-height:46px;align-items:center;border-bottom:1px solid #e3e8e6;text-align:left}.lst span+span{color:#56625e}
 .pin.on{background:#0b6b57;color:#fff}.pin.rent.on{background:#b3580a}
 #cross{position:fixed;z-index:950;left:50%;top:50%;transform:translate(-50%,-100%);pointer-events:none}
 #note{position:fixed;z-index:1200;top:136px;left:16px;right:16px;max-width:520px;background:#15201d;color:#fff;border-radius:12px;padding:12px 16px;font-size:15px}
@@ -73,7 +79,7 @@ form .ck label{display:flex;align-items:center;gap:8px;margin:0;min-height:42px;
 <div class="top">
  <div class="search"><input id="q" type="search" placeholder="Search area, e.g. Malir" aria-label="Search area" autocomplete="off"><button id="clr" aria-label="Clear search">×</button></div>
  <div id="hits" hidden></div>
- <div class="chips" id="chips"><button data-f="all" aria-pressed="true">All</button><button data-f="sale" aria-pressed="false">For sale</button><button data-f="rent" aria-pressed="false">For rent</button><button data-f="mine" aria-pressed="false">My houses</button><button id="flt">Filters</button></div>
+ <div class="chips" id="chips"><button data-f="all" aria-pressed="true">All</button><button id="buy">Buyers</button><button id="lst">List of areas</button><button data-f="mine" aria-pressed="false">My houses</button><button id="flt">Filters</button></div>
 </div>
 <div class="side">
  <button id="lay" aria-label="Switch satellite or street map"><svg viewBox="0 0 24 24"><path d="M12 3 3 8l9 5 9-5zM3 13l9 5 9-5"/></svg></button>
@@ -86,10 +92,18 @@ form .ck label{display:flex;align-items:center;gap:8px;margin:0;min-height:42px;
 <script src="/karachi-homes/leaflet.js"></script>
 <script>{
 const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-const AREAS={"Malir Saudabad":[24.893,67.199],"Indus Mehran Society":[24.893,67.199],"Malir":[24.885,67.190],"Model Colony":[24.903,67.186],"Shah Faisal Colony":[24.880,67.152],"Gulshan-e-Iqbal":[24.918,67.097],"Gulistan-e-Jauhar":[24.917,67.130],"North Nazimabad":[24.942,67.047],"Nazimabad":[24.914,67.031],"Federal B Area":[24.930,67.073],"PECHS":[24.868,67.062],"Clifton":[24.814,67.029],"DHA Phase 6":[24.793,67.063],"Korangi":[24.832,67.130],"Saddar":[24.858,67.022],"Scheme 33":[24.960,67.150]};
 const FACTS=["Corner","West open","Park facing","Main road","Leased","Gas","Water line","Parking"];
 const Z='https://www.zameen.com/',OLX='https://www.olx.com.pk/karachi_g4060695/houses_c1721';
-const PAGES={"Indus Mehran Society":"Houses_Property/Karachi_Malir_Indus_Mehran_Society-9591-1.html","Malir Saudabad":"Homes/Karachi_Malir_Saudabad-7132-1.html","Malir":"Houses_Property/Karachi_Malir-476-1.html","Model Colony":"Houses_Property/Karachi_Malir_Model_Colony___Malir-518-1.html","Gulistan-e-Jauhar":"Houses_Property/Karachi_Gulistan_e_Jauhar-232-1.html","North Nazimabad":"Houses_Property/Karachi_North_Nazimabad-11-1.html","Korangi":"Houses_Property/Karachi_Korangi-255-1.html"};
+// Area pages on Zameen: name, lat, lng, houses listed there when last seen (rounded down), page, zoom from, zoom to.
+const P='Houses_Property/Karachi_',A=[
+["DHA Defence",24.800,67.062,2700,P+"DHA_Defence-213-1.html",0,12],
+["DHA Phase 8",24.775,67.075,1000,P+"D.H.A_Phase_8-1485-1.html",13],["DHA Phase 6",24.793,67.063,700,P+"D.H.A_DHA_Phase_6-1483-1.html",13],["DHA Phase 5",24.810,67.050,290,P+"D.H.A_Phase_5-1482-1.html",13],["DHA Phase 7",24.803,67.080,200,P+"D.H.A_Phase_7-1484-1.html",13],["DHA Phase 7 Extension",24.823,67.085,150,P+"DHA_Defence_DHA_Phase_7_Extension-1674-1.html",13],["DHA Phase 2",24.832,67.069,40,P+"D.H.A_Phase_2-1479-1.html",13],["DHA Phase 1",24.843,67.065,40,P+"DHA_Defence_DHA_Phase_1-1478-1.html",13],
+["Scheme 33",24.960,67.150,1500,P+"Scheme_33-495-1.html"],["Bahria Town Karachi",25.010,67.310,1300,P+"Bahria_Town_Karachi-8298-1.html"],["Gulshan-e-Iqbal",24.918,67.097,1000,P+"Gulshan_e_Iqbal_Town-6858-1.html"],["Malir Cantt",24.945,67.207,850,P+"Cantt-525-1.html"],["Gulistan-e-Jauhar",24.917,67.130,700,P+"Gulistan_e_Jauhar-232-1.html"],
+["Malir",24.885,67.190,700,P+"Malir-476-1.html"],["Model Colony",24.903,67.186,0,P+"Malir_Model_Colony___Malir-518-1.html",13],["Malir Saudabad",24.893,67.199,0,"Homes/Karachi_Malir_Saudabad-7132-1.html",13],["Indus Mehran Society",24.889,67.206,0,P+"Malir_Indus_Mehran_Society-9591-1.html",14],
+["Gadap Town",25.045,67.110,600,P+"Gadap_Town-570-1.html"],["Gulshan-e-Maymar",25.018,67.130,360,P+"Gadap_Town_Gulshan_e_Maymar-680-1.html"],["North Nazimabad",24.942,67.047,590,P+"North_Nazimabad-11-1.html"],["Federal B Area",24.930,67.073,420,P+"Federal_B._Area-12-1.html"],["Naya Nazimabad",24.990,67.035,370,P+"Naya_Nazimabad-10079-1.html"],["PECHS",24.868,67.062,180,P+"Jamshed_Town_PECHS-403-1.html"],["Clifton",24.814,67.029,70,P+"Clifton-5-1.html"],["Korangi",24.832,67.130,70,P+"Korangi-255-1.html"],["Shah Faisal Colony",24.880,67.152,20,P+"Shah_Faisal_Town-774-1.html"],
+["North Karachi",24.980,67.065,100,P+"North_Karachi_Sector_11A-7184-1.html",0,99,[["Sector 11-A",P+"North_Karachi_Sector_11A-7184-1.html"],["Sector 11-B",P+"North_Karachi_Sector_11B-7185-1.html"],["Sector 10",P+"North_Karachi_Sector_10-7183-1.html"],["Sector 9",P+"North_Karachi_Sector_9-7182-1.html"],["Sector 7D-2",P+"North_Karachi_North_Karachi___Sector_7_D2-12436-1.html"],["Sector 5-C",P+"North_Karachi_North_Karachi___Sector_5_C-7154-1.html"]]]
+].map(a=>({n:a[0],lat:a[1],lng:a[2],q:a[3],u:Z+a[4],z0:a[5]||0,z1:a[6]??99,more:a[7]}));
+const AREAS=Object.fromEntries(A.map(a=>[a.n,[a.lat,a.lng]])),ALL='https://zameen.com/Houses_Property/Karachi-2-1.html';
 // Real ads, hand-picked: price, sq yd, floors, beds, area, place in the ad, link. Only these facts are kept; the ad itself stays on its site.
 const S=[
 [16e6,100,2,5,"Model Colony","","malir_model_colony_-_malir_house_for_sale_ground_1-54304668-518-1"],
@@ -126,14 +140,16 @@ const E='https://server.arcgisonline.com/ArcGIS/rest/services/',T='/MapServer/ti
 const tiles=(n,x)=>L.tileLayer(E+n+T,{...o,...x});
 const img=tiles('World_Imagery',{attribution:'Imagery &copy; Esri, Maxar, Earthstar Geographics'}),street=tiles('World_Street_Map',{attribution:'Map &copy; Esri, OpenStreetMap contributors'});
 const sat=L.layerGroup([img,tiles('Reference/World_Transportation'),tiles('Reference/World_Boundaries_and_Places')]).addTo(map);
-let isSat=true,f='all',sel=null,nt,good=false,Q={sp:0,rp:0,sz:'',fl:0};
+let isSat=true,f='all',sel=null,nt,good=false,Q={sp:0,sz:'',fl:0};
 function note(s,ms=5000){$('note').textContent=s;$('note').hidden=false;clearTimeout(nt);if(ms)nt=setTimeout(()=>$('note').hidden=true,ms)}
 for(const l of[img,street]){l.on('tileload',()=>{if(!good){good=true;$('note').hidden=true}});l.on('tileerror',()=>{if(!good)note('The map pictures are not loading. Check your internet and reload.',0)})}
 const pins=L.layerGroup().addTo(map);
-const okQ=h=>{if(h.t==='sale'&&Q.sp&&h.p>Q.sp)return false;if(h.t==='rent'&&Q.rp&&h.p>Q.rp)return false;if(Q.sz){const[a,b]=Q.sz.split('-').map(Number);if(h.y<a||h.y>b)return false}if(Q.fl&&(Q.fl===3?!(h.fl>=3):h.fl!=Q.fl))return false;return true};
-const shown=()=>[...mine,...ads].filter(h=>(f==='all'||(f==='mine'?!h.ad:h.t===f))&&okQ(h));
+const okQ=h=>{if(h.t==='sale'&&Q.sp&&h.p>Q.sp)return false;if(Q.sz){const[a,b]=Q.sz.split('-').map(Number);if(h.y<a||h.y>b)return false}if(Q.fl&&(Q.fl===3?!(h.fl>=3):h.fl!=Q.fl))return false;return true};
+const shown=()=>[...mine,...ads].filter(h=>(f==='all'||!h.ad)&&okQ(h));
 function draw(){pins.clearLayers();const g=[],cur=[...mine,...ads].find(h=>h.id===sel);
- for(const h of shown()){const pt=map.latLngToLayerPoint([h.lat,h.lng]),c=h.id!==sel&&map.getZoom()<17&&g.find(c=>c.h[0].id!==sel&&Math.abs(c.pt.x-pt.x)<68&&Math.abs(c.pt.y-pt.y)<46);c?c.h.push(h):g.push({pt,h:[h]})}
+ const box=[];if(f==='all'&&!sel)for(const a of[...A].sort((x,y)=>y.q-x.q)){const z=map.getZoom();if(z<a.z0||z>a.z1)continue;const pt=map.latLngToLayerPoint([a.lat,a.lng]),t=a.n.replace('Town Karachi','Town'),w=(t.length+(a.q?6:0))*7.6+26,hit=box.some(b=>Math.abs(b.x-pt.x)<(b.w+w)/2&&Math.abs(b.y-pt.y)<36);if(!hit)box.push({x:pt.x,y:pt.y,w});
+  L.marker([a.lat,a.lng],{title:a.n,alt:a.n+', houses for sale',zIndexOffset:hit?-500:500,icon:L.divIcon({className:'pinwrap',html:hit?'<div class="dot"></div>':`<div class="ar">${esc(t)}${a.q?` <b>${a.q.toLocaleString('en')}+</b>`:''}</div>`})}).on('click',()=>area(a)).addTo(pins)}
+ for(const h of shown().filter(h=>!h.ad||map.getZoom()>=14||h.id===sel)){const pt=map.latLngToLayerPoint([h.lat,h.lng]),c=h.id!==sel&&map.getZoom()<17&&g.find(c=>c.h[0].id!==sel&&Math.abs(c.pt.x-pt.x)<68&&Math.abs(c.pt.y-pt.y)<46);c?c.h.push(h):g.push({pt,h:[h]})}
  for(const c of g){if(c.h.length>1){const n=c.h.length,b=L.latLngBounds(c.h.map(h=>[h.lat,h.lng]));L.marker(b.getCenter(),{title:n+' houses here',alt:n+' houses here, zoom in',icon:L.divIcon({className:'pinwrap',html:`<div class="clu">${n}</div>`})}).on('click',()=>map.fitBounds(b,{padding:[90,170],maxZoom:17})).addTo(pins);continue}
   const h=c.h[0];L.marker([h.lat,h.lng],{title:h.k+' '+full(h),alt:h.k+' '+full(h),zIndexOffset:sel===h.id?1000:0,icon:L.divIcon({className:'pinwrap',html:`<div class="pin ${h.t==='rent'?'rent':''} ${h.ap?'area':''} ${sel===h.id?'on':''}">${short(h.p)}</div>`})}).on('click',()=>open(h)).addTo(pins)}
  if(cur?.ap)L.circle(cur.c||[cur.lat,cur.lng],{radius:cur.c?900:300,color:'#f2a516',weight:3,fillOpacity:.15,interactive:false}).addTo(pins)}
@@ -141,8 +157,36 @@ map.on('zoomend',draw);
 function sheet(x){$('sheet').innerHTML=x;$('sheet').scrollTop=0}
 new ResizeObserver(()=>document.documentElement.style.setProperty('--sheet',$('sheet').offsetHeight+'px')).observe($('sheet'));
 const site=(u,t,go)=>`<a class="btn${go?' go':''}" target="_blank" rel="noopener nofollow" href="${esc(u)}">${esc(t)}</a>`;
-function home(area){sel=null;$('cross').hidden=true;const n=shown().length,pg=PAGES[area];
- sheet(`<h2>${area?esc(area):pl(n,'house')+' on the map'}</h2><p class="mut">${f==='mine'&&!mine.length?'Tap + to add your first house.':!n?(f==='rent'?'No rent ads on the map yet.':'Nothing matches. Change the filters.'):'Real ads. Tap a price for details and the ad page.'}</p><div class="acts">${site(pg?Z+pg:'https://zameen.com/Houses_Property/Karachi-2-1.html',pg?'All here on Zameen':'More on Zameen')}${site(OLX,'More on OLX')}</div>`);draw()}
+function area(a){home();const ads=shown().filter(h=>h.ad&&h.a.endsWith(a.n)).length;sheet(`<div class="row"><h2>${esc(a.n)}</h2><button class="x" id="cl" aria-label="Close">×</button></div><p class="mut">${a.q?`More than ${a.q.toLocaleString('en')} houses for sale when last checked.`:'Houses for sale in this area.'} The list on Zameen is always the latest.</p>${a.more?`<div class="acts">${a.more.map(m=>site(Z+m[1],m[0])).join('')}</div>`:`<div style="margin-top:12px">${site(a.u,'See all houses on Zameen',1)}</div>`}${ads?`<button class="btn" id="zm" style="margin-top:8px">Zoom in to ${pl(ads,'single ad')}</button>`:''}`);$('cl').onclick=()=>home();if($('zm'))$('zm').onclick=()=>map.setView([a.lat,a.lng],15);map.setView([a.lat,a.lng],Math.max(map.getZoom(),13))}
+function list(){sel=null;$('cross').hidden=true;sheet(`<div class="row"><h2>Houses for sale by area</h2><button class="x" id="cl" aria-label="Close">×</button></div><ul class="lst">${A.map((a,i)=>[a,i]).sort((x,y)=>y[0].q-x[0].q).map(([a,i])=>`<li><button data-i="${i}"><span>${esc(a.n)}</span><span>${a.q?a.q.toLocaleString('en')+'+':''}</span></button></li>`).join('')}</ul>`);$('cl').onclick=()=>home();$('sheet').querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>area(A[b.dataset.i]))}
+$('lst').onclick=list;
+// Buyers: requests reach the site owner on WhatsApp. After a check, add one here:
+// {n:'First name',a:'Model Colony',k:'House',p:25000000,y:120,d:'needs 2 floors',w:'923001234567',on:'2027-01-05'}
+const SITE='923492223336',BUYERS=[];
+function buyers(){sel=null;$('cross').hidden=true;draw();
+ sheet(`<div class="row"><h2>People who want to buy</h2><button class="x" id="cl" aria-label="Close">×</button></div>
+ ${BUYERS.length?`<label class="mut" for="ba">Area</label><select id="ba" class="sel">${opts([['','All areas'],...[...new Set(BUYERS.map(b=>b.a))].map(x=>[x,x])],'')}</select><div id="bl"></div>`:'<p class="mut">No buyers listed yet. Post what you want to buy, so that sellers can contact you.</p>'}
+ <button class="btn go" id="bp" style="margin-top:12px">I want to buy a house</button>`);
+ $('cl').onclick=()=>home();$('bp').onclick=want;
+ if($('bl')){const go=()=>$('bl').innerHTML=BUYERS.filter(b=>!$('ba').value||b.a===$('ba').value).map(b=>`<div class="by"><strong>${esc(b.k)} in ${esc(b.a)}</strong><p class="mut">Up to ${full({p:b.p})}${b.y?' · '+esc(b.y)+' sq yd':''}${b.d?' · '+esc(b.d):''}</p><div class="row"><span class="mut">${esc(b.n)}, ${esc(b.on)}</span><a class="btn" style="width:auto;padding:0 18px" target="_blank" rel="noopener nofollow" href="https://wa.me/${esc(String(b.w).replace(/\D/g,''))}">WhatsApp</a></div></div>`).join('');$('ba').onchange=go;go()}}
+function want(){
+ sheet(`<div class="row"><h2>I want to buy</h2><button class="x" id="cl" aria-label="Close">×</button></div><form id="fm" novalidate>
+ <div class="two"><label>Area<select id="wa">${opts([['Any area in Karachi','Any area'],...A.map(a=>[a.n,a.n])],'')}</select></label><label>Property<select id="wk">${opts(['House','Portion','Flat','Shop','Plot'].map(x=>[x,x]),'House')}</select></label></div>
+ <div class="two"><label>Budget up to<input id="wp" inputmode="decimal" placeholder="2.5"></label><label>Unit<select id="wu">${opts([['1e7','Crore'],['1e5','Lakh']],'1e7')}</select></label></div>
+ <label>Size in sq yd (optional)<input id="wy" inputmode="numeric" placeholder="120"></label>
+ <label>What else do you need? (optional)<input id="wd" placeholder="2 floors, corner, near a mosque"></label>
+ <label>Your first name<input id="wn" autocomplete="given-name"></label><label>Your WhatsApp number<input id="ww" type="tel" autocomplete="tel" placeholder="03XX XXXXXXX"></label>
+ <label class="ok"><input type="checkbox" id="wc"><span>Show my first name and number here, so that sellers can message me. Anyone can see them.</span></label>
+ <p class="err" id="er" role="alert"></p><button class="btn go">Continue</button></form>`);
+ const er=(m,i)=>{$('er').textContent=m;$(i).focus()};
+ $('cl').onclick=buyers;$('fm').oninput=()=>$('er').textContent='';
+ $('fm').onsubmit=e=>{e.preventDefault();const p=parseFloat($('wp').value)*+$('wu').value,w=$('ww').value.replace(/\D/g,'').replace(/^0(?=3)/,'92');
+  if(!(p>0))return er('Enter your budget.','wp');if(!$('wn').value.trim())return er('Enter your first name.','wn');if(w.length<10||w.length>15)return er('Enter your full WhatsApp number.','ww');if(!$('wc').checked)return er('Tick the box so that sellers can contact you.','wc');
+  const t=['I want to buy (Karachi Homes Map)','Area: '+$('wa').value,'Property: '+$('wk').value,'Budget: up to '+full({p:Math.round(p)}),$('wy').value.trim()&&'Size: '+$('wy').value.trim()+' sq yd',$('wd').value.trim()&&'Needs: '+$('wd').value.trim(),'Name: '+$('wn').value.trim(),'WhatsApp: +'+w,'You may show my name and number on the map page.'].filter(Boolean).join('\n');
+  sheet(`<div class="row"><h2>Send your request</h2><button class="x" id="cl" aria-label="Close">×</button></div><p class="msg">${esc(t)}</p><p class="mut">This opens WhatsApp with the message ready. Press send there. We check it, then list it under Buyers.</p><div style="margin-top:12px"><a class="btn go" target="_blank" rel="noopener" href="https://wa.me/${SITE}?text=${encodeURIComponent(t)}">Send on WhatsApp</a></div>`);$('cl').onclick=buyers}}
+$('buy').onclick=buyers;
+function home(){sel=null;$('cross').hidden=true;const m=f==='mine',n=shown().length;
+ sheet(m?`<h2>${pl(n,'house')}</h2><p class="mut">${n?'Only you can see these, in this browser.':'Tap + to add your first house.'}</p>`:`<h2>Houses for sale in Karachi</h2><p class="mut">Tap an area to see every house for sale there.${Q.sp||Q.sz||Q.fl?' Filters work on the single ads, shown when you zoom in.':' Zoom in for single ads.'}</p><div class="acts">${site(ALL,'All Karachi on Zameen',1)}${site(OLX,'All Karachi on OLX')}</div>`);draw()}
 const link=u=>{try{const x=new URL(u);return/^https?:$/.test(x.protocol)?x:null}catch(e){return null}};
 function open(h){sel=h.id;$('cross').hidden=true;draw();
  const w=String(h.w||'').replace(/\D/g,'').replace(/^0(?=3)/,'92'),u=link(h.u);
@@ -165,7 +209,7 @@ const opts=(a,v)=>a.map(([k,t])=>`<option value="${k}"${String(k)===String(v)?' 
 async function shrink(fl){const b=await createImageBitmap(fl),k=Math.min(1,1000/Math.max(b.width,b.height)),cv=document.createElement('canvas');cv.width=b.width*k;cv.height=b.height*k;cv.getContext('2d').drawImage(b,0,0,cv.width,cv.height);return cv.toDataURL('image/jpeg',.7)}
 function form(c,h){$('cross').hidden=true;const e=h||{t:'sale',k:'House',x:[],ph:[],by:'Owner',a:near(c)},un=e.p?(e.p>=1e7?'1e7':e.p>=1e5?'1e5':'1e3'):'1e7';let ph=[...e.ph],busy=false;
  sheet(`<div class="row"><h2>${h?'Edit house':'House details'}</h2><button class="x" id="cl" aria-label="Close">×</button></div><form id="fm" novalidate>
- <div class="two"><label>Type<select id="ft">${opts([['sale','For sale'],['rent','For rent']],e.t)}</select></label><label>Property<select id="fk">${opts(['House','Portion','Flat','Shop','Plot'].map(x=>[x,x]),e.k)}</select></label></div>
+ <div><label>Property<select id="fk">${opts(['House','Portion','Flat','Shop','Plot'].map(x=>[x,x]),e.k)}</select></label></div>
  <div class="two"><label>Price<input id="fp" inputmode="decimal" placeholder="2.5" value="${e.p?num(e.p,+un):''}"></label><label>Unit<select id="fu">${opts([['1e7','Crore'],['1e5','Lakh'],['1e3','Thousand']],un)}</select></label></div>
  <div class="two"><label>Size (sq yd)<input id="fy" inputmode="numeric" placeholder="100" value="${esc(e.y)}"></label><label>Area<input id="fa" value="${esc(e.a)}"></label></div>
  <div class="two"><label>Floors<input id="ff" inputmode="numeric" value="${esc(e.fl||'')}"></label><label>Bedrooms<input id="fb" inputmode="numeric" value="${esc(e.bd||'')}"></label></div>
@@ -178,28 +222,28 @@ function form(c,h){$('cross').hidden=true;const e=h||{t:'sale',k:'House',x:[],ph
  <label>Photos, up to 10 (optional)<input id="fi" type="file" accept="image/*" multiple></label><div class="thumbs" id="th"></div><p class="err" id="er" role="alert"></p><button class="btn go">${h?'Save changes':'Save house'}</button></form>`);
  const er=(m,i)=>{$('er').textContent=m;if(i)$(i).focus()};
  const th=()=>{$('th').innerHTML=ph.map((p,i)=>`<button type="button" aria-label="Remove photo ${i+1}"><img alt="" src="${esc(p)}"><span>×</span></button>`).join('');[...$('th').children].forEach((b,i)=>b.onclick=()=>{ph.splice(i,1);th()})};th();
- $('cl').onclick=()=>h?open(h):home();$('ft').onchange=()=>$('fu').value=$('ft').value==='rent'?'1e3':'1e7';$('fm').oninput=()=>er('');if($('mv'))$('mv').onclick=()=>place(h);
+ $('cl').onclick=()=>h?open(h):home();$('fm').oninput=()=>er('');if($('mv'))$('mv').onclick=()=>place(h);
  $('fi').onchange=async()=>{busy=true;let bad=0;const all=[...$('fi').files],fs=all.slice(0,10-ph.length);for(const x of fs)try{ph.push(await shrink(x))}catch(e){bad++}busy=false;if(!$('fi'))return;$('fi').value='';th();er(bad?pl(bad,'photo')+' could not be read.':all.length>fs.length?'Only 10 photos can be added.':'')};
  $('fm').onsubmit=async ev=>{ev.preventDefault();if(busy)return er('Photos are still loading. Try again in a moment.');
   const p=parseFloat($('fp').value)*+$('fu').value,y=parseFloat($('fy').value),un=$('fn').value.trim();
   if(!(p>0))return er('Enter the price.','fp');if(!(y>0))return er('Enter the size in square yards.','fy');if(un&&!link(un))return er('The ad link must start with https://','fn');
   const ap=$('fl').value==='1',r=v=>ap?+v.toFixed(3):v;
-  const n={id:h?.id||'m'+Date.now(),t:$('ft').value,p:Math.round(p),k:$('fk').value,y,fl:parseInt($('ff').value)||0,bd:parseInt($('fb').value)||0,x:[...document.querySelectorAll('[name=x]:checked')].map(i=>i.value),d:$('fd').value.trim(),a:$('fa').value.trim()||near(c),by:$('fo').value,ap,w:$('fw').value.trim(),u:un,ph,lat:r(c.lat),lng:r(c.lng)};
+  const n={id:h?.id||'m'+Date.now(),t:e.t,p:Math.round(p),k:$('fk').value,y,fl:parseInt($('ff').value)||0,bd:parseInt($('fb').value)||0,x:[...document.querySelectorAll('[name=x]:checked')].map(i=>i.value),d:$('fd').value.trim(),a:$('fa').value.trim()||near(c),by:$('fo').value,ap,w:$('fw').value.trim(),u:un,ph,lat:r(c.lat),lng:r(c.lng)};
   mine=[...mine.filter(m=>m.id!==n.id),n];let ok=true;try{await tx('readwrite',s=>s.put(n))}catch(x){ok=false}
-  Q={sp:0,rp:0,sz:'',fl:0};setF('all');open(n);note(ok?'Saved. Only you can see it, in this browser.':'Added, but this browser will not keep it after you close the page.')}}
+  Q={sp:0,sz:'',fl:0};setF('all');open(n);note(ok?'Saved. Only you can see it, in this browser.':'Added, but this browser will not keep it after you close the page.')}}
 function filters(){sel=null;$('cross').hidden=true;draw();
- sheet(`<div class="row"><h2>Filters</h2><button class="x" id="cl" aria-label="Close">×</button></div><form id="qf"><div class="two"><label>Sale price up to<select id="q1">${opts([[0,'Any'],[2e7,'2 crore'],[3e7,'3 crore'],[4e7,'4 crore'],[6e7,'6 crore'],[1e8,'10 crore']],Q.sp)}</select></label><label>Rent up to<select id="q2">${opts([[0,'Any'],[4e4,'40,000'],[5e4,'50,000'],[1e5,'1 lakh'],[2e5,'2 lakh']],Q.rp)}</select></label></div>
+ sheet(`<div class="row"><h2>Filters</h2><button class="x" id="cl" aria-label="Close">×</button></div><form id="qf"><label>Price up to<select id="q1">${opts([[0,'Any'],[2e7,'2 crore'],[3e7,'3 crore'],[4e7,'4 crore'],[6e7,'6 crore'],[1e8,'10 crore']],Q.sp)}</select></label>
  <div class="two"><label>Size<select id="q3">${opts([['','Any'],['0-100','Up to 100 sq yd'],['100-150','100 to 150'],['150-240','150 to 240'],['240-99999','240 and above']],Q.sz)}</select></label><label>Floors<select id="q4">${opts([[0,'Any'],[1,'1'],[2,'2'],[3,'3 or more']],Q.fl)}</select></label></div>
  <div class="acts"><button type="button" class="btn" id="qr">Clear</button><button class="btn go">Show houses</button></div></form>`);
- const go=()=>{$('flt').className=Q.sp||Q.rp||Q.sz||Q.fl?'set':'';home()};$('cl').onclick=()=>home();$('qr').onclick=()=>{Q={sp:0,rp:0,sz:'',fl:0};go()};
- $('qf').onsubmit=e=>{e.preventDefault();Q={sp:+$('q1').value,rp:+$('q2').value,sz:$('q3').value,fl:+$('q4').value};go()}}
-function setF(v){f=v;$('flt').className=Q.sp||Q.rp||Q.sz||Q.fl?'set':'';document.querySelectorAll('[data-f]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.f===v))}
+ const go=()=>{$('flt').className=Q.sp||Q.sz||Q.fl?'set':'';home();if(map.getZoom()<14&&$('flt').className)map.setView([24.918,67.097],14)};$('cl').onclick=()=>home();$('qr').onclick=()=>{Q={sp:0,sz:'',fl:0};go()};
+ $('qf').onsubmit=e=>{e.preventDefault();Q={sp:+$('q1').value,sz:$('q3').value,fl:+$('q4').value};go()}}
+function setF(v){f=v;$('flt').className=Q.sp||Q.sz||Q.fl?'set':'';document.querySelectorAll('[data-f]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.f===v))}
 document.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{setF(b.dataset.f);home()});
 $('flt').onclick=filters;
 $('lay').onclick=()=>{isSat=!isSat;map.removeLayer(isSat?street:sat);map.addLayer(isSat?sat:street)};
 $('add').onclick=()=>place();
 let me;$('loc').onclick=()=>{if(!navigator.geolocation)return note('Location is not available here.');navigator.geolocation.getCurrentPosition(p=>{const c=[p.coords.latitude,p.coords.longitude];if(me)me.remove();me=L.circleMarker(c,{radius:9,color:'#fff',weight:3,fillColor:'#1a73e8',fillOpacity:1}).addTo(map);map.setView(c,17)},()=>note('Location is off or blocked here. Move the map by hand, or search an area.'),{enableHighAccuracy:true,timeout:10000})};
-$('q').oninput=()=>{const v=$('q').value.trim().toLowerCase(),r=v?Object.keys(AREAS).filter(a=>a.toLowerCase().includes(v)):[];$('hits').hidden=!v;$('hits').innerHTML=r.length?r.map(a=>`<button>${a}</button>`).join(''):'<p>That area is not here yet. Try Malir, Clifton or Korangi.</p>';$('hits').querySelectorAll('button').forEach(b=>b.onclick=()=>{$('q').value=b.textContent;$('hits').hidden=true;$('q').blur();setF('all');home(b.textContent);map.setView(AREAS[b.textContent],14)})};
+$('q').oninput=()=>{const v=$('q').value.trim().toLowerCase(),r=v?Object.keys(AREAS).filter(a=>a.toLowerCase().includes(v)):[];$('hits').hidden=!v;$('hits').innerHTML=r.length?r.map(a=>`<button>${a}</button>`).join(''):'<p>That area is not here yet. Use the All Karachi buttons below.</p>';$('hits').querySelectorAll('button').forEach(b=>b.onclick=()=>{$('q').value=b.textContent;$('hits').hidden=true;$('q').blur();setF('all');area(A.find(a=>a.n===b.textContent))})};
 $('q').onkeydown=e=>{if(e.key==='Enter')$('hits').querySelector('button')?.click()};
 $('clr').onclick=()=>{$('q').value='';$('hits').hidden=true};
 home();

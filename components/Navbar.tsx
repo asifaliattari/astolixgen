@@ -75,7 +75,7 @@ const links: NavLink[] = [
   {
     href: "/karachi-homes",
     label: "Misc",
-    children: [{ href: "/karachi-homes", label: "Karachi Homes Map (demo)" }],
+    children: [{ href: "/karachi-homes", label: "Karachi Homes Map" }],
   },
 ];
 

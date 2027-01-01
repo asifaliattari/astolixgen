@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 
-// Demo only: sample listings are made up, so the page stays out of search
-// results and out of app/sitemap.ts until real listings exist.
+// Test page: a few hand-picked ads that link to their pages on Zameen. It stays
+// out of search results and app/sitemap.ts until it is ready to launch.
 export const metadata: Metadata = {
-  title: "Karachi Homes Map (demo)",
-  description: "A demo map of houses for sale and rent in Karachi, with sample listings.",
+  title: "Karachi Homes Map",
+  description: "A map of houses for sale in Karachi. Each pin opens the original ad.",
   robots: { index: false, follow: true },
   alternates: { canonical: "/karachi-homes" },
 };
@@ -16,7 +16,7 @@ export default function KarachiHomesPage() {
         <div>
           <h1 className="font-display text-xl font-bold text-white">Karachi Homes Map</h1>
           <p className="text-sm text-slate-400">
-            Demo with sample houses. Houses you add stay in your own browser.
+            Real ads; each one opens on Zameen. Not connected with Zameen or OLX.
           </p>
         </div>
         <a

@@ -164,8 +164,8 @@ Current facts (2026-10-08):
 - [ ] Optional: re-add SPF TXT in Hostinger DNS if email deliverability becomes an issue.
 - [ ] Keep `xlsx` updated; it's the only non-framework runtime dependency.
 
-## Karachi Homes Map (demo) — `/karachi-homes`, menu tab "Misc"
+## Karachi Homes Map — `/karachi-homes`, menu tab "Misc"
 - App: `public/karachi-homes/map.html` (plain HTML + Leaflet), shown in an iframe by `app/karachi-homes/page.tsx`.
-- Sample listings are made up. Houses a visitor adds stay in that visitor's browser (IndexedDB); nothing is shared or sent.
-- `noindex` and left out of the sitemap until real listings exist.
+- Pins are hand-picked real ads (array `S` in map.html): only price, size, floors, beds, area and the link. Re-check or remove them often, since ads get sold or taken down. Houses a visitor adds stay in that visitor's browser (IndexedDB); nothing is shared or sent.
+- `noindex` and left out of the sitemap until launch.
 - Map tiles come from Esri without an account. Before a real launch, create an ArcGIS Location Platform account and use its key.

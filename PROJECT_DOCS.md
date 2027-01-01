@@ -170,3 +170,4 @@ Current facts (2026-10-08):
 - `noindex` and left out of the sitemap until launch.
 - Map tiles come from Esri without an account. Before a real launch, create an ArcGIS Location Platform account and use its key.
 - Buyers: "I want to buy" opens WhatsApp to the site number (`company.phone`) with the request. After a check, add it by hand to the `BUYERS` array in map.html. Remove a buyer as soon as they ask, or after about 60 days.
+- Dangerous buildings: never list a building that is on the SBCA dangerous list (sbca.gos.pk) or has a vacate or demolition notice. Check the plot number in each seller's request first, and remove a listing if its building is added later.

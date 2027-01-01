@@ -53,7 +53,7 @@ form input[type=file]{padding:9px}
 .pin.area{border-style:dashed}
 .clu{position:absolute;transform:translate(-50%,-50%);width:52px;height:52px;border-radius:50%;background:#0b6b57;color:#fff;border:3px solid #fff;box-shadow:0 2px 8px #0008;display:grid;place-items:center;font:700 17px/1 system-ui,Roboto,sans-serif}
 .strip{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;margin-bottom:12px}
-.strip img{flex:0 0 88%;height:170px;object-fit:cover;border-radius:12px;scroll-snap-align:start}.strip img:only-child{flex-basis:100%}
+.strip img{flex:0 0 88%;height:170px;object-fit:cover;border-radius:12px;scroll-snap-align:start}.strip img:only-child{flex-basis:100%;height:300px;object-position:50% 35%}
 .facts{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0;padding:0;list-style:none}.facts li{font-size:14px;background:#eef2f0;border-radius:8px;padding:4px 10px}
 fieldset{border:0;padding:0;margin:12px 0 0}legend{font-size:14px;padding:0}
 .ck{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
@@ -104,7 +104,7 @@ const P='Houses_Property/Karachi_',A=[
 ["DHA Defence",24.800,67.062,2700,P+"DHA_Defence-213-1.html",0,12],
 ["DHA Phase 8",24.775,67.075,1000,P+"D.H.A_Phase_8-1485-1.html",13],["DHA Phase 6",24.793,67.063,700,P+"D.H.A_DHA_Phase_6-1483-1.html",13],["DHA Phase 5",24.810,67.050,290,P+"D.H.A_Phase_5-1482-1.html",13],["DHA Phase 7",24.803,67.080,200,P+"D.H.A_Phase_7-1484-1.html",13],["DHA Phase 7 Extension",24.823,67.085,150,P+"DHA_Defence_DHA_Phase_7_Extension-1674-1.html",13],["DHA Phase 2",24.832,67.069,40,P+"D.H.A_Phase_2-1479-1.html",13],["DHA Phase 1",24.843,67.065,40,P+"DHA_Defence_DHA_Phase_1-1478-1.html",13],
 ["Scheme 33",24.960,67.150,1500,P+"Scheme_33-495-1.html"],["Bahria Town Karachi",25.010,67.310,1300,P+"Bahria_Town_Karachi-8298-1.html"],["Gulshan-e-Iqbal",24.918,67.097,1000,P+"Gulshan_e_Iqbal_Town-6858-1.html"],["Malir Cantt",24.945,67.207,850,P+"Cantt-525-1.html"],["Gulistan-e-Jauhar",24.917,67.130,700,P+"Gulistan_e_Jauhar-232-1.html"],
-["Malir",24.885,67.190,700,P+"Malir-476-1.html"],["Model Colony",24.903,67.186,0,P+"Malir_Model_Colony___Malir-518-1.html",13],["Malir Saudabad",24.893,67.199,0,"Homes/Karachi_Malir_Saudabad-7132-1.html",13],["Indus Mehran Society",24.889,67.206,0,P+"Malir_Indus_Mehran_Society-9591-1.html",14],
+["Malir",24.885,67.190,700,P+"Malir-476-1.html"],["Model Colony",24.903,67.186,0,P+"Malir_Model_Colony___Malir-518-1.html",13],["Malir Saudabad",24.893,67.199,0,"Homes/Karachi_Malir_Saudabad-7132-1.html",13],["Indus Mehran Society",24.9037,67.2009,0,P+"Malir_Indus_Mehran_Society-9591-1.html",14],
 ["Gadap Town",25.045,67.110,600,P+"Gadap_Town-570-1.html"],["Gulshan-e-Maymar",25.018,67.130,360,P+"Gadap_Town_Gulshan_e_Maymar-680-1.html"],["North Nazimabad",24.942,67.047,590,P+"North_Nazimabad-11-1.html"],["Federal B Area",24.930,67.073,420,P+"Federal_B._Area-12-1.html"],["Naya Nazimabad",24.990,67.035,370,P+"Naya_Nazimabad-10079-1.html"],["PECHS",24.868,67.062,180,P+"Jamshed_Town_PECHS-403-1.html"],["Clifton",24.814,67.029,70,P+"Clifton-5-1.html"],["Korangi",24.832,67.130,70,P+"Korangi-255-1.html"],["Shah Faisal Colony",24.880,67.152,20,P+"Shah_Faisal_Town-774-1.html"],
 ["Surjani Town",25.040,67.062,110,P+"Gadap_Town_Surjani_Town-319-1.html"],["New Karachi",24.994,67.072,0,P+"New_Karachi-1304-1.html"],["Liaquatabad",24.908,67.043,0,P+"Liaqatabad-681-1.html"],["Lyari",24.877,67.003,0,"Homes/Karachi_Lyari_Town-488-1.html"],
 ["Agra Taj Colony",24.8714,66.9824,0,"",12,99,[["All Lyari on Zameen","Homes/Karachi_Lyari_Town-488-1.html"]],"","Zameen has few ads here, so sellers and buyers can post with us.","agrataj lyari"],
@@ -145,6 +145,7 @@ const ads=S.map((a,i)=>{const c=AREAS[a[4]],g=S.filter(b=>b[4]===a[4]),k=g.index
 let mine=[],dbp;
 // Listings checked by the site owner and shown to everyone. Leave out house numbers; buyers ask on WhatsApp. Delete a line once sold.
 const PUB=[
+{id:'p2',t:'sale',p:27e6,k:'House',y:100,fl:3,a:'Block B3, Indus Mehran Society',lat:24.9037,lng:67.2009,x:['Leased','Ground + 2','Second from corner','Commercial road','Facing mosque','Rented out now'],d:'Earns about PKR 1.10 lakh rent a month. A Zong tower antenna is on the roof under a rental agreement.',by:'Owner',ph:['/karachi-homes/p2.jpg'],on:'1 January 2027'},
 {id:'p1',t:'sale',p:1e7,fixed:1,k:'House',y:180,a:'Sector 2, PNWHS Bin Qasim',lat:24.8122,lng:67.4464,x:['Allotted','Water','Electricity','No gas','Rented out now'],by:"Owner's friend",on:'1 January 2027'}
 ].map(h=>({fl:0,bd:0,ph:[],ap:true,pub:1,...h}));
 const db=()=>dbp??=new Promise((ok,no)=>{const r=indexedDB.open('khi-homes',1);r.onupgradeneeded=()=>r.result.createObjectStore('h',{keyPath:'id'});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});

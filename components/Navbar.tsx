@@ -72,6 +72,11 @@ const links: NavLink[] = [
       { href: "/demos/ai-education-training", label: "AI Education & Training" },
     ],
   },
+  {
+    href: "/karachi-homes",
+    label: "Misc",
+    children: [{ href: "/karachi-homes", label: "Karachi Homes Map (demo)" }],
+  },
 ];
 
 /** Sticky navbar with blur backdrop and a mobile slide-down menu. */
@@ -110,7 +115,7 @@ export default function Navbar() {
           : "border-b border-transparent bg-transparent"
       }`}
     >
-      <nav className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
+      <nav className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6 xl:max-w-[1440px]">
         <Link href="/" className="flex shrink-0 items-center gap-2.5">
           <Image
             src="/logo-128.png"
@@ -126,14 +131,14 @@ export default function Navbar() {
         </Link>
 
         {/* Desktop links */}
-        <ul className="hidden items-center gap-2 xl:flex">
+        <ul className="hidden items-center gap-2 xl:flex xl:text-[13px] 2xl:text-sm">
           {links.filter((l) => l.href !== "/learn" && l.href !== "/contact").map((l) =>
             l.children ? (
-              <li key={l.href} className="group relative">
+              <li key={l.href} className="group relative [&:nth-last-child(-n+4)>ul]:left-auto [&:nth-last-child(-n+4)>ul]:right-0">
                 <Link
                   href={l.href}
                   aria-haspopup="true"
-                  className={`flex items-center gap-1 whitespace-nowrap text-sm transition-colors ${
+                  className={`flex items-center gap-1 whitespace-nowrap transition-colors ${
                     isGroupActive(l)
                       ? "text-white"
                       : "text-slate-400 hover:text-accent"
@@ -163,7 +168,7 @@ export default function Navbar() {
               <li key={l.href}>
                 <Link
                   href={l.href}
-                  className={`whitespace-nowrap text-sm transition-colors ${
+                  className={`whitespace-nowrap transition-colors ${
                     isActive(l.href)
                       ? "text-white"
                       : "text-slate-400 hover:text-accent"
@@ -177,7 +182,7 @@ export default function Navbar() {
           <li className="shrink-0">
             <Link
               href="/contact"
-              className="whitespace-nowrap rounded-lg bg-gradient-to-r from-accent to-viol px-4 py-2 text-sm font-semibold text-ink transition-opacity hover:opacity-90"
+              className="whitespace-nowrap rounded-lg bg-gradient-to-r from-accent to-viol px-3 py-2 font-semibold text-ink transition-opacity hover:opacity-90"
             >
               Get in touch
             </Link>

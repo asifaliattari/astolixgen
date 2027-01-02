@@ -97,7 +97,7 @@ export function BlueGuardStrip() {
               {[
                 "Live detection: working prototype",
                 "AI model: research stage",
-                "Student access: login, 10 uses a day",
+                "Student access: coming soon",
               ].map((s) => (
                 <span key={s} className="rounded-full border border-white/15 bg-ink/60 px-3.5 py-1.5 text-xs font-medium text-slate-200">
                   {s}

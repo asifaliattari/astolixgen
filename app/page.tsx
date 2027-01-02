@@ -46,7 +46,7 @@ export default function HomePage() {
             {
               href: "/learn",
               title: "Climate Learning Library",
-              desc: "51 free books and concise guides on AI, data, automation, IoT and climate — including the maritime climate-awareness guide.",
+              desc: "Free short guides on AI, machine learning, SQL, research writing and maritime climate awareness.",
             },
           ].map((item) => (
             <Reveal key={item.href}>
@@ -118,7 +118,7 @@ export default function HomePage() {
             {
               href: "/learn",
               title: "Learning Library",
-              desc: "51 free books and concise guides on AI, data, automation and IoT.",
+              desc: "Free short guides on AI, machine learning, SQL and research writing.",
             },
             {
               href: "/tools",

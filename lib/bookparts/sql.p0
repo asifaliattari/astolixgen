@@ -1,41 +1,5 @@
-<h2 id="sql-for-data-analysis">SQL for Data Analysis</h2>
-<p><strong>Book 22 of 51 — AstolixGen Learning Series</strong>
-<em>For researcher and publication students</em></p>
-<p><img alt="Book cover — a database table, magnifying glass, and analysis chart in a modern flat illustration" src="/learn/images/book-22-cover.webp" /></p>
-<hr />
 <h2 id="about-this-book">About This Book</h2>
-<p>Most research lives in tables. Your survey responses are a table. Your sensor readings are a table. Your experiment results are a table. Before you can analyze any of them — in Python, in SPSS, in a paper — you have to <em>get the right rows and the right summaries out of the data store</em>. That is what SQL is for.</p>
-<p>SQL (Structured Query Language) is the universal language of structured data. It was invented in the 1970s, it is used by every major database on Earth, and unlike most technology from the 1970s, it has not been replaced — it has only grown more important. If your research touches a database, a spreadsheet bigger than Excel can handle, an electronic health record system, a sensor network, an institutional research repository, or a public dataset portal, SQL is the skill that lets you ask precise questions and get exact answers.</p>
-<p>This book teaches SQL specifically for <strong>data analysis</strong>, not for database administration. You will not be setting up servers or tuning performance indexes (though you will learn what they are). Instead you will learn to <em>read</em> data with surgical precision: filter, sort, group, join, and summarize — the five verbs of almost every analysis query you will ever write.</p>
-<p>Every chapter follows the same shape:</p>
-<ul>
-<li><strong>Deep explanation</strong> of the concept in plain language</li>
-<li><strong>Real SQL examples</strong> you can run, with sample tables and expected results</li>
-<li><strong>Common errors and fixes</strong> — the mistakes every beginner makes, so you can recognize them fast</li>
-<li><strong>For your research</strong> — a box connecting the chapter to publication-quality work</li>
-<li><strong>Key takeaways</strong> — the essentials to remember</li>
-</ul>
-<p>A single running example ties the whole book together: the <strong>Karachi Wellness Study</strong>, a fictional-but-realistic research dataset about a 12-week health intervention trial. The same four tables appear in every chapter, growing more meaningful as your skills grow. By the end, you will write queries that answer questions like a real paper's results section — "Did the exercise group lose more weight than the control group? By how much? Is the difference statistically suggestive?" — and you will know how to document every query so another researcher can reproduce your numbers exactly.</p>
-<p>You do not need prior programming experience. You need a computer, a free database (Chapter 2 shows you the five-minute setup), and the patience to run every example yourself. Type them by hand. Reading SQL is passive; writing SQL is the skill.</p>
-<h3 id="how-to-use-this-book">How to use this book</h3>
-<p>Chapters 1–2 build your foundation and your practice database — do them in order, at the keyboard. Chapters 3–7 are the daily toolkit (reading, filtering, sorting, summarizing, grouping); each ends with a "For your research" box showing where the technique lands in a paper. Chapters 8–10 are the power tools (joins, subqueries, windows) — the chapters that separate someone who "knows some SQL" from someone who can answer any data question. Chapters 11–12 cover changing data safely and the reproducibility practices that make your work defensible.</p>
-<p>Suggested pace: one chapter per sitting, running every query yourself against the Karachi Wellness Study database. Do the exercises as you go — especially Exercises 9 and 10, which build the documented-query habit on your own data. If you're preparing for a specific analysis, the Learning Dashboard at the end is your quick-reference: clause order, join comparison, function lookup, and query recipes on two pages. Keep this book open beside you during your first real project; by the second, you won't need it.</p>
-<hr />
-<h2 id="learning-objectives">Learning Objectives</h2>
-<p>By the end of this book, you will be able to:</p>
-<ol>
-<li>Explain what a relational database is — tables, rows, columns, keys, and relationships — and why researchers use databases instead of spreadsheets for serious analysis.</li>
-<li>Install a free SQL environment and create your own database with realistic research tables.</li>
-<li>Write <code>SELECT</code> queries that retrieve exactly the columns and rows you need, with clear aliases.</li>
-<li>Filter data with <code>WHERE</code> using comparison operators, <code>AND</code>/<code>OR</code>/<code>NOT</code>, <code>LIKE</code>, <code>IN</code>, <code>BETWEEN</code>, and correct <code>NULL</code> handling.</li>
-<li>Sort with <code>ORDER BY</code>, remove duplicates with <code>DISTINCT</code>, and cap results with <code>LIMIT</code> for exploration.</li>
-<li>Summarize data with aggregate functions (<code>COUNT</code>, <code>SUM</code>, <code>AVG</code>, <code>MIN</code>, <code>MAX</code>) and explain how aggregates handle missing values.</li>
-<li>Group data with <code>GROUP BY</code> and filter groups with <code>HAVING</code> — including the famous <code>WHERE</code>-vs-<code>HAVING</code> distinction.</li>
-<li>Combine tables with all five <code>JOIN</code> types (INNER, LEFT, RIGHT, FULL OUTER, SELF) and diagnose join problems.</li>
-<li>Write subqueries and Common Table Expressions (<code>WITH</code> clauses) to break hard problems into readable steps.</li>
-<li>Use window functions (<code>ROW_NUMBER</code>, <code>RANK</code>, <code>LAG</code>/<code>LEAD</code>, running totals) for analysis that aggregates cannot express — rankings, before/after comparisons, cumulative trends.</li>
-</ol>
-<hr />
+<p>A hands-on introduction to SQL using one small sample database. You will create the tables, read and filter data, summarise it by group, and join tables together. Most examples can be run for free in SQLite or PostgreSQL.</p>
 <h2 id="the-running-example-the-karachi-wellness-study">The Running Example: The Karachi Wellness Study</h2>
 <p>Almost every example in this book uses one small dataset so you can focus on the SQL instead of learning new data each time. Here is the study design (fictional, but modeled on real intervention trials):</p>
 <ul>
@@ -70,121 +34,9 @@
 </tr>
 </tbody>
 </table>
-<p>Chapter 2 shows you exactly how to create and fill these tables. Every later chapter reuses them.</p>
+<p>Chapter 1 shows you how to create and fill these tables. Every later chapter reuses them.</p>
 <hr />
-<h2 id="chapter-1-databases-and-sql-the-big-picture">Chapter 1: Databases and SQL — The Big Picture</h2>
-<h3 id="why-databases-exist">Why databases exist</h3>
-<p>A spreadsheet holds data. So why do researchers need databases? The answer is three words: <strong>size, sharing, and safety</strong>.</p>
-<ul>
-<li><strong>Size.</strong> A survey with 50,000 respondents and 200 columns will make Excel crawl. A database answers a question about those 50,000 rows in a fraction of a second, without loading everything into memory.</li>
-<li><strong>Sharing.</strong> Five researchers editing one spreadsheet is chaos. A database lets hundreds of users read and write simultaneously, and it resolves conflicts for them.</li>
-<li><strong>Safety.</strong> Spreadsheets have no memory of "who changed what, when." A database enforces rules — <em>this column must always be a date; this ID must be unique; you cannot delete a participant who still has measurements</em> — and it can roll back a mistake.</li>
-</ul>
-<p>The <strong>relational database</strong> is the dominant design: data lives in <strong>tables</strong> (also called relations). A table is a grid: each <strong>row</strong> (record) is one observation, each <strong>column</strong> (field) is one attribute of that observation.</p>
-<pre><code>participants
-+--------+------------+-----+--------+------------+-----------------+
-| part_id| name       | age | gender | city       | enrolled        |
-+--------+------------+-----+--------+------------+-----------------+
-| P001   | Ayesha R.  | 34  | F      | Karachi    | 2026-01-12      |
-| P002   | Bilal K.   | 41  | M      | Karachi    | 2026-01-15      |
-| P003   | Chen W.    | 29  | F      | Lahore     | 2026-01-19      |
-+--------+------------+-----+--------+------------+-----------------+
-</code></pre>
-<p>That is the entire mental model. A database is a collection of tables; SQL is the language you use to ask tables questions.</p>
-<h3 id="tables-keys-and-relationships">Tables, keys, and relationships</h3>
-<p>Three terms carry the whole relational idea:</p>
-<ul>
-<li><strong>Primary key.</strong> The column (or columns) that uniquely identifies each row. In <code>participants</code>, <code>part_id</code> is the primary key: no two participants share one, and it is never empty. A primary key is how the database tells Ayesha R. apart from another Ayesha R.</li>
-<li><strong>Foreign key.</strong> A column that <em>points to</em> the primary key of another table. In <code>assignments</code>, the column <code>part_id</code> is a foreign key pointing at <code>participants(part_id)</code>. It is the glue between tables.</li>
-<li><strong>Relationship.</strong> A foreign key creates a relationship. One participant has many measurements (one-to-many). One group has many participants (one-to-many). Participants and surveys can relate through the participant ID.</li>
-</ul>
-<p>Why should a data analyst care? Because almost every analysis joins tables along these key relationships. If you understand which key points to which table, you can combine any tables correctly — Chapter 8 is entirely about this.</p>
-<h3 id="where-sql-sits-in-the-data-world">Where SQL sits in the data world</h3>
-<p>You will hear several database names. For <em>analysis</em>, this is what matters:</p>
-<ul>
-<li><strong>PostgreSQL</strong> — free, open-source, the research world's favorite. Excellent for analysis, supports every feature in this book.</li>
-<li><strong>MySQL</strong> — free, open-source, the web's favorite. Very close to PostgreSQL for basic analysis.</li>
-<li><strong>SQLite</strong> — free, tiny, lives inside a single file. No server to install. Perfect for learning and for small research datasets.</li>
-<li><strong>SQL Server, Oracle</strong> — commercial, common in hospitals, universities, and government. Same core language, slightly different dialect details.</li>
-<li><strong>BigQuery, Snowflake, Redshift</strong> — cloud "data warehouses" for very large data. Same SQL with extras.</li>
-</ul>
-<p><strong>Dialects differ in details, not in ideas.</strong> About 90% of the SQL in this book runs unchanged in all of them. Where dialects differ (date functions, string functions, limiting rows), this book shows the PostgreSQL/MySQL/SQLite versions side by side and flags the difference. For a researcher, that coverage is enough.</p>
-<h3 id="sql-vs-spreadsheets-vs-python-vs-spss">SQL vs. spreadsheets vs. Python vs. SPSS</h3>
-<p>A fair question: if you already know Excel or Python, why learn SQL?</p>
-<ul>
-<li><strong>SQL vs. Excel.</strong> Excel is interactive and visual, but it cannot reliably handle millions of rows, it has no real query language, and every analysis is a sequence of manual clicks that cannot be reproduced exactly. SQL queries are text: you save them, rerun them, and share them. Reproducibility — the heart of research — is where SQL wins outright.</li>
-<li><strong>SQL vs. Python (pandas).</strong> Python is more flexible and does statistics SQL cannot. But the data usually <em>starts</em> in a database. Pulling 10 million rows into Python to compute one average is slow and wasteful; computing the average <em>inside the database</em> with SQL and pulling back one number is instant. Professional workflow: SQL gets the data, Python analyzes it.</li>
-<li><strong>SQL vs. SPSS/Stata.</strong> Statistical packages are excellent at modeling. They are poor at data extraction and joining. SQL is the extraction layer; the statistics package is the modeling layer.</li>
-</ul>
-<p>The honest summary: <strong>SQL is the front door to research data.</strong> Even if your final analysis happens elsewhere, the query that produces the analysis dataset is SQL.</p>
-<h3 id="what-sql-can-and-cannot-do">What SQL can and cannot do</h3>
-<p>SQL is a <strong>declarative</strong> language: you describe <em>what</em> you want, not <em>how</em> to compute it. <code>SELECT AVG(weight) FROM measurements</code> says "give me the average weight" — the database decides how to scan the table. This is different from Python, where you write the steps. Declarative code is shorter, and the database can optimize it far better than hand-written loops.</p>
-<p>What SQL does brilliantly: filtering, joining, grouping, summarizing, ordering, and transforming tabular data.</p>
-<p>What SQL does poorly: complex statistics (regression, hypothesis tests), machine learning, plotting, and anything iterative. For those, hand the query results to Python, R, or SPSS.</p>
-<h3 id="how-a-query-travels-from-text-to-answer">How a query travels: from text to answer</h3>
-<p>When you press Enter on a query, four stages happen inside the database:</p>
-<ol>
-<li><strong>Parsing.</strong> The database checks your syntax and turns the text into a structured plan ("scan measurements, filter visit_no = 0, compute average of weight_kg").</li>
-<li><strong>Optimization.</strong> The <strong>query optimizer</strong> rewrites that plan into the fastest equivalent version — choosing which table to read first in a join, whether to use an index, how to order operations. This is the payoff of declarative SQL: you describe <em>what</em>, and a very sophisticated program figures out the best <em>how</em>. A hand-written Python loop cannot do this.</li>
-<li><strong>Execution.</strong> The engine carries out the plan, reading data pages from disk or memory.</li>
-<li><strong>Return.</strong> Results stream back as a table.</li>
-</ol>
-<p>Why should an analyst know this? Two reasons. First, it explains why two queries that "say the same thing" can run at wildly different speeds — the optimizer can only optimize what you expressed clearly (e.g., a sargable <code>WHERE enrolled &gt;= '2026-02-01'</code> beats <code>WHERE strftime('%m', enrolled) = '02'</code> because the first can use an index). Second, it tells you where to look when a query is slow: the database can show you the plan (<code>EXPLAIN</code> in PostgreSQL/MySQL/SQLite — try <code>EXPLAIN SELECT ...</code> sometime and marvel).</p>
-<h3 id="thinking-in-sets-not-loops">Thinking in sets, not loops</h3>
-<p>The hardest mental shift from spreadsheets or Python is this: <strong>SQL operates on whole sets of rows at once.</strong> There are no loops, no "for each row, do…". Compare:</p>
-<ul>
-<li>Spreadsheet mindset: "go down the weight column; if the value dropped from the cell above, mark it."</li>
-<li>SQL mindset: "the set of rows where weight is less than the previous visit's weight" (Chapter 10's <code>LAG</code>).</li>
-</ul>
-<p>Beginners sometimes try to force row-by-row thinking with cursors (a SQL feature that loops). Resist it. If you find yourself wanting a loop, there is almost always a set-based formulation — a join, a window function, or a grouped aggregate — that is shorter, faster, and clearer. When you catch yourself thinking "for each participant…", translate it to "for the <em>set of</em> participants, partitioned by…" and you are thinking in SQL.</p>
-<h3 id="the-sql-standard-and-its-dialects">The SQL standard and its dialects</h3>
-<p>SQL is standardized (ISO/IEC 9075), evolving from SQL-86 to SQL:2023. The standard defines the core you are learning: SELECT, WHERE, GROUP BY, JOIN, subqueries, window functions. Vendors then add extensions: PostgreSQL's <code>RETURNING</code>, MySQL's <code>LIMIT</code>, SQL Server's <code>TOP</code>, SQLite's pragmas.</p>
-<p>Practical consequences for a researcher:</p>
-<ul>
-<li><strong>Learn the standard core first</strong> — this book teaches exactly that. It transfers everywhere.</li>
-<li><strong>Isolate dialect-specific bits</strong> (date functions, string concatenation, row limiting) in one place in your queries, with comments, so porting is mechanical.</li>
-<li><strong>Never rely on undocumented behavior.</strong> If MySQL's lenient GROUP BY "works" on your laptop, it is still wrong — write standard SQL and it works on every system your collaborators use.</li>
-</ul>
-<h3 id="data-warehouses-and-lakes-where-big-research-data-lives">Data warehouses and lakes: where big research data lives</h3>
-<p>Beyond traditional databases, you'll meet two more terms. A <strong>data warehouse</strong> (BigQuery, Snowflake, Redshift) stores huge, cleaned, historical datasets optimized for analytical queries — think national health registries or multi-year sensor archives. A <strong>data lake</strong> stores raw files (CSV, JSON, images) cheaply at massive scale. The modern pattern — the <strong>lakehouse</strong> — queries lake files with SQL directly. For you as an analyst, the practical point is encouraging: <em>the interface is still SQL</em>. Whether the data sits in a SQLite file on your laptop or a petabyte-scale warehouse, Chapters 3–10 apply unchanged; only connection details and a few function names differ.</p>
-<h3 id="common-errors-and-fixes">Common errors and fixes</h3>
-<table>
-<thead>
-<tr>
-<th>Error</th>
-<th>What happened</th>
-<th>Fix</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>relation "Participants" does not exist</code></td>
-<td>Table names are usually case-sensitive in some databases; you created <code>participants</code> but queried <code>Participants</code></td>
-<td>Match the exact case used at creation; prefer lowercase names always</td>
-</tr>
-<tr>
-<td><code>column "weight" does not exist</code></td>
-<td>Column name misspelled or from the wrong table</td>
-<td>Check the table definition (<code>\d tablename</code> in PostgreSQL, <code>DESCRIBE</code> in MySQL)</td>
-</tr>
-<tr>
-<td>Thinking in "rows" when the answer is a table</td>
-<td>Beginners expect SQL to "print" one value; every query returns a table (even a 1×1 table)</td>
-<td>Accept the table mindset: SELECT always returns rows and columns</td>
-</tr>
-</tbody>
-</table>
-<h3 id="for-your-research">For your research</h3>
-<p>Your Methods section will eventually say something like "data were extracted from the institutional database using SQL." Reviewers increasingly ask <em>how</em> the extraction was done. A researcher who can say "here is the exact query, and here is the schema it ran against" is already ahead of one who says "we downloaded the Excel file." Treat every query in this book as a future Methods paragraph.</p>
-<h3 id="key-takeaways">Key takeaways</h3>
-<ul>
-<li>A relational database is a set of tables linked by keys; a primary key uniquely identifies rows, a foreign key links tables.</li>
-<li>SQL is declarative: you state what you want, the database figures out how.</li>
-<li>SQL is the extraction and summarization layer; Python/R/SPSS are the modeling layer.</li>
-<li>Dialect differences (PostgreSQL, MySQL, SQLite) are minor for analysis work.</li>
-</ul>
-<hr />
-<h2 id="chapter-2-setting-up-your-first-database-and-sample-tables">Chapter 2: Setting Up — Your First Database and Sample Tables</h2>
+<h2 id="chapter-2-setting-up-your-first-database-and-sample-tables">Chapter 1: Setting Up — Your First Database and Sample Tables</h2>
 <h3 id="choosing-your-environment">Choosing your environment</h3>
 <p>For this book, use <strong>SQLite</strong> if you want zero setup, or <strong>PostgreSQL</strong> if you want the industry-standard research tool. Both are free.</p>
 <p><strong>Option A — SQLite (5 minutes, no install on most systems):</strong></p>
@@ -250,7 +102,7 @@
 </tr>
 </tbody>
 </table>
-<p>Two special values to know early: <code>NULL</code> means "no value / unknown" — it is <em>not</em> zero and <em>not</em> an empty string. Chapter 4 is devoted to its traps. And <code>PRIMARY KEY</code> on a column means unique and never NULL.</p>
+<p>Two special values to know early: <code>NULL</code> means "no value / unknown" — it is <em>not</em> zero and <em>not</em> an empty string. Chapter 3 is devoted to its traps. And <code>PRIMARY KEY</code> on a column means unique and never NULL.</p>
 <h3 id="creating-the-study-tables">Creating the study tables</h3>
 <p>Here is the full schema for our running example. Run each <code>CREATE TABLE</code> in your database now — you will use these tables for the rest of the book.</p>
 <pre><code class="language-sql">-- 1. The three study arms
@@ -387,9 +239,9 @@ SELECT COUNT(*) AS measurements FROM measurements;
 <p>Try reading the data back:</p>
 <pre><code class="language-sql">SELECT * FROM participants;
 </code></pre>
-<p><code>*</code> means "all columns." It returns all 12 rows. Never use <code>SELECT *</code> in a final analysis query (Chapter 3 explains why), but it is perfect for exploring.</p>
+<p><code>*</code> means "all columns." It returns all 12 rows. Never use <code>SELECT *</code> in a final analysis query (Chapter 2 explains why), but it is perfect for exploring.</p>
 <h3 id="constraints-deep-dive-rules-that-protect-your-science">Constraints deep dive: rules that protect your science</h3>
-<p>Chapter 2 used <code>PRIMARY KEY</code>, <code>REFERENCES</code>, and <code>CHECK</code> briefly. Here is the full defensive toolkit — every one of these is a data-quality rule the database enforces so your analysis never has to doubt the input:</p>
+<p>The tables above used <code>PRIMARY KEY</code>, <code>REFERENCES</code>, and <code>CHECK</code> briefly. Here is the full defensive toolkit — every one of these is a data-quality rule the database enforces so your analysis never has to doubt the input:</p>
 <pre><code class="language-sql">CREATE TABLE survey_responses (
     response_id INTEGER PRIMARY KEY,
     part_id     TEXT NOT NULL REFERENCES participants(part_id),
@@ -422,7 +274,7 @@ SELECT COUNT(*) AS measurements FROM measurements;
 -- LOAD DATA INFILE '/data/measurements.csv'
 -- INTO TABLE measurements FIELDS TERMINATED BY ',' IGNORE 1 LINES;
 </code></pre>
-<p>Workflow that prevents disasters: import into a <em>staging</em> table first (<code>measurements_raw</code>), run Chapter 5's exploration queries against it (counts, ranges, distinct values), <em>then</em> <code>INSERT INTO measurements SELECT ... FROM measurements_raw</code> with cleaning. The raw file stays untouched — your audit trail from field to database.</p>
+<p>Workflow that prevents disasters: import into a <em>staging</em> table first (<code>measurements_raw</code>), run a few exploration queries against it (counts, ranges, distinct values), <em>then</em> <code>INSERT INTO measurements SELECT ... FROM measurements_raw</code> with cleaning. The raw file stays untouched — your audit trail from field to database.</p>
 <h3 id="inspecting-your-database">Inspecting your database</h3>
 <p>Forgot a column name? Every database can describe itself:</p>
 <pre><code class="language-sql">-- PostgreSQL:  \d measurements        (in psql)
@@ -506,7 +358,7 @@ WHERE table_name = 'measurements';
 </tbody>
 </table>
 <h3 id="for-your-research_1">For your research</h3>
-<p>Save every <code>CREATE TABLE</code> and <code>INSERT</code> script as a <code>.sql</code> file in your project folder (e.g., <code>schema.sql</code>, <code>load_data.sql</code>). When a reviewer or collaborator asks "what exactly was the dataset?", you send the file — not a screenshot, not a description. Version-control it with Git if you know how. This is the first habit of reproducible research, and Chapter 12 builds the full practice on it.</p>
+<p>Save every <code>CREATE TABLE</code> and <code>INSERT</code> script as a <code>.sql</code> file in your project folder (e.g., <code>schema.sql</code>, <code>load_data.sql</code>). When a reviewer or collaborator asks "what exactly was the dataset?", you send the file — not a screenshot, not a description. Version-control it with Git if you know how. This is the first habit of reproducible research.</p>
 <h3 id="key-takeaways_1">Key takeaways</h3>
 <ul>
 <li>SQLite needs no installation; PostgreSQL is the research standard; both run this book's SQL.</li>
@@ -515,13 +367,13 @@ WHERE table_name = 'measurements';
 <li>Always <code>COUNT(*)</code> after loading data to verify what you have.</li>
 </ul>
 <hr />
-<h2 id="chapter-3-select-reading-data">Chapter 3: SELECT — Reading Data</h2>
+<h2 id="chapter-3-select-reading-data">Chapter 2: SELECT — Reading Data</h2>
 <h3 id="the-anatomy-of-a-query">The anatomy of a query</h3>
 <p>Almost every analysis query has the same skeleton:</p>
 <pre><code class="language-sql">SELECT &lt;columns&gt;      -- WHAT you want to see
 FROM &lt;table&gt;          -- WHERE it lives
-WHERE &lt;conditions&gt;    -- WHICH rows (Chapter 4)
-ORDER BY &lt;columns&gt;;   -- IN WHAT ORDER (Chapter 5)
+WHERE &lt;conditions&gt;    -- WHICH rows (Chapter 3)
+ORDER BY &lt;columns&gt;;   -- IN WHAT ORDER 
 </code></pre>
 <p><code>SELECT</code> and <code>FROM</code> are mandatory; the rest are optional. Read it as a sentence: "SELECT these columns FROM this table." That is the whole secret of SQL's readability.</p>
 <h3 id="choosing-columns">Choosing columns</h3>
@@ -575,7 +427,7 @@ FROM participants;
        age AS age_years
 FROM participants;
 </code></pre>
-<p>Aliases matter most for computed columns (below) — a column called <code>weight_kg - 70</code> in your results is useless; <code>weight_above_70</code> is documentation. You can also alias tables (<code>FROM participants p</code>), which becomes essential with joins in Chapter 8.</p>
+<p>Aliases matter most for computed columns (below) — a column called <code>weight_kg - 70</code> in your results is useless; <code>weight_above_70</code> is documentation. You can also alias tables (<code>FROM participants p</code>), which becomes essential with joins in Chapter 5.</p>
 <blockquote>
 <p>Dialect note: <code>AS</code> is optional (<code>SELECT full_name participant</code>), but always write it. Explicit <code>AS</code> prevents a whole class of typos from becoming silent bugs.</p>
 </blockquote>
@@ -587,24 +439,7 @@ FROM participants;
 FROM measurements
 WHERE part_id = 'P001' AND visit_no = 0;
 </code></pre>
-<p>Expected:</p>
-<table>
-<thead>
-<tr>
-<th>full_name</th>
-<th>weight_kg</th>
-<th>weight_lb</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>(no name — measurements has no name column)</td>
-<td>78.5</td>
-<td>173.062...</td>
-</tr>
-</tbody>
-</table>
-<p>Actually, since <code>measurements</code> has no <code>full_name</code>, the correct query is:</p>
+<p>This query fails, because <code>full_name</code> is not in <code>measurements</code>. Since <code>measurements</code> has no <code>full_name</code>, the correct query is:</p>
 <pre><code class="language-sql">SELECT part_id,
        weight_kg,
        ROUND(weight_kg * 2.20462, 1) AS weight_lb
@@ -784,7 +619,7 @@ FROM participants;
 </code></pre>
 <p>Because date syntax varies, <strong>compute ages and intervals once, in a documented query, and reuse the result</strong> — don't scatter dialect-specific date math through twenty queries. And store dates as DATE, never as text: <code>'2026-02-01'</code> sorts and compares correctly only when the database knows it's a date.</p>
 <h3 id="null-propagation-in-expressions">NULL propagation in expressions</h3>
-<p>One more NULL rule, and it's merciless: <strong>any arithmetic or string operation involving NULL yields NULL.</strong> <code>weight_kg * 2.20462</code> is NULL when weight is missing; <code>'Dr. ' || NULL</code> is NULL; <code>score + NULL</code> is NULL. Missing data doesn't just sit there — it <em>spreads</em> through your computed columns. That's why <code>COALESCE</code> (Chapter 6) matters: <code>COALESCE(weight_kg, 0) * 2.20462</code> decides explicitly what a missing weight means (here: treat as 0 — think hard about whether that's valid for your analysis; often it isn't, and leaving NULL is the honest choice).</p>
+<p>One more NULL rule, and it's merciless: <strong>any arithmetic or string operation involving NULL yields NULL.</strong> <code>weight_kg * 2.20462</code> is NULL when weight is missing; <code>'Dr. ' || NULL</code> is NULL; <code>score + NULL</code> is NULL. Missing data doesn't just sit there — it <em>spreads</em> through your computed columns. That's why <code>COALESCE</code> matters: <code>COALESCE(weight_kg, 0) * 2.20462</code> decides explicitly what a missing weight means (here: treat as 0 — think hard about whether that's valid for your analysis; often it isn't, and leaving NULL is the honest choice).</p>
 <h3 id="select-without-from-the-calculator">SELECT without FROM: the calculator</h3>
 <p>A SELECT doesn't need a table — useful for testing expressions before embedding them:</p>
 <pre><code class="language-sql">SELECT 78.5 * 2.20462 AS kg_to_lb,
@@ -812,7 +647,7 @@ JOIN measurements m ON m.part_id = p.part_id
 WHERE m.visit_no = 0
 ORDER BY m.systolic DESC;
 </code></pre>
-<p>Aliases for humans, expressions for derived variables, CASE for clinical categories, a literal stamping the visit, a join bringing the name alongside the reading (Chapter 8), a filter isolating baseline (Chapter 4), an ordering for readability (Chapter 5). Every technique in Chapters 3–8 exists to serve queries shaped exactly like this one — and every results table in your future papers will be a GROUP BY away (Chapter 7) from a query shaped exactly like this one.</p>
+<p>Aliases for humans, expressions for derived variables, CASE for clinical categories, a literal stamping the visit, a join bringing the name alongside the reading (Chapter 5), a filter isolating baseline (Chapter 3), an ordering for readability . The techniques in the next chapters exist to serve queries shaped exactly like this one — and every results table in your future papers will be a GROUP BY away (Chapter 4) from a query shaped exactly like this one.</p>
 <h3 id="common-errors-and-fixes_2">Common errors and fixes</h3>
 <table>
 <thead>
@@ -830,8 +665,8 @@ ORDER BY m.systolic DESC;
 </tr>
 <tr>
 <td>Alias used in WHERE: <code>WHERE weight_lb &gt; 170</code></td>
-<td>Aliases are not visible to <code>WHERE</code> (execution order — see Chapter 7's dashboard)</td>
-<td>Repeat the expression in <code>WHERE</code>, or use a subquery/CTE (Chapter 9)</td>
+<td>Aliases are not visible to <code>WHERE</code> (execution order — see Chapter 4)</td>
+<td>Repeat the expression in <code>WHERE</code>, or use a subquery/CTE</td>
 </tr>
 <tr>
 <td><code>ambiguous column name: part_id</code></td>
@@ -857,10 +692,10 @@ ORDER BY m.systolic DESC;
 <li><code>SELECT</code> chooses columns; <code>FROM</code> chooses the table. Name columns explicitly in any query you keep.</li>
 <li><code>AS</code> renames output columns — essential for computed columns.</li>
 <li>Expressions and <code>CASE</code> let you derive new variables (units conversion, clinical categories) transparently inside the query.</li>
-<li>Single quotes for text; double quotes are for identifiers. <code>NULL</code> is never equal to anything — Chapter 4 shows you how to test for it.</li>
+<li>Single quotes for text; double quotes are for identifiers. <code>NULL</code> is never equal to anything — Chapter 3 shows you how to test for it.</li>
 </ul>
 <hr />
-<h2 id="chapter-4-filtering-with-where-finding-your-rows">Chapter 4: Filtering with WHERE — Finding Your Rows</h2>
+<h2 id="chapter-4-filtering-with-where-finding-your-rows">Chapter 3: Filtering with WHERE — Finding Your Rows</h2>
 <h3 id="the-where-clause">The WHERE clause</h3>
 <p><code>WHERE</code> keeps only the rows that satisfy a condition. Everything else in this book — grouping, joining, window functions — operates on the rows <code>WHERE</code> lets through, so precision here decides the correctness of everything downstream.</p>
 <pre><code class="language-sql">SELECT part_id, visit_no, systolic
@@ -972,7 +807,7 @@ WHERE gender = 'F' AND age &gt; 35;
 </tbody>
 </table>
 <p><code>AND</code> narrows (both must be true); <code>OR</code> widens (either may be true); <code>NOT</code> flips. The trap is <strong>operator precedence</strong>: <code>AND</code> binds tighter than <code>OR</code>, exactly like multiplication binds tighter than addition. This query is a famous bug:</p>
-<pre><code class="language-sql">-- WRONG: returns all men regardless of city!
+<pre><code class="language-sql">-- WRONG: returns every woman, whatever her age or city!
 SELECT full_name, gender, city
 FROM participants
 WHERE gender = 'F' OR city = 'Karachi' AND age &gt; 40;
@@ -984,13 +819,9 @@ FROM participants
 WHERE gender = 'F' AND (city = 'Karachi' AND age &gt; 40);
 </code></pre>
 <p><strong>Rule: when you mix <code>AND</code> and <code>OR</code>, parenthesize.</strong> Even when you know the precedence. The parentheses cost nothing and they protect the next person (often future you) who reads the query. As a "For your research" pattern: decide the cohort definition in words first ("women aged 35–60 from Karachi with complete baseline data"), then translate it into parenthesized conditions. Put the words in a comment above the query.</p>
-<pre><code>
-### LIKE: pattern matching
-
-`LIKE` matches text against a pattern with two wildcards: `%` (any number of characters) and `_` (exactly one character).
-
-```sql
--- Names starting with 'A'
+<h3 id="like-pattern-matching">LIKE: pattern matching</h3>
+<p><code>LIKE</code> matches text against a pattern with two wildcards: <code>%</code> (any number of characters) and <code>_</code> (exactly one character).</p>
+<pre><code class="language-sql">-- Names starting with 'A'
 SELECT full_name FROM participants WHERE full_name LIKE 'A%';
 -- Expected: Ayesha Rahman
 
@@ -1008,7 +839,7 @@ FROM participants
 WHERE city IN ('Karachi', 'Islamabad');
 -- Expected: 9 rows (everyone except the 3 from Lahore)
 </code></pre>
-<p><code>IN</code> also accepts a subquery (<code>WHERE part_id IN (SELECT ...)</code> — Chapter 9). <code>BETWEEN</code> is an inclusive range, and it works on dates too:</p>
+<p><code>IN</code> also accepts a subquery (<code>WHERE part_id IN (SELECT ...)</code>). <code>BETWEEN</code> is an inclusive range, and it works on dates too:</p>
 <pre><code class="language-sql">-- Enrolled in January 2026
 SELECT full_name, enrolled
 FROM participants
@@ -1038,7 +869,7 @@ SELECT full_name FROM participants
 WHERE part_id NOT IN (SELECT part_id FROM assignments WHERE group_id = 99);
 -- If the subquery returns even one NULL, every NOT IN comparison becomes UNKNOWN.
 </code></pre>
-<p><strong>Defensive habits:</strong> (1) Always use <code>IS NULL</code> / <code>IS NOT NULL</code>, never <code>= NULL</code>. (2) Before a <code>NOT IN</code> with a subquery, ensure the subquery cannot return NULL (<code>WHERE col IS NOT NULL</code> inside it) — or use <code>NOT EXISTS</code> (Chapter 9). (3) When filtering with <code>&lt;&gt;</code>, ask yourself "what happens to the NULLs?" and add <code>OR col IS NULL</code> if they belong in the answer.</p>
+<p><strong>Defensive habits:</strong> (1) Always use <code>IS NULL</code> / <code>IS NOT NULL</code>, never <code>= NULL</code>. (2) Before a <code>NOT IN</code> with a subquery, ensure the subquery cannot return NULL (<code>WHERE col IS NOT NULL</code> inside it) — or use <code>NOT EXISTS</code>. (3) When filtering with <code>&lt;&gt;</code>, ask yourself "what happens to the NULLs?" and add <code>OR col IS NULL</code> if they belong in the answer.</p>
 <h3 id="truth-tables-andornot-with-null">Truth tables: AND/OR/NOT with NULL</h3>
 <p>Three-valued logic follows strict tables. Memorize the surprising cells:</p>
 <table>
@@ -1087,4 +918,716 @@ WHERE part_id NOT IN (SELECT part_id FROM assignments WHERE group_id = 99);
 <td>TRUE</td>
 <td>TRUE</td>
 </tr>
-<tr
+<tr>
+<td>FALSE</td>
+<td>TRUE</td>
+<td>FALSE</td>
+<td>UNKNOWN</td>
+</tr>
+<tr>
+<td>UNKNOWN</td>
+<td>TRUE</td>
+<td>UNKNOWN</td>
+<td>UNKNOWN</td>
+</tr>
+</tbody>
+</table>
+<p>Key insights: <code>FALSE AND UNKNOWN</code> is FALSE (one false is enough to sink an AND), while <code>TRUE OR UNKNOWN</code> is TRUE (one true is enough to float an OR). And <code>NOT UNKNOWN</code> is UNKNOWN. In practice: a condition like <code>WHERE age &gt; 40 AND city = 'Karachi'</code> drops rows where age is NULL — even if the city matches. If "unknown age" participants should be <em>reviewed</em> rather than silently dropped, you must say so: <code>WHERE (age &gt; 40 OR age IS NULL) AND city = 'Karachi'</code>.</p>
+<h3 id="date-range-filtering-patterns">Date-range filtering patterns</h3>
+<p>Time windows are cohort definitions ("enrolled in Q1", "visits in the last 30 days"). Three portable patterns:</p>
+<pre><code class="language-sql">-- Enrolled in the last 30 days (SQLite; PostgreSQL: CURRENT_DATE - INTERVAL '30 days')
+SELECT full_name, enrolled FROM participants
+WHERE enrolled &gt;= date('now', '-30 days');
+
+-- Visits in February 2026, via range (portable, index-friendly)
+SELECT part_id, visit_no, visit_date FROM measurements
+WHERE visit_date &gt;= '2026-02-01' AND visit_date &lt; '2026-03-01';
+
+-- By extracted month (readable, but can't use a plain index)
+SELECT part_id, visit_date FROM measurements
+WHERE strftime('%Y-%m', visit_date) = '2026-02';
+</code></pre>
+<p>Prefer the range pattern (<code>&gt;=</code> start, <code>&lt;</code> next start): it handles timestamps correctly (see the BETWEEN warning above) and lets the database use an index on the date column. The extraction pattern is fine for small tables and ad-hoc work.</p>
+<h3 id="filtering-on-computed-values-the-subquery-wrapper">Filtering on computed values: the subquery wrapper</h3>
+<p>Because WHERE runs before SELECT (logical order), it can't see aliases or window functions. The standard escape hatch is a subquery — compute first, filter outside:</p>
+<pre><code class="language-sql">-- Participants whose BMI-category column (computed) is 'obese'
+SELECT * FROM (
+    SELECT part_id, weight_kg,
+           CASE WHEN weight_kg &gt;= 95 THEN 'obese'
+                WHEN weight_kg &gt;= 80 THEN 'overweight'
+                ELSE 'normal' END AS weight_cat
+    FROM measurements WHERE visit_no = 0
+) AS categorized
+WHERE weight_cat = 'obese';
+-- Expected: P006 (95.0), P010 (98.0)
+</code></pre>
+<p>(A common table expression (CTE) makes this pattern prettier: <code>WITH categorized AS (...) SELECT * FROM categorized WHERE ...</code>. Same idea.)</p>
+<h3 id="like-and-performance-the-leading-wildcard-trap">LIKE and performance: the leading-wildcard trap</h3>
+<p><code>WHERE full_name LIKE 'A%'</code> can use an index on full_name (the database seeks to 'A…'). <code>WHERE full_name LIKE '%ah%'</code> cannot — it must scan every row. On a 12-row study table this is irrelevant; on a 10-million-row registry it is the difference between milliseconds and minutes. If you routinely search substrings in huge tables, that's when you learn about full-text indexes (PostgreSQL's <code>tsvector</code>, MySQL's <code>FULLTEXT</code>) — beyond this book's scope, but now you know the term to search for.</p>
+<h3 id="common-errors-and-fixes_3">Common errors and fixes</h3>
+<table>
+<thead>
+<tr>
+<th>Error</th>
+<th>What happened</th>
+<th>Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>WHERE steps = NULL</code> returns nothing</td>
+<td>NULL never equals anything</td>
+<td><code>WHERE steps IS NULL</code></td>
+</tr>
+<tr>
+<td><code>OR</code>/<code>AND</code> mix gives wrong rows</td>
+<td>Precedence: AND binds tighter</td>
+<td>Parenthesize every mixed condition</td>
+</tr>
+<tr>
+<td><code>LIKE 'a%'</code> misses 'Ayesha'</td>
+<td>Case sensitivity (PostgreSQL)</td>
+<td><code>ILIKE 'a%'</code> or <code>LOWER(col) LIKE 'a%'</code></td>
+</tr>
+<tr>
+<td><code>BETWEEN</code> misses boundary times</td>
+<td>Endpoints inclusive; times after midnight excluded</td>
+<td>Use <code>&gt;= start AND &lt; day_after_end</code> for timestamps</td>
+</tr>
+<tr>
+<td><code>NOT IN</code> subquery returns empty</td>
+<td>A NULL in the subquery poisons every comparison</td>
+<td>Filter NULLs inside the subquery or use <code>NOT EXISTS</code></td>
+</tr>
+<tr>
+<td>Dates compared as strings: <code>'1/2/2026'</code></td>
+<td>String comparison, wrong order</td>
+<td>Store as DATE, compare as <code>'2026-02-01'</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="for-your-research_3">For your research</h3>
+<p>Cohort definition is a methods decision, and <code>WHERE</code> is where it lives. "We included adults aged 30–65 with baseline systolic ≥ 130 mmHg and complete 12-week follow-up" translates directly into a <code>WHERE</code> clause. Write the sentence first, then the clause, and keep them side by side in a comment. When a reviewer asks "exactly who was included?", your answer is the query. Also: count your cohort at every filtering step (<code>SELECT COUNT(*) ... WHERE ...</code>) and report the numbers — the CONSORT-style flow of "enrolled → eligible → analyzed" starts as a series of <code>WHERE</code> counts.</p>
+<h3 id="key-takeaways_3">Key takeaways</h3>
+<ul>
+<li><code>WHERE</code> filters rows before anything else happens; only TRUE rows survive.</li>
+<li><code>AND</code> narrows, <code>OR</code> widens — parenthesize mixed conditions, always.</li>
+<li><code>LIKE</code> patterns: <code>%</code> multi-character, <code>_</code> single-character; watch case sensitivity.</li>
+<li><code>NULL</code> is unknown: use <code>IS NULL</code>, never <code>= NULL</code>; remember three-valued logic drops UNKNOWN rows silently.</li>
+<li><code>BETWEEN</code> is inclusive; <code>IN</code> beats long <code>OR</code> chains.</li>
+</ul>
+<hr />
+<h2 id="chapter-7-group-by-and-having-summaries-per-category">Chapter 4: GROUP BY and HAVING — Summaries per Category</h2>
+<h3 id="the-idea-split-apply-combine">The idea: split, apply, combine</h3>
+<p><code>GROUP BY</code> splits rows into groups, applies an aggregate to each group, and returns one row per group. It is the SQL equivalent of a pivot table, and it answers the question every results section asks: <em>"break it down by …"</em>.</p>
+<pre><code class="language-sql">-- Mean baseline weight per treatment group... (needs a join; simplified:)
+SELECT visit_no,
+       COUNT(*) AS n_measurements,
+       ROUND(AVG(weight_kg), 1) AS mean_weight
+FROM measurements
+GROUP BY visit_no
+ORDER BY visit_no;
+</code></pre>
+<p>Expected:</p>
+<table>
+<thead>
+<tr>
+<th>visit_no</th>
+<th>n_measurements</th>
+<th>mean_weight</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>12</td>
+<td>81.5</td>
+</tr>
+<tr>
+<td>1</td>
+<td>11</td>
+<td>79.6</td>
+</tr>
+<tr>
+<td>2</td>
+<td>10</td>
+<td>79.3</td>
+</tr>
+<tr>
+<td>3</td>
+<td>11</td>
+<td>77.4</td>
+</tr>
+</tbody>
+</table>
+<p>Read it: at baseline 12 measurements averaged 81.5 kg; by visit 3, 11 measurements averaged 77.4 kg. The shrinking <code>n_measurements</code> at visits 1–3 shows the missed visits — the kind of detail a reviewer will ask about, visible right in the query output.</p>
+<p>The rule: <strong>every non-aggregated column in the SELECT list must appear in GROUP BY.</strong> <code>SELECT visit_no, AVG(weight_kg)</code> with <code>GROUP BY visit_no</code> is valid; <code>SELECT visit_no, part_id, AVG(weight_kg)</code> with only <code>GROUP BY visit_no</code> is invalid (which participant's ID would the row show?). Some dialects (MySQL with default settings) let this slide and return an arbitrary row's value — a silent-corruption trap. PostgreSQL correctly rejects it. Write it correctly everywhere.</p>
+<h3 id="grouping-by-expressions">Grouping by expressions</h3>
+<p>You can group by anything you can select — including <code>CASE</code> expressions. This turns clinical cutoffs into group labels in one step:</p>
+<pre><code class="language-sql">SELECT CASE
+           WHEN age &lt; 35 THEN 'under 35'
+           WHEN age &lt; 50 THEN '35-49'
+           ELSE '50+'
+       END AS age_band,
+       COUNT(*) AS n,
+       ROUND(AVG(systolic), 1) AS mean_sys
+FROM participants p
+JOIN measurements m ON m.part_id = p.part_id
+WHERE m.visit_no = 0
+GROUP BY age_band
+ORDER BY age_band;
+</code></pre>
+<p>(A <code>JOIN</code> appears here — full treatment in Chapter 5; read it as "attach each participant's age to their measurement.") Expected:</p>
+<table>
+<thead>
+<tr>
+<th>age_band</th>
+<th>n</th>
+<th>mean_sys</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>35-49</td>
+<td>6</td>
+<td>138.7</td>
+</tr>
+<tr>
+<td>50+</td>
+<td>2</td>
+<td>151.0</td>
+</tr>
+<tr>
+<td>under 35</td>
+<td>4</td>
+<td>125.8</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p>Portable GROUP BY: some dialects let you <code>GROUP BY age_band</code> (the alias); others require repeating the full <code>CASE</code>. Repeating the expression always works. (PostgreSQL and MySQL accept the alias; SQL Server and Oracle historically do not.)</p>
+</blockquote>
+<h3 id="having-filtering-groups">HAVING: filtering groups</h3>
+<p><code>WHERE</code> filters <em>rows</em> before grouping; <code>HAVING</code> filters <em>groups</em> after aggregation. You need <code>HAVING</code> whenever the condition involves an aggregate:</p>
+<pre><code class="language-sql">-- Visits with fewer than 12 measurements (incomplete follow-up)
+SELECT visit_no, COUNT(*) AS n
+FROM measurements
+GROUP BY visit_no
+HAVING COUNT(*) &lt; 12
+ORDER BY visit_no;
+</code></pre>
+<p>Expected:</p>
+<table>
+<thead>
+<tr>
+<th>visit_no</th>
+<th>n</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>11</td>
+</tr>
+<tr>
+<td>2</td>
+<td>10</td>
+</tr>
+<tr>
+<td>3</td>
+<td>11</td>
+</tr>
+</tbody>
+</table>
+<p><code>WHERE COUNT(*) &lt; 12</code> would be nonsense — at the WHERE stage, rows have not been grouped yet, so <code>COUNT(*)</code> has no meaning there. The mental model:</p>
+<ol>
+<li><code>FROM</code> — gather the tables</li>
+<li><code>WHERE</code> — keep the rows you want</li>
+<li><code>GROUP BY</code> — split into groups</li>
+<li><code>HAVING</code> — keep the groups you want</li>
+<li><code>SELECT</code> — compute the output columns</li>
+<li><code>ORDER BY</code> — sort</li>
+</ol>
+<p>(This is the <strong>logical order of execution</strong> — different from the written order, and the single most clarifying fact in SQL. It also explains Chapter 2's mystery of why <code>WHERE</code> cannot see SELECT aliases: WHERE runs before SELECT.)</p>
+<p>A combined example — both filters at work:</p>
+<pre><code class="language-sql">-- Cities with at least 2 female participants, showing their mean age
+SELECT city, COUNT(*) AS n_women, ROUND(AVG(age), 1) AS mean_age
+FROM participants
+WHERE gender = 'F'          -- row filter: only women
+GROUP BY city
+HAVING COUNT(*) &gt;= 2       -- group filter: cities with 2+ women
+ORDER BY n_women DESC;
+</code></pre>
+<p>Expected:</p>
+<table>
+<thead>
+<tr>
+<th>city</th>
+<th>n_women</th>
+<th>mean_age</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Karachi</td>
+<td>4</td>
+<td>31.8</td>
+</tr>
+</tbody>
+</table>
+<p>(Lahore and Islamabad have only one woman each, so <code>HAVING COUNT(*) &gt;= 2</code> removes them — the example demonstrates HAVING actually filtering something out. Karachi's four: ages 34, 31, 26, 36 → mean 31.75 → 31.8.)</p>
+<h3 id="multi-column-grouping">Multi-column grouping</h3>
+<p>Group by several columns for cross-tabulations:</p>
+<pre><code class="language-sql">SELECT visit_no, gender, ROUND(AVG(systolic), 1) AS mean_sys, COUNT(*) AS n
+FROM participants p
+JOIN measurements m ON m.part_id = p.part_id
+GROUP BY visit_no, gender
+ORDER BY visit_no, gender;
+</code></pre>
+<p>Expected (first 4 rows):</p>
+<table>
+<thead>
+<tr>
+<th>visit_no</th>
+<th>gender</th>
+<th>mean_sys</th>
+<th>n</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>F</td>
+<td>128.7</td>
+<td>6</td>
+</tr>
+<tr>
+<td>0</td>
+<td>M</td>
+<td>144.2</td>
+<td>6</td>
+</tr>
+<tr>
+<td>1</td>
+<td>F</td>
+<td>126.8</td>
+<td>6</td>
+</tr>
+<tr>
+<td>1</td>
+<td>M</td>
+<td>141.0</td>
+<td>5</td>
+</tr>
+</tbody>
+</table>
+<p>This is a full descriptive table for a paper — visit × gender means — in one query. Note the <code>n</code> column: always include it, so readers (and you) can see the denominators shift as participants miss visits.</p>
+<h3 id="rollup-subtotals-and-grand-totals-in-one-query">ROLLUP: subtotals and grand totals in one query</h3>
+<p><code>GROUP BY ROLLUP(a, b)</code> adds subtotal rows (per <code>a</code>) and a grand-total row automatically — the SQL equivalent of a pivot table's margins:</p>
+<pre><code class="language-sql">SELECT visit_no, gender, COUNT(*) AS n, ROUND(AVG(systolic),1) AS mean_sys
+FROM participants p JOIN measurements m ON m.part_id = p.part_id
+GROUP BY ROLLUP(visit_no, gender)
+ORDER BY visit_no, gender;
+</code></pre>
+<p>Extra rows appear with NULL in the rolled-up column: one row per visit with <code>gender = NULL</code> (both genders combined), plus a final row with both NULL (grand total). To label them, use <code>GROUPING(visit_no)</code> (returns 1 on subtotal rows). <code>CUBE(a, b)</code> goes further — subtotals in <em>both</em> directions; <code>GROUPING SETS ((a,b), (a), ())</code> lets you hand-pick which subtotals to compute. These are presentation-layer conveniences: the same numbers come from separate queries, but ROLLUP guarantees they're consistent.</p>
+<h3 id="having-on-non-aggregates-and-having-without-where">HAVING on non-aggregates, and HAVING without WHERE</h3>
+<p>Two fine points. First, HAVING can reference non-aggregated columns <em>if they're in the GROUP BY</em>: <code>HAVING city &lt;&gt; 'Lahore'</code> is legal after <code>GROUP BY city</code> (though WHERE is the clearer place for it). Second, HAVING without GROUP BY is legal — the whole result is one group: <code>SELECT COUNT(*) FROM measurements HAVING COUNT(*) &gt; 40</code> returns one row or zero rows. Odd-looking, occasionally useful for "return results only if the data passes a sanity threshold" guards in automated reports.</p>
+<h3 id="qualify-filtering-on-window-functions">QUALIFY: filtering on window functions</h3>
+<p>Window functions can't go in WHERE or HAVING (they compute later). Some databases (Snowflake, BigQuery, DuckDB — <em>not</em> PostgreSQL or MySQL) add a <code>QUALIFY</code> clause that filters on window-function results directly:</p>
+<pre><code class="language-sql">-- Where supported: heaviest visit per participant, no subquery needed
+SELECT part_id, visit_no, weight_kg
+FROM measurements
+QUALIFY ROW_NUMBER() OVER (PARTITION BY part_id ORDER BY weight_kg DESC) = 1;
+</code></pre>
+<p>In PostgreSQL/MySQL, use the CTE wrapper instead. Know QUALIFY exists so you can read Snowflake/BigQuery code; write the portable CTE form in shared research code.</p>
+<h3 id="when-group-by-surprises-you-implicit-grouping-pitfalls">When GROUP BY surprises you: implicit grouping pitfalls</h3>
+<ul>
+<li><strong>Grouping by a nullable column</strong> creates a NULL group — often meaningful ("unassigned group"), sometimes a data-quality flag. Decide deliberately; don't let it surprise you in a paper table.</li>
+<li><strong>Accidental grouping granularity</strong>: <code>GROUP BY visit_date</code> when you meant <code>GROUP BY visit_no</code> explodes one visit into many date-groups. Always eyeball the row count: groups should number in the dozens, not thousands, for a summary table.</li>
+<li><strong>SELECT DISTINCT vs GROUP BY</strong>: <code>SELECT DISTINCT city FROM participants</code> and <code>SELECT city FROM participants GROUP BY city</code> return the same rows. Use DISTINCT for deduplication, GROUP BY when aggregates are involved — the intent is clearer.</li>
+</ul>
+<h3 id="grouping-by-time-periods-date-truncation">Grouping by time periods: date truncation</h3>
+<p>Longitudinal studies group by week, month, or quarter — not by individual dates. <strong>Date truncation</strong> rounds each date down to its period:</p>
+<pre><code class="language-sql">-- Measurements per calendar month (dialect varies)
+-- PostgreSQL: DATE_TRUNC('month', visit_date)
+-- MySQL:      DATE_FORMAT(visit_date, '%Y-%m-01')
+-- SQLite:     strftime('%Y-%m', visit_date)
+SELECT strftime('%Y-%m', visit_date) AS month,
+       COUNT(*) AS n_measurements,
+       ROUND(AVG(weight_kg), 1) AS mean_weight
+FROM measurements
+GROUP BY month
+ORDER BY month;
+</code></pre>
+<p>Expected (first 3): 2026-01: 7, 81.4; 2026-02: 11, 80.3; 2026-03: 12, 78.7. Truncation is also how you build enrollment curves ("participants enrolled per week") and detect seasonal effects. Always truncate <em>before</em> grouping; grouping by raw dates gives one group per day — technically valid, analytically useless.</p>
+<h3 id="common-errors-and-fixes_6">Common errors and fixes</h3>
+<table>
+<thead>
+<tr>
+<th>Error</th>
+<th>What happened</th>
+<th>Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>column must appear in GROUP BY</code></td>
+<td>Bare column in SELECT not in GROUP BY</td>
+<td>Add it to GROUP BY or aggregate it</td>
+</tr>
+<tr>
+<td><code>WHERE</code> with aggregate: <code>WHERE COUNT(*) &gt; 5</code></td>
+<td>Aggregates don't exist at WHERE stage</td>
+<td>Use <code>HAVING</code></td>
+</tr>
+<tr>
+<td><code>HAVING</code> without GROUP BY</td>
+<td>Legal but odd: treats all rows as one group</td>
+<td>Usually you forgot GROUP BY — add it</td>
+</tr>
+<tr>
+<td>Alias in GROUP BY fails (SQL Server)</td>
+<td>Alias not visible to GROUP BY in some dialects</td>
+<td>Repeat the full expression</td>
+</tr>
+<tr>
+<td>MySQL returns "random" bare column</td>
+<td>ONLY_FULL_GROUP_BY disabled; indeterminate value</td>
+<td>Enable strict mode; write standard SQL</td>
+</tr>
+</tbody>
+</table>
+<h3 id="for-your-research_6">For your research</h3>
+<p><code>GROUP BY</code> queries <em>are</em> your descriptive tables. "Table 1: Baseline characteristics by treatment group" is a <code>GROUP BY group_name</code> with means, SDs, and counts. Build each paper table as a saved query: the query is the table's recipe, and re-running it after a data correction regenerates the table exactly. When reviewers ask for "the same table but stratified by gender," you change one line (<code>GROUP BY group_name, gender</code>) instead of rebuilding a spreadsheet — that is the compounding return on learning this chapter well.</p>
+<h3 id="key-takeaways_6">Key takeaways</h3>
+<ul>
+<li><code>GROUP BY</code> splits rows into groups; one output row per group; every bare SELECT column must be in the GROUP BY.</li>
+<li><code>WHERE</code> filters rows <em>before</em> grouping; <code>HAVING</code> filters groups <em>after</em> aggregation.</li>
+<li>Logical execution order: FROM → WHERE → GROUP BY → HAVING → SELECT → ORDER BY.</li>
+<li>Group by expressions (like <code>CASE</code>) to create analysis categories; always show the <code>n</code> per group.</li>
+</ul>
+<hr />
+<h2 id="chapter-8-joins-combining-tables">Chapter 5: JOINs — Combining Tables</h2>
+<h3 id="why-joins-are-the-heart-of-analysis">Why joins are the heart of analysis</h3>
+<p>Real data is normalized — split across tables to avoid duplication. The participant's name lives in <code>participants</code>; their group lives in <code>assignments</code>; their readings live in <code>measurements</code>. No single table answers "what was the mean weight loss in the exercise group?" — you must <em>join</em> tables along their key relationships first. If the earlier chapters were about asking one table questions, this chapter is about assembling the full picture.</p>
+<p><img alt="Venn-style diagram of two overlapping data tables illustrating inner, left and right joins" src="/learn/images/book-22-ch8-joins.webp" /></p>
+<h3 id="the-basic-inner-join">The basic INNER JOIN</h3>
+<p>An <strong>inner join</strong> keeps only rows that match in <em>both</em> tables:</p>
+<pre><code class="language-sql">SELECT p.full_name, m.visit_no, m.weight_kg
+FROM participants p
+INNER JOIN measurements m ON m.part_id = p.part_id
+ORDER BY p.full_name, m.visit_no
+LIMIT 4;
+</code></pre>
+<p>Expected:</p>
+<table>
+<thead>
+<tr>
+<th>full_name</th>
+<th>visit_no</th>
+<th>weight_kg</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Ayesha Rahman</td>
+<td>0</td>
+<td>78.5</td>
+</tr>
+<tr>
+<td>Ayesha Rahman</td>
+<td>1</td>
+<td>78.0</td>
+</tr>
+<tr>
+<td>Ayesha Rahman</td>
+<td>2</td>
+<td>77.8</td>
+</tr>
+<tr>
+<td>Ayesha Rahman</td>
+<td>3</td>
+<td>77.5</td>
+</tr>
+</tbody>
+</table>
+<p>Anatomy of the join:</p>
+<ul>
+<li><code>participants p</code> — the <strong>table alias</strong> <code>p</code>. With joins, aliases are not cosmetic; they are how you say <em>which table's</em> column you mean.</li>
+<li><code>ON m.part_id = p.part_id</code> — the <strong>join condition</strong>: match rows where the foreign key equals the primary key. This is the single most important line in join SQL. Get it wrong and everything downstream is fiction.</li>
+<li><code>INNER</code> is the default; <code>JOIN</code> alone means <code>INNER JOIN</code>. Write <code>INNER</code> explicitly while learning.</li>
+</ul>
+<p>The Venn diagram above shows it visually: two circles (the tables), and the inner join is the overlap — rows present in both.</p>
+<h3 id="joining-three-tables-the-study-question">Joining three tables: the study question</h3>
+<p>Here is the canonical research query — mean weight change by treatment group. It needs all four tables:</p>
+<pre><code class="language-sql">SELECT g.group_name,
+       COUNT(DISTINCT p.part_id) AS n_participants,
+       ROUND(AVG(m.weight_kg), 1) AS mean_weight
+FROM treatment_groups g
+INNER JOIN assignments a ON a.group_id = g.group_id
+INNER JOIN participants p ON p.part_id = a.part_id
+INNER JOIN measurements m ON m.part_id = p.part_id
+WHERE m.visit_no IN (0, 3)
+GROUP BY g.group_name
+ORDER BY g.group_name;
+</code></pre>
+<p>Expected:</p>
+<table>
+<thead>
+<tr>
+<th>group_name</th>
+<th>n_participants</th>
+<th>mean_weight</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>control</td>
+<td>4</td>
+<td>78.3</td>
+</tr>
+<tr>
+<td>diet</td>
+<td>4</td>
+<td>80.9</td>
+</tr>
+<tr>
+<td>exercise</td>
+<td>4</td>
+<td>79.3</td>
+</tr>
+</tbody>
+</table>
+<p>Hmm — that averages baseline and final together, which is not quite the analysis we want. The <em>change</em> needs baseline and final side by side. That requires joining <code>measurements</code> to <em>itself</em> — a self join, coming up below. First, the join types.</p>
+<h3 id="left-join-keep-everything-on-the-left">LEFT JOIN: keep everything on the left</h3>
+<p>A <strong>left join</strong> keeps <em>all</em> rows from the left table, filling NULLs where the right table has no match:</p>
+<pre><code class="language-sql">-- All participants and their visit-3 weight (NULL if they missed it)
+SELECT p.full_name, m.weight_kg AS final_weight
+FROM participants p
+LEFT JOIN measurements m
+  ON m.part_id = p.part_id AND m.visit_no = 3
+ORDER BY p.full_name;
+</code></pre>
+<p>Expected (excerpt):</p>
+<table>
+<thead>
+<tr>
+<th>full_name</th>
+<th>final_weight</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Ayesha Rahman</td>
+<td>77.5</td>
+</tr>
+<tr>
+<td>Bilal Khan</td>
+<td>90.0</td>
+</tr>
+<tr>
+<td>Chen Wei</td>
+<td>61.2</td>
+</tr>
+<tr>
+<td>Danish Ali</td>
+<td>NULL</td>
+</tr>
+<tr>
+<td>…</td>
+<td>…</td>
+</tr>
+</tbody>
+</table>
+<p>Danish Ali (P004) missed visit 3 — the inner join would have silently dropped him; the left join shows him with NULL. <strong>This is the join you want whenever "everyone in the study" is the denominator</strong>, e.g., intention-to-treat style summaries or dropout analysis. In fact, finding dropouts <em>is</em> a left join plus a NULL test:</p>
+<pre><code class="language-sql">-- Participants with NO visit-3 measurement (lost to follow-up)
+SELECT p.part_id, p.full_name
+FROM participants p
+LEFT JOIN measurements m
+  ON m.part_id = p.part_id AND m.visit_no = 3
+WHERE m.part_id IS NULL;
+-- Expected: P004 (Danish Ali)
+</code></pre>
+<p>That pattern — LEFT JOIN then <code>WHERE right.key IS NULL</code> — is "find rows in A with no match in B." Memorize it; it appears in data-quality audits constantly.</p>
+<p>Note the condition placement subtlety: putting <code>AND m.visit_no = 3</code> <em>inside the ON clause</em> keeps all participants. If you instead put <code>WHERE m.visit_no = 3</code>, the NULL rows (where visit_no is NULL) get filtered out and your left join silently becomes an inner join. <strong>Filter on the right table inside ON for left joins</strong> — this is a top-five beginner bug.</p>
+<h3 id="right-join-and-full-outer-join">RIGHT JOIN and FULL OUTER JOIN</h3>
+<ul>
+<li><strong>RIGHT JOIN</strong> keeps all rows from the <em>right</em> table. <code>A LEFT JOIN B</code> ≡ <code>B RIGHT JOIN A</code> — just reorder the tables and use LEFT. Most analysts never write RIGHT JOIN; knowing it exists is enough to read others' code.</li>
+<li><strong>FULL OUTER JOIN</strong> keeps all rows from <em>both</em> tables, NULL-filling both sides. Use it to reconcile two sources: "which participant IDs are in the enrollment file but not the lab file, and vice versa":</li>
+</ul>
+<pre><code class="language-sql">SELECT COALESCE(e.part_id, l.part_id) AS part_id,
+       CASE WHEN e.part_id IS NULL THEN 'lab only'
+            WHEN l.part_id IS NULL THEN 'enrollment only'
+            ELSE 'both' END AS source
+FROM enrollment e FULL OUTER JOIN lab_results l ON l.part_id = e.part_id;
+</code></pre>
+<blockquote>
+<p>Dialect note: MySQL does not support <code>FULL OUTER JOIN</code> directly (emulate with <code>LEFT JOIN ... UNION ... RIGHT JOIN</code>); SQLite added support in version 3.39 (2022). PostgreSQL and SQL Server support it fully.</p>
+</blockquote>
+<h3 id="self-join-a-table-joining-itself">SELF JOIN: a table joining itself</h3>
+<p>Sometimes the comparison you need is <em>within</em> one table — each row compared to another row of the same table. Give the table two different aliases and it becomes two logical tables:</p>
+<pre><code class="language-sql">-- Weight change from baseline (visit 0) to final (visit 3), per participant
+SELECT b.part_id,
+       b.weight_kg AS baseline_kg,
+       f.weight_kg AS final_kg,
+       ROUND(f.weight_kg - b.weight_kg, 1) AS change_kg
+FROM measurements b
+INNER JOIN measurements f
+  ON f.part_id = b.part_id
+ AND f.visit_no = 3
+ AND b.visit_no = 0
+ORDER BY change_kg;
+</code></pre>
+<p>Expected (first 4):</p>
+<table>
+<thead>
+<tr>
+<th>part_id</th>
+<th>baseline_kg</th>
+<th>final_kg</th>
+<th>change_kg</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>P005</td>
+<td>85.0</td>
+<td>80.0</td>
+<td>-5.0</td>
+</tr>
+<tr>
+<td>P006</td>
+<td>95.0</td>
+<td>90.0</td>
+<td>-5.0</td>
+</tr>
+<tr>
+<td>P010</td>
+<td>98.0</td>
+<td>93.0</td>
+<td>-5.0</td>
+</tr>
+<tr>
+<td>P011</td>
+<td>74.0</td>
+<td>69.5</td>
+<td>-4.5</td>
+</tr>
+</tbody>
+</table>
+<p>(The full ordering: P005/P006/P010 −5.0, P011/P012 −4.5, P008/P009 −4.0, P007 −3.0, P001/P002 −1.0, P003 −0.8; P004 excluded — no visit 3.)</p>
+<p>This is the before/after analysis pattern: join the table to itself on the entity key, with each alias filtered to a different time point. It generalizes to any paired comparison — pre/post surveys, matched cases and controls, month-over-month sensor readings.</p>
+<h3 id="the-accidental-cross-join">The accidental cross join</h3>
+<p>Forget the <code>ON</code> clause and you get a <strong>cross join</strong> — every row × every row:</p>
+<pre><code class="language-sql">-- NEVER do this accidentally: 12 participants × 44 measurements = 528 rows
+SELECT COUNT(*) FROM participants, measurements;
+</code></pre>
+<p>528 rows of meaningless combinations. The comma syntax (<code>FROM a, b</code>) is an implicit cross join and a relic — always use explicit <code>JOIN ... ON</code>. If a query returns far more rows than expected, a missing or wrong <code>ON</code> condition is suspect #1. Always sanity-count after joining: <code>SELECT COUNT(*)</code> before and after, and know what the count <em>should</em> be.</p>
+<h3 id="join-diagnostics-checklist">Join diagnostics checklist</h3>
+<p>When join results look wrong, check in this order:</p>
+<ol>
+<li><strong>Row count.</strong> More rows than expected? The join key is not unique on one side (fan-out). Fewer? Inner join dropped non-matching rows — did you want LEFT?</li>
+<li><strong>The ON condition.</strong> Is it the right key pair? A join on <code>city</code> instead of <code>part_id</code> produces plausible-looking garbage.</li>
+<li><strong>Duplicates in the key.</strong> <code>SELECT part_id, COUNT(*) FROM assignments GROUP BY part_id HAVING COUNT(*) &gt; 1;</code> — if a "one" side has duplicates, every join through it multiplies rows.</li>
+<li><strong>NULL keys.</strong> NULL never matches NULL in a join — rows with NULL keys vanish from inner joins silently.</li>
+</ol>
+<h3 id="on-vs-using-the-shorthand">ON vs USING: the shorthand</h3>
+<p>When the join columns have the <em>same name</em> in both tables, <code>USING</code> is cleaner than <code>ON</code>:</p>
+<pre><code class="language-sql">-- These are equivalent:
+SELECT p.full_name, m.weight_kg
+FROM participants p JOIN measurements m ON m.part_id = p.part_id;
+
+SELECT full_name, weight_kg
+FROM participants JOIN measurements USING (part_id);
+</code></pre>
+<p>Bonus: <code>USING</code> outputs the join column <em>once</em> (no <code>p.part_id</code> vs <code>m.part_id</code> ambiguity), which also fixes the "ambiguous column" error class. <code>NATURAL JOIN</code> goes further — joins on <em>all</em> same-named columns automatically — but it's dangerous (a future column added to both tables silently changes the join). Professionals use <code>ON</code> or <code>USING</code>, never <code>NATURAL JOIN</code>.</p>
+<h3 id="non-equi-joins-matching-on-ranges-not-equality">Non-equi joins: matching on ranges, not equality</h3>
+<p>Joins don't require <code>=</code>. A <strong>non-equi join</strong> matches on inequalities — e.g., assigning each measurement to the enrollment period it falls in, or banding values:</p>
+<pre><code class="language-sql">-- Categorize each baseline systolic into a risk band stored in a table
+CREATE TABLE risk_bands (band TEXT, lo INTEGER, hi INTEGER);
+INSERT INTO risk_bands VALUES ('normal',0,119),('elevated',120,139),('high',140,999);
+
+SELECT m.part_id, m.systolic, b.band
+FROM measurements m JOIN risk_bands b
+  ON m.systolic BETWEEN b.lo AND b.hi
+WHERE m.visit_no = 0
+ORDER BY m.systolic;
+</code></pre>
+<p>This pattern — a small "band/lookup table" joined with BETWEEN — replaces nested CASE expressions and keeps the category definitions as <em>data</em> (editable, auditable) rather than buried in code.</p>
+<h3 id="semi-joins-and-anti-joins-exists-as-join-logic">Semi-joins and anti-joins: EXISTS as join logic</h3>
+<p><code>EXISTS</code> is logically a <strong>semi-join</strong>: "rows in A that have <em>at least one</em> match in B" — without duplicating A rows when B has several matches (an INNER JOIN would multiply them). <code>NOT EXISTS</code> is the <strong>anti-join</strong>: "rows in A with <em>no</em> match in B." When you need "participants who have any hypertensive reading" (not "hypertensive readings"), the semi-join is the correct, duplication-free tool:</p>
+<pre><code class="language-sql">-- Participants with at least one hypertensive reading (one row per participant)
+SELECT p.part_id, p.full_name
+FROM participants p
+WHERE EXISTS (SELECT 1 FROM measurements m
+              WHERE m.part_id = p.part_id AND m.systolic &gt;= 140);
+-- Expected: P002, P004, P006, P010, P012
+</code></pre>
+<p>An INNER JOIN here would return one row <em>per hypertensive reading</em> — wrong grain for a participant list. Grain discipline (item 1 in the checklist above) is what separates these choices.</p>
+<h3 id="how-the-database-actually-joins-conceptually">How the database actually joins (conceptually)</h3>
+<p>You don't need to be a database administrator, but knowing the three join strategies explains performance cliffs:</p>
+<ul>
+<li><strong>Nested loop</strong> — for each row in A, scan B for matches. Fine when B is tiny or indexed; catastrophic for two huge tables.</li>
+<li><strong>Hash join</strong> — build a hash table of B's keys, then probe it with A's rows. The workhorse for large analytical joins.</li>
+<li><strong>Merge join</strong> — if both inputs are sorted on the key, zip them together in one pass. Blazing fast, which is why indexes on join keys matter.</li>
+</ul>
+<p>The optimizer picks among these automatically. Your job as an analyst is just to give it what it needs: join on indexed key columns (primary/foreign keys usually are), and filter early with WHERE so the join inputs are small. If a join of two big tables is slow, <code>EXPLAIN</code> will show you which strategy was chosen — and then it's a DBA conversation, not an analyst one.</p>
+<h3 id="common-errors-and-fixes_7">Common errors and fixes</h3>
+<table>
+<thead>
+<tr>
+<th>Error</th>
+<th>What happened</th>
+<th>Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ambiguous column name</code></td>
+<td>Both tables have the column; you didn't qualify</td>
+<td><code>p.part_id</code>, <code>m.part_id</code> — always alias-qualify in joins</td>
+</tr>
+<tr>
+<td>Row count explodes after join</td>
+<td>Join key duplicated on one side, or missing ON</td>
+<td>Check key uniqueness; verify ON condition</td>
+</tr>
+<tr>
+<td>LEFT JOIN "loses" rows</td>
+<td>Filter on right table placed in WHERE instead of ON</td>
+<td>Move right-table conditions into the ON clause</td>
+</tr>
+<tr>
+<td><code>invalid reference to FROM-clause entry</code></td>
+<td>Alias used before it's defined</td>
+<td>Define aliases in FROM/JOIN, use them after</td>
+</tr>
+<tr>
+<td>Join on wrong keys gives plausible garbage</td>
+<td>e.g., joined on <code>city</code> — no error, wrong answer</td>
+<td>Always join foreign key → primary key; verify with counts</td>
+</tr>
+</tbody>
+</table>
+<h3 id="for-your-research_7">For your research</h3>
+<p>Every "Table 1: characteristics by group" and every "Figure 2: outcomes over time" in your paper starts as a join. Two habits protect you: (1) <strong>comment every join with the relationship</strong> — <code>-- one row per participant per visit</code> — so a reader can verify the grain; (2) <strong>count at every join step</strong> when building a complex query (run the FROM+JOIN alone with COUNT(*) before adding GROUP BY). A paper's numbers are only as trustworthy as its joins, and joins are where silent row-multiplication lives. The self-join before/after pattern in this chapter is directly publishable as a "change from baseline" analysis.</p>
+<h3 id="key-takeaways_7">Key takeaways</h3>
+<ul>
+<li>INNER keeps matches; LEFT keeps all left rows (NULL-fill right); RIGHT is LEFT reversed; FULL keeps everything from both; SELF joins a table to itself with two aliases.</li>
+<li>The ON condition (foreign key = primary key) is the most important line in the query.</li>
+<li>LEFT JOIN + <code>WHERE right.key IS NULL</code> finds non-matching rows (dropouts, missing records).</li>
+<li>Right-table filters go in ON for outer joins, not WHERE.</li>
+<li>Always count rows before/after joining; fan-out from duplicate keys is the classic silent error.</li>
+</ul>
+<hr />
+<h2 id="references">Further Reading</h2>
+<p>A. Beaulieu, <em>Learning SQL</em>, 3rd ed. Sebastopol, CA, USA: O'Reilly Media, 2020.</p>
+<p>J. Celko, <em>Joe Celko's SQL for Smarties: Advanced SQL Programming</em>, 5th ed. Cambridge, MA, USA: Morgan Kaufmann, 2014.</p>
+<p>PostgreSQL Global Development Group, "PostgreSQL 16 documentation," 2023. [Online]. Available: https://www.postgresql.org/docs/16/</p>
+<p>Oracle Corporation, "MySQL 8.0 reference manual," 2023. [Online]. Available: https://dev.mysql.com/doc/refman/8.0/en/</p>
+<p>SQLite Consortium, "SQLite documentation: SQL syntax," 2024. [Online]. Available: https://www.sqlite.org/lang.html</p>
+<p>C. J. Date, <em>SQL and Relational Theory: How to Write Accurate SQL Code</em>, 3rd ed. Sebastopol, CA, USA: O'Reilly Media, 2015.</p>
+<p>R. Ramakrishnan and J. Gehrke, <em>Database Management Systems</em>, 3rd ed. New York, NY, USA: McGraw-Hill, 2002.</p>
+<p>A. Silberschatz, H. F. Korth, and S. Sudarshan, <em>Database System Concepts</em>, 7th ed. New York, NY, USA: McGraw-Hill, 2019.</p>
+<p>Microsoft Corporation, "Transact-SQL (T-SQL) reference," 2024. [Online]. Available: https://learn.microsoft.com/en-us/sql/t-sql/</p>
+<p>W3Schools, "SQL tutorial," 2024. [Online]. Available: https://www.w3schools.com/sql/</p>

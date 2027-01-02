@@ -61,6 +61,9 @@ function getToc(html: string, bookTitle: string): { id: string; title: string }[
     .map(({ id, title }) => ({ id, title }));
 }
 
+/** Titles removed from books.json return a 404 instead of being rendered on demand. */
+export const dynamicParams = false;
+
 export function generateStaticParams() {
   return books.map((b) => ({ slug: b.slug }));
 }
@@ -70,9 +73,7 @@ export function generateMetadata({ params }: { params: { slug: string } }): Meta
   if (!book) return { title: "Book not found" };
   return {
     alternates: { canonical: `https://astolixgen.com/learn/${book.slug}` },
-    title: `${book.title} — ${
-      book.number >= 31 && book.number <= 40 ? "Free Concise Guide" : "Free Book"
-    }`,
+    title: `${book.title} — Free Guide`,
     description: book.description,
     openGraph: {
       title: `${book.title} | AstolixGen Learning Library`,
@@ -95,7 +96,6 @@ export default function BookPage({ params }: { params: { slug: string } }) {
   if (!book) notFound();
   const html = getHtml(book.slug);
   const toc = getToc(html, book.title);
-  const isGuide = book.number >= 31 && book.number <= 40;
   // Figures = <img> tags in the body HTML excluding the cover image.
   const figureCount =
     (html.match(/<img\b/g) || []).length -
@@ -113,7 +113,7 @@ export default function BookPage({ params }: { params: { slug: string } }) {
               href="/learn"
               className="text-sm text-slate-500 transition-colors hover:text-accent"
             >
-              ← All 51 titles
+              ← All guides
             </Link>
             <div className="mt-8 grid gap-8 md:grid-cols-[220px_1fr] md:items-start">
               {book.cover && (
@@ -126,11 +126,7 @@ export default function BookPage({ params }: { params: { slug: string } }) {
               )}
               <div>
                 <p className="text-xs font-semibold uppercase tracking-[0.2em] text-accent">
-                  {book.number >= 31 && book.number <= 40 ? (
-                    <>Concise guide {book.number - 30} of 10 · Free</>
-                  ) : (
-                    <>Book {book.number} of 51 · Free</>
-                  )}
+                  Free guide
                 </p>
                 <h1 className="mt-3 font-display text-3xl font-bold leading-tight tracking-tight text-white sm:text-4xl">
                   {book.title}
@@ -148,7 +144,7 @@ export default function BookPage({ params }: { params: { slug: string } }) {
                 {toc.length > 0 && (
                   <nav aria-label="Table of contents" className="card-border mt-6 rounded-2xl p-5">
                     <p className="text-xs font-semibold uppercase tracking-[0.15em] text-slate-400">
-                      {isGuide ? "In this guide" : "In this book"}
+                      In this guide
                     </p>
                     <ol className="mt-3 grid gap-1.5 sm:grid-cols-2">
                       {toc.map((s) => (
@@ -183,7 +179,7 @@ export default function BookPage({ params }: { params: { slug: string } }) {
               className="card-border rounded-2xl p-5 transition-colors hover:border-accent/40"
             >
               <p className="text-xs text-slate-500">
-                ← Previous {prev.number >= 31 && prev.number <= 40 ? "guide" : "book"}
+                ← Previous guide
               </p>
               <p className="mt-1 font-semibold text-white">{prev.title}</p>
             </Link>
@@ -196,7 +192,7 @@ export default function BookPage({ params }: { params: { slug: string } }) {
               className="card-border rounded-2xl p-5 text-right transition-colors hover:border-accent/40"
             >
               <p className="text-xs text-slate-500">
-                Next {next.number >= 31 && next.number <= 40 ? "guide" : "book"} →
+                Next guide →
               </p>
               <p className="mt-1 font-semibold text-white">{next.title}</p>
             </Link>

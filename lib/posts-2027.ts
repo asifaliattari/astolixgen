@@ -3,6 +3,85 @@ import type { BlogPost } from "./posts";
 /** Articles from January 2027 on, newest first. A separate file keeps each data file small. */
 export const posts2027: BlogPost[] = [
   {
+    slug: "california-oil-spill-sensitivity-maps-karachi",
+    title: "Before the Oil Arrives: How California Maps Its Coast, and What Karachi Can Learn",
+    excerpt:
+      "California's spill teams already know which beaches and marshes to protect first, because the coast is mapped before an accident. How those maps work, and why Karachi needs them too.",
+    date: "2027-01-03",
+    readTime: "5 min read",
+    category: "Maritime Daily",
+    image: "/blog/california-oil-spill-sensitivity-maps-karachi.png",
+    imageCredit: "Graphic: AstolixGen. Shoreline ranks: NOAA Environmental Sensitivity Index",
+    sources: [
+      {
+        label: "NOAA Office of Response and Restoration, How California Oil Spill Responders Use NOAA's Mapping Tools to Track Resources at Risk, by Shane O'Neal and Greg McGowan (12 May 2022, main source)",
+        url: "https://blog.response.restoration.noaa.gov/how-california-oil-spill-responders-use-noaas-mapping-tools-track-resources-risk",
+      },
+      {
+        label: "NOAA, Shoreline Rankings",
+        url: "https://response.restoration.noaa.gov/node/93",
+      },
+      {
+        label: "NOAA, Shoreline Sensitivity Rankings List",
+        url: "https://response.restoration.noaa.gov/node/97",
+      },
+      {
+        label: "NOAA, Environmental Sensitivity Index (ESI) Maps",
+        url: "https://response.restoration.noaa.gov/esi",
+      },
+      {
+        label: "NOAA, Download ESI Maps and GIS Data",
+        url: "https://response.restoration.noaa.gov/node/138",
+      },
+      {
+        label: "NOAA DARRP, Pipeline P00547 (Huntington Beach) Oil Spill",
+        url: "https://darrp.noaa.gov/node/1713",
+      },
+      {
+        label: "US National Transportation Safety Board, investigation DCA22FM001",
+        url: "https://www.ntsb.gov/investigations/Pages/DCA22FM001.aspx",
+      },
+      {
+        label: "NOAA, Oil spills (education resource)",
+        url: "https://www.noaa.gov/education/resource-collections/ocean-coasts/oil-spills",
+      },
+      {
+        label: "Rubab, Kazmi and Zamir (2014), GIS and remote sensing for biologically sensitive zones at the Karachi coast, International Journal of Biology and Biotechnology 11(2-3)",
+        url: "http://ijbbku.com/assets/custom/journals/2014/2-3/Evaluating%20the%20role%20of%20potential%20use%20of%20GIS%20and%20RS%20in%20Delineating%20Biological%20sensitive%20zone%20at%20Karachi%20Coast%20A%20case%20study%20of%20Tasman%20oil%20Spill.pdf",
+      },
+    ],
+    body: [
+      "When oil is moving towards the shore, a response team cannot protect every beach at once. It has to choose. In California, much of the information for that choice is collected years earlier, on maps that show which parts of the coast oil would hurt most.",
+      "This article is based on [a NOAA article from May 2022](https://blog.response.restoration.noaa.gov/how-california-oil-spill-responders-use-noaas-mapping-tools-track-resources-risk) about how California's responders use these maps. NOAA is the United States ocean and weather agency. We explain the idea in our own words, add newer facts, and ask what it could mean for Karachi.",
+      "## What is an oil slick?",
+      "An oil slick is a layer of oil floating on the sea. Wind, waves and currents move it, so the place where oil is seen today may not be the place it reaches tomorrow. Responders use computer models to estimate its path.",
+      "They also have tools to fight it: floating barriers called booms, skimmers that lift oil off the surface, and chemicals that break it up. But NOAA is clear that [cleanup can never remove all of the oil](https://www.noaa.gov/education/resource-collections/ocean-coasts/oil-spills). That is why it matters so much to protect the right places first.",
+      "## What does a sensitivity map show?",
+      "NOAA calls them [Environmental Sensitivity Index maps](https://response.restoration.noaa.gov/esi), or ESI maps. They bring three kinds of information together.",
+      "**The shoreline.** Is it rock, sand, mud or marsh?",
+      "**The wildlife.** Where are the birds, shellfish beds and other living things that oil could harm?",
+      "**The people.** Where are the public beaches, parks and boat docks?",
+      "Each type of shoreline gets [a rank from 1 to 10](https://response.restoration.noaa.gov/node/93). An exposed rocky cliff is a 1, because oil cannot soak in and the waves soon wash it away. Salt marshes and mangroves are a 10. Oil stays there for a long time, sinks deep, and harms many plants and animals.",
+      "## How does California use the maps?",
+      "California has 3,427 miles of tidal shoreline, about 5,500 km. Its lead state agency for oil spills in water, the Office of Spill Prevention and Response, handles hundreds of spills every year.",
+      "Its staff open the sensitivity data in ERMA, NOAA's online mapping tool. ERMA can put many layers on one screen: currents, tides, pipelines, shipping lanes, railways and wildlife areas. During a spill, the team compares the expected path of the oil with the places at risk. Everyone looks at the same picture, where earlier teams worked from paper maps.",
+      "## What happened at Huntington Beach?",
+      "In October 2021, an undersea pipeline leaked [about 24,500 gallons of crude oil](https://darrp.noaa.gov/node/1713), roughly 93,000 litres, off Huntington Beach in southern California. Beaches and harbours closed. Teams recovered 116 dead birds and cared for more than 30 living birds covered in oil. At the busiest point, over 1,800 people were working on the response.",
+      "US investigators found that [two container ships had dragged their anchors across the pipeline](https://www.ntsb.gov/investigations/Pages/DCA22FM001.aspx) in bad weather in January 2021, about nine months before the leak. They also found that the pipeline was not fully shut down until about 14 hours after the first leak alarm, which let more oil escape. A good map helps people act well, but it cannot replace a fast alarm and a fast decision.",
+      "## Why do old maps become a problem?",
+      "Coasts change. Docks are removed, marshes are restored and sand moves. NOAA's 2022 article said the maps of California's outer coast dated from 2006 to 2010, and NOAA's own San Francisco Bay maps from 1998. The state finished new shoreline data for San Francisco Bay and its delta in 2021, using recent satellite images. NOAA's [download page](https://response.restoration.noaa.gov/node/138) now also notes 2024 updates for central and southern California.",
+      "The lesson is simple: a sensitivity map is never finished. Somebody has to own it and keep it up to date.",
+      "## What could Karachi learn from this?",
+      "Karachi has busy ports, popular beaches, fishing communities and mangroves close together. On NOAA's scale, mangroves are in the most sensitive group. We wrote about [why the Indus Delta mangroves matter](/blog/indus-delta-mangroves-living-sea-wall), and about [the Tasman Spirit spill of 2003](/blog/tasman-spirit-oil-spill-karachi-2003), when about 30,000 tonnes of oil escaped at the entrance to Karachi Port.",
+      "Work on this has already started here. In 2014, three researchers published [a sensitivity map of the Karachi coast](http://ijbbku.com/assets/custom/journals/2014/2-3/Evaluating%20the%20role%20of%20potential%20use%20of%20GIS%20and%20RS%20in%20Delineating%20Biological%20sensitive%20zone%20at%20Karachi%20Coast%20A%20case%20study%20of%20Tasman%20oil%20Spill.pdf), using the Tasman Spirit spill as their case. They described it as the first of its kind for Pakistan's coast, and marked the dense mangroves in the west of their study area as highly sensitive. We did not find a newer public map that is kept up to date. If you know of one, please [tell us](/contact).",
+      "Three steps would help: map the shoreline and its wildlife before an accident, put the map online where every agency can see the same version, and set a date to update it.",
+      "## Where does BlueGuard AI fit in?",
+      "A sensitivity map answers the question \"what should we protect?\" It does not answer \"where is the oil?\" [BlueGuard](/blueguard), AstolixGen's own project, works on the second question.",
+      "Today BlueGuard is a prototype. It maps potential oil slicks that SkyTruth's Cerulean system finds in satellite radar images, so that a person can review them. Its automatic checks are paused at the moment. It has not sent an alert to any authority or confirmed a spill, it has no live ship tracking, and it does not include sensitivity maps. BlueGuard is not connected with NOAA or the State of California.",
+      "Putting the two questions on one map, possible oil on one side and the places that need protection first on the other, is an idea we would like to explore for Karachi.",
+    ],
+  },
+  {
     slug: "tasman-spirit-oil-spill-karachi-2003",
     title: "Tasman Spirit Oil Spill: What Happened in Karachi in 2003",
     excerpt:

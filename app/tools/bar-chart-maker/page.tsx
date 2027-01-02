@@ -2,11 +2,12 @@ import type { Metadata } from "next";
 import ToolShell from "@/components/career/ToolShell";
 import ToolGuide from "../ToolGuide";
 import { BarChartMaker } from "@/components/career/charts-categorical";
+import { OG_IMAGES } from "@/lib/seo";
 
 export const metadata: Metadata = {
-  title: "Free Bar Chart Maker — Grouped Bars, Vertical & Horizontal",
+  title: { absolute: "Free Bar Chart Maker — Grouped Bars, Vertical & Horizontal" },
   description: "Draw a bar chart from your own data: grouped series, vertical or horizontal, data labels and exports. Free, private, in your browser.",
-  openGraph: {
+  openGraph: { images: OG_IMAGES,
     title: "Free Bar Chart Maker — Grouped Bars, Vertical & Horizontal | AstolixGen",
     description: "Draw a bar chart from your own data: grouped series, vertical or horizontal, data labels and exports. Free, private, in your browser.",
     url: "https://astolixgen.com/tools/bar-chart-maker",

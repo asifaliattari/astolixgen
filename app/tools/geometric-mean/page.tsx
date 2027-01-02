@@ -2,11 +2,12 @@ import type { Metadata } from "next";
 import ToolShell from "@/components/career/ToolShell";
 import ToolGuide from "../ToolGuide";
 import { GeometricMean } from "@/components/career/stats-averages";
+import { OG_IMAGES } from "@/lib/seo";
 
 export const metadata: Metadata = {
   title: "Free Geometric Mean Calculator",
   description: "Calculate the geometric mean of positive numbers, with step-by-step working. Free, private, in your browser.",
-  openGraph: {
+  openGraph: { images: OG_IMAGES,
     title: "Free Geometric Mean Calculator",
     description: "Calculate the geometric mean of positive numbers, with step-by-step working. Free, private, in your browser.",
     url: "https://astolixgen.com/tools/geometric-mean",

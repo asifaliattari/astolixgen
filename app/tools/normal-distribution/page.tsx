@@ -3,11 +3,12 @@ import ToolShell from "@/components/career/ToolShell";
 import ToolGuide from "../ToolGuide";
 import { NORMAL_CONFIG } from "@/components/career/dist-continuous";
 import { ContinuousDistTool } from "@/components/career/dist-shared";
+import { OG_IMAGES } from "@/lib/seo";
 
 export const metadata: Metadata = {
-  title: "Normal Distribution Calculator — Probabilities, z-Scores & Quantiles",
+  title: { absolute: "Normal Distribution Calculator — Probabilities, z-Scores & Quantiles" },
   description: "Find normal probabilities, z-scores and quantiles from your own mean and standard deviation, with the bell curve and shaded tails. Free, private, in your browser.",
-  openGraph: {
+  openGraph: { images: OG_IMAGES,
     title: "Normal Distribution Calculator — Probabilities, z-Scores & Quantiles | AstolixGen",
     description: "Find normal probabilities, z-scores and quantiles from your own mean and standard deviation, with the bell curve and shaded tails. Free, private, in your browser.",
     url: "https://astolixgen.com/tools/normal-distribution",

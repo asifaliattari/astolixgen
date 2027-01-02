@@ -2,11 +2,12 @@ import type { Metadata } from "next";
 import ToolShell from "@/components/career/ToolShell";
 import ToolGuide from "../ToolGuide";
 import { HarmonicMean } from "@/components/career/stats-averages";
+import { OG_IMAGES } from "@/lib/seo";
 
 export const metadata: Metadata = {
   title: "Free Harmonic Mean Calculator",
   description: "Calculate the harmonic mean of positive numbers, with step-by-step working. Free, private, in your browser.",
-  openGraph: {
+  openGraph: { images: OG_IMAGES,
     title: "Free Harmonic Mean Calculator",
     description: "Calculate the harmonic mean of positive numbers, with step-by-step working. Free, private, in your browser.",
     url: "https://astolixgen.com/tools/harmonic-mean",

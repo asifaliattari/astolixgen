@@ -2,11 +2,12 @@ import type { Metadata } from "next";
 import ToolShell from "@/components/career/ToolShell";
 import ToolGuide from "../ToolGuide";
 import { MeanMedianMode } from "@/components/career/stats-descriptive";
+import { OG_IMAGES } from "@/lib/seo";
 
 export const metadata: Metadata = {
   title: "Free Mean Median Mode Calculator — with Quartiles",
   description: "Find the mean, median and mode of any data set, with quartiles, IQR and range and step-by-step working. Free, private, in your browser.",
-  openGraph: {
+  openGraph: { images: OG_IMAGES,
     title: "Free Mean Median Mode Calculator | with Quartiles",
     description: "Find the mean, median and mode of any data set, with quartiles, IQR and range and step-by-step working. Free, private, in your browser.",
     url: "https://astolixgen.com/tools/mean-median-mode",

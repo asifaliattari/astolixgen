@@ -11,6 +11,7 @@ import MiniDashboard from "@/components/demos/MiniDashboard";
 import SensorSimulator from "@/components/demos/SensorSimulator";
 import ArtGenerator from "@/components/demos/ArtGenerator";
 import AiQuiz from "@/components/demos/AiQuiz";
+import { OG_IMAGES } from "@/lib/seo";
 
 type DemoEntry = {
   slug: string;
@@ -216,7 +217,7 @@ export function generateMetadata({ params }: { params: { slug: string } }): Meta
     alternates: { canonical: `https://astolixgen.com/demos/${demo.slug}` },
     title: `${demo.title} \u2014 ${service.name} demo`,
     description: demo.description,
-    openGraph: {
+    openGraph: { images: OG_IMAGES,
       title: `${demo.title} | AstolixGen live demo`,
       description: demo.description,
       url: `https://astolixgen.com/demos/${demo.slug}`,

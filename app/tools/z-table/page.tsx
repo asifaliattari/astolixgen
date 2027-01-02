@@ -2,11 +2,12 @@ import type { Metadata } from "next";
 import ToolShell from "@/components/career/ToolShell";
 import ToolGuide from "../ToolGuide";
 import { ZTable } from "@/components/career/dist-tables";
+import { OG_IMAGES } from "@/lib/seo";
 
 export const metadata: Metadata = {
   title: "Z Table — Standard Normal Table & Critical Values",
   description: "Interactive standard normal table: look up Φ(z) and critical z values for any confidence level, computed live, not copied. Free, private, in your browser.",
-  openGraph: {
+  openGraph: { images: OG_IMAGES,
     title: "Z Table — Standard Normal Table & Critical Values | AstolixGen",
     description: "Interactive standard normal table: look up Φ(z) and critical z values for any confidence level, computed live, not copied. Free, private, in your browser.",
     url: "https://astolixgen.com/tools/z-table",

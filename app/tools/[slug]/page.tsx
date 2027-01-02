@@ -5,6 +5,7 @@ import ToolShell from "@/components/career/ToolShell";
 import ToolRunner from "@/components/career/ToolRunner";
 import ToolGuide from "../ToolGuide";
 import { TOOLS } from "@/lib/career-tools";
+import { OG_IMAGES } from "@/lib/seo";
 
 const pageTools = TOOLS.filter((t) => t.kind === "runner" || t.kind === "builder");
 
@@ -18,7 +19,7 @@ export function generateMetadata({ params }: { params: { slug: string } }): Meta
   return {
     title: `${tool.name} — Free`,
     description: `${tool.tagline} Free, private and instant — runs in your browser on AstolixGen.`,
-    openGraph: {
+    openGraph: { images: OG_IMAGES,
       title: `${tool.name} | AstolixGen Career Tools`,
       description: tool.tagline,
       url: `https://astolixgen.com/tools/${tool.slug}`,

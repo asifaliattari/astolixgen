@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import Reveal from "@/components/Reveal";
 import { company, projects } from "@/lib/data";
+import { OG_IMAGES } from "@/lib/seo";
+import BreadcrumbJsonLd from "@/components/BreadcrumbJsonLd";
 
 /** Written guide per project: who it is for, how it works, honest limits.
  *  Keyed by project slug; a project without an entry simply renders the
@@ -37,7 +39,7 @@ export function generateMetadata({ params }: { params: { slug: string } }): Meta
     alternates: { canonical: `https://astolixgen.com/projects/${project.slug}` },
     title: project.title,
     description: project.summary,
-    openGraph: {
+    openGraph: { images: OG_IMAGES,
       title: `${project.title} | AstolixGen`,
       description: project.summary,
       url: `https://astolixgen.com/projects/${project.slug}`,
@@ -57,6 +59,7 @@ export default function ProjectDetailPage({ params }: { params: { slug: string }
 
   return (
     <>
+      <BreadcrumbJsonLd trail={[{ name: "Projects", path: "/projects" }, { name: project.title, path: `/projects/${project.slug}` }]} />
       <section className="bg-grid bg-glow pt-16">
         <div className="mx-auto max-w-6xl px-4 pb-14 pt-16 sm:px-6 md:pt-20">
           <Reveal>

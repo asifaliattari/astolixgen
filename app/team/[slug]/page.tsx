@@ -6,6 +6,9 @@ import VideoEmbed from "@/components/VideoEmbed";
 import { posts, team } from "@/lib/data";
 import { postsByAuthor } from "@/lib/authors";
 import { readTimeOf } from "@/components/BlogList";
+import { OG_IMAGES } from "@/lib/seo";
+import BreadcrumbJsonLd from "@/components/BreadcrumbJsonLd";
+import { metaDescription } from "@/lib/seo";
 
 export function generateStaticParams() {
   return team.map((m) => ({ slug: m.slug }));
@@ -17,8 +20,8 @@ export function generateMetadata({ params }: { params: { slug: string } }): Meta
   return {
     alternates: { canonical: `https://astolixgen.com/team/${member.slug}` },
     title: member.name,
-    description: `${member.name} — ${member.role} at AstolixGen.`,
-    openGraph: {
+    description: metaDescription(`${member.name}, ${member.role.replace(/, AstolixGen$/, "")} at AstolixGen. ${member.bio[0] ?? ""}`),
+    openGraph: { images: OG_IMAGES,
       title: `${member.name} | AstolixGen`,
       description: `${member.name} — ${member.role}.`,
       url: `https://astolixgen.com/team/${member.slug}`,
@@ -41,6 +44,7 @@ export default function TeamMemberPage({ params }: { params: { slug: string } })
 
   return (
     <>
+      <BreadcrumbJsonLd trail={[{ name: "About", path: "/about" }, { name: member.name, path: `/team/${member.slug}` }]} />
       {/* Profile header */}
       <section className="bg-grid bg-glow pt-16">
         <div className="mx-auto max-w-3xl px-4 pb-14 pt-16 sm:px-6 md:pt-20">

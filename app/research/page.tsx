@@ -5,7 +5,7 @@ import SectionHeading from "@/components/SectionHeading";
 
 export const metadata: Metadata = {
   alternates: { canonical: "https://astolixgen.com/research" },
-  title: "Student Research & Innovation | AstolixGen",
+  title: "Student Research & Innovation",
   description:
     "Practical climate research for students: 12 research areas, real datasets, honest methods and real limitations. No invented papers, DOIs or datasets.",
 };

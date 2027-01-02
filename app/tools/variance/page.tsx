@@ -2,11 +2,12 @@ import type { Metadata } from "next";
 import ToolShell from "@/components/career/ToolShell";
 import ToolGuide from "../ToolGuide";
 import { Variance } from "@/components/career/stats-averages";
+import { OG_IMAGES } from "@/lib/seo";
 
 export const metadata: Metadata = {
-  title: "Free Variance Calculator — Sample & Population Variance",
+  title: { absolute: "Free Variance Calculator — Sample & Population Variance" },
   description: "Calculate sample and population variance, with mean, standard error and mean absolute deviation, step by step. Free, private, in your browser.",
-  openGraph: {
+  openGraph: { images: OG_IMAGES,
     title: "Free Variance Calculator | Sample & Population Variance",
     description: "Calculate sample and population variance, with mean, standard error and mean absolute deviation, step by step. Free, private, in your browser.",
     url: "https://astolixgen.com/tools/variance",

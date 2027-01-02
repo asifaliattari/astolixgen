@@ -18,7 +18,7 @@ export default function ToolShell({
         <div className="relative mx-auto max-w-6xl px-4 pb-10 pt-16 sm:px-6">
           <nav className="text-xs text-slate-500">
             <Link href="/" className="hover:text-accent">Home</Link> <span aria-hidden="true">/</span>{" "}
-            <Link href="/tools" className="hover:text-accent">Career Tools</Link> <span aria-hidden="true">/</span>{" "}
+            <Link href="/tools" className="hover:text-accent">Free Tools</Link> <span aria-hidden="true">/</span>{" "}
             <span className="text-slate-300">{title}</span>
           </nav>
           <h1 className="mt-4 max-w-3xl font-display text-3xl font-bold tracking-tight text-white sm:text-4xl">{title}</h1>

@@ -2,11 +2,12 @@ import type { Metadata } from "next";
 import ToolShell from "@/components/career/ToolShell";
 import ToolGuide from "../ToolGuide";
 import { MarkovChain } from "@/components/career/stats-relations";
+import { OG_IMAGES } from "@/lib/seo";
 
 export const metadata: Metadata = {
-  title: "Free Markov Chain Calculator — Nth Step & Steady State",
+  title: { absolute: "Free Markov Chain Calculator — Nth Step & Steady State" },
   description: "Calculate the nth-step probability vector and the steady-state vector of a Markov chain, with every step shown. Free, private, in your browser.",
-  openGraph: {
+  openGraph: { images: OG_IMAGES,
     title: "Free Markov Chain Calculator | Nth Step & Steady State",
     description: "Calculate the nth-step probability vector and the steady-state vector of a Markov chain, with every step shown. Free, private, in your browser.",
     url: "https://astolixgen.com/tools/markov-chain",

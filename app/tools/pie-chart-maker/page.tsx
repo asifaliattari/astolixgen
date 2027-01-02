@@ -2,11 +2,12 @@ import type { Metadata } from "next";
 import ToolShell from "@/components/career/ToolShell";
 import ToolGuide from "../ToolGuide";
 import { PieChartMaker } from "@/components/career/charts-categorical";
+import { OG_IMAGES } from "@/lib/seo";
 
 export const metadata: Metadata = {
   title: "Free Pie Chart Maker — Percentages & Slices",
   description: "Draw a pie chart from your own data: percentages, angles and a legend, step by step. Free, private, in your browser.",
-  openGraph: {
+  openGraph: { images: OG_IMAGES,
     title: "Free Pie Chart Maker — Percentages & Slices | AstolixGen",
     description: "Draw a pie chart from your own data: percentages, angles and a legend, step by step. Free, private, in your browser.",
     url: "https://astolixgen.com/tools/pie-chart-maker",

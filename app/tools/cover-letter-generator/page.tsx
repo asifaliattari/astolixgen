@@ -2,12 +2,13 @@ import type { Metadata } from "next";
 import ToolShell from "@/components/career/ToolShell";
 import ToolGuide from "../ToolGuide";
 import CoverLetter from "@/components/career/CoverLetter";
+import { OG_IMAGES } from "@/lib/seo";
 
 export const metadata: Metadata = {
-  title: "Free Cover Letter Generator — Tailored, Honest, Editable",
+  title: { absolute: "Free Cover Letter Generator — Tailored, Honest, Editable" },
   description:
     "Generate a professional cover letter from the role, company and tone you choose — built only from facts you provide, fully editable before you send it. Italy's GDPR authorisation line is added automatically for Italian applications.",
-  openGraph: {
+  openGraph: { images: OG_IMAGES,
     title: "Free Cover Letter Generator | AstolixGen",
     description: "Tailored cover letters from your real details — no invented qualifications, no copied templates. Edit, copy or download.",
     url: "https://astolixgen.com/tools/cover-letter-generator",

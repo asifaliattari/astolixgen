@@ -8,74 +8,76 @@ import { useEffect, useState } from "react";
 type NavLink = { href: string; label: string; children?: { href: string; label: string }[] };
 
 const links: NavLink[] = [
-  { href: "/", label: "Home" },
   {
     href: "/climate",
-    label: "Climate & Environment",
+    label: "Climate & Oceans",
     children: [
-      { href: "/climate", label: "Learning Centre" },
+      { href: "/climate", label: "Climate Learning Centre" },
       { href: "/climate/science", label: "Climate Science" },
       { href: "/climate/oceans", label: "Oceans & Marine Environment" },
+      { href: "/marine-pollution", label: "Marine Pollution Guide" },
       { href: "/climate/land", label: "Land, Forests & Biodiversity" },
       { href: "/climate/water", label: "Water & Freshwater" },
       { href: "/climate/energy", label: "Energy & Sustainability" },
       { href: "/climate/adaptation", label: "Adaptation & Resilience" },
       { href: "/climate/pakistan", label: "Pakistan & Local Challenges" },
+      { href: "/solutions", label: "Solutions & Innovation" },
     ],
   },
   { href: "/blueguard", label: "BlueGuard AI" },
   {
-    href: "/research",
-    label: "Student Research",
+    href: "/blog",
+    label: "Articles",
     children: [
-      { href: "/research", label: "Research Ideas & Areas" },
+      { href: "/blog", label: "All Articles" },
+      { href: "/maritime-daily", label: "Maritime Daily" },
+    ],
+  },
+  {
+    href: "/learn",
+    label: "Books & Research",
+    children: [
+      { href: "/learn", label: "Free Learning Library" },
+      { href: "/learn/maritime-climate-awareness", label: "Maritime Climate Awareness (book)" },
+      { href: "/research", label: "Student Research Ideas" },
       { href: "/researchhub", label: "Shery ResearchHub AI" },
     ],
   },
-  { href: "/solutions", label: "Solutions & Innovation" },
-  { href: "/blog", label: "Climate Updates" },
-  { href: "/about", label: "About" },
   {
-    href: "/services",
-    label: "More",
+    href: "/tools",
+    label: "Free Tools",
     children: [
-      { href: "/services", label: "Services" },
-      { href: "/projects", label: "Projects" },
-      { href: "/impact", label: "Impact" },
-      { href: "/tools", label: "Career Tools" },
+      { href: "/tools", label: "Resume, Statistics & Chart Tools" },
+      { href: "/resume-builder", label: "Resume Format by Country" },
       { href: "/daily-tools", label: "Daily Tools" },
       { href: "/hbchs-water", label: "HBCHS Water Schedule" },
-      { href: "/learn", label: "Learning Library" },
+      { href: "/karachi-homes", label: "Karachi Homes Map" },
+    ],
+  },
+  {
+    href: "/services",
+    label: "Services",
+    children: [
+      { href: "/services", label: "All Services" },
+      { href: "/projects", label: "Projects" },
+      { href: "/demos/ai-solutions", label: "Demo: AI Solutions" },
+      { href: "/demos/ai-automation-agents", label: "Demo: AI Automation Agents" },
+      { href: "/demos/software-web-development", label: "Demo: Websites" },
+      { href: "/demos/data-analytics", label: "Demo: Data Analytics" },
+      { href: "/demos/iot-solutions", label: "Demo: IoT" },
+      { href: "/demos/ai-creative-studio", label: "Demo: AI Creative Studio" },
+      { href: "/demos/ai-education-training", label: "Demo: AI Training" },
+    ],
+  },
+  {
+    href: "/about",
+    label: "About",
+    children: [
+      { href: "/about", label: "About Us" },
+      { href: "/impact", label: "Impact" },
+      { href: "/editorial-policy", label: "Editorial Policy" },
       { href: "/contact", label: "Contact" },
     ],
-  },
-  {
-    href: "/marine-pollution",
-    label: "Maritime Sea",
-    children: [
-      { href: "/marine-pollution", label: "Marine Pollution" },
-      { href: "/maritime-daily", label: "Maritime Daily" },
-      { href: "/learn/maritime-climate-awareness", label: "Maritime Climate Awareness — Book" },
-      { href: "/blog/watching-the-sea-marine-pollution-monitoring", label: "Watching the Sea — Blog" },
-    ],
-  },
-  {
-    href: "/demos/software-web-development",
-    label: "Demos",
-    children: [
-      { href: "/demos/ai-solutions", label: "AI Solutions" },
-      { href: "/demos/ai-automation-agents", label: "AI Automation Agents" },
-      { href: "/demos/software-web-development", label: "Software & Web Development" },
-      { href: "/demos/data-analytics", label: "Data Analytics" },
-      { href: "/demos/iot-solutions", label: "IoT Solutions" },
-      { href: "/demos/ai-creative-studio", label: "AI Creative Studio" },
-      { href: "/demos/ai-education-training", label: "AI Education & Training" },
-    ],
-  },
-  {
-    href: "/karachi-homes",
-    label: "Misc",
-    children: [{ href: "/karachi-homes", label: "Karachi Homes Map" }],
   },
 ];
 
@@ -101,8 +103,7 @@ export default function Navbar() {
   // Which dropdown group is open in the mobile menu (one at a time).
   const [openGroup, setOpenGroup] = useState<string | null>(null);
 
-  const isActive = (href: string) =>
-    href === "/" ? pathname === "/" : pathname.startsWith(href);
+  const isActive = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
 
   const isGroupActive = (l: NavLink) =>
     isActive(l.href) || (l.children ?? []).some((c) => isActive(c.href));
@@ -115,7 +116,7 @@ export default function Navbar() {
           : "border-b border-transparent bg-transparent"
       }`}
     >
-      <nav className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6 xl:max-w-[1440px]">
+      <nav className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
         <Link href="/" className="flex shrink-0 items-center gap-2.5">
           <Image
             src="/logo-128.png"
@@ -131,10 +132,10 @@ export default function Navbar() {
         </Link>
 
         {/* Desktop links */}
-        <ul className="hidden items-center gap-2 xl:flex xl:text-[13px] 2xl:text-sm">
-          {links.filter((l) => l.href !== "/learn" && l.href !== "/contact").map((l) =>
+        <ul className="hidden items-center gap-3.5 text-sm lg:flex xl:gap-5">
+          {links.map((l) =>
             l.children ? (
-              <li key={l.href} className="group relative [&:nth-last-child(-n+4)>ul]:left-auto [&:nth-last-child(-n+4)>ul]:right-0">
+              <li key={l.href} className="group relative [&:nth-last-child(-n+3)>ul]:left-auto [&:nth-last-child(-n+3)>ul]:right-0">
                 <Link
                   href={l.href}
                   aria-haspopup="true"
@@ -195,7 +196,7 @@ export default function Navbar() {
           onClick={() => setOpen((v) => !v)}
           aria-label={open ? "Close menu" : "Open menu"}
           aria-expanded={open}
-          className="flex h-10 w-10 items-center justify-center rounded-lg text-slate-300 hover:bg-white/5 xl:hidden"
+          className="flex h-10 w-10 items-center justify-center rounded-lg text-slate-300 hover:bg-white/5 lg:hidden"
         >
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
             {open ? (
@@ -209,8 +210,8 @@ export default function Navbar() {
 
       {/* Mobile menu */}
       {open && (
-        <div className="border-t border-white/10 bg-ink/95 backdrop-blur-md xl:hidden">
-          <ul className="space-y-1 px-4 py-4">
+        <div className="border-t border-white/10 bg-ink/95 backdrop-blur-md lg:hidden">
+          <ul className="max-h-[calc(100dvh-4rem)] space-y-1 overflow-y-auto px-4 py-4">
             {links.map((l) =>
               l.children ? (
                 <li key={l.href}>

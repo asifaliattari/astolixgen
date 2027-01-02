@@ -2,11 +2,12 @@ import type { Metadata } from "next";
 import ToolShell from "@/components/career/ToolShell";
 import ToolGuide from "../ToolGuide";
 import { DescriptiveStatistics } from "@/components/career/stats-descriptive";
+import { OG_IMAGES } from "@/lib/seo";
 
 export const metadata: Metadata = {
-  title: "Free Descriptive Statistics Calculator — Mean, Median, SD, Quartiles",
+  title: { absolute: "Free Descriptive Statistics Calculator — Mean, Median, SD, Quartiles" },
   description: "Paste your data and get the full descriptive summary: count, mean, median, mode, quartiles, range, variance, standard deviation, CV, SEM, skewness and kurtosis — with step-by-step working. Free, private, in your browser.",
-  openGraph: {
+  openGraph: { images: OG_IMAGES,
     title: "Free Descriptive Statistics Calculator | Mean, Median, SD, Quartiles",
     description: "Paste your data and get the full descriptive summary: count, mean, median, mode, quartiles, range, variance, standard deviation, CV, SEM, skewness and kurtosis — with step-by-step working. Free, private, in your browser.",
     url: "https://astolixgen.com/tools/descriptive-statistics",

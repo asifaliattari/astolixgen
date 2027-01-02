@@ -35,7 +35,7 @@ export const POST_AUTHORS: Record<string, string> = {
   "colombia-garbage-flood-river-to-sea": "asif-ali",
   "how-to-reduce-oil-slick-pollution-cleanup-methods": "asif-ali",
   "maritime-daily-2026-10-29-cop31-blue-cop-ocean": "asif-ali",
-  "chatgpt-wrong-math-verify-ai-answers": "muhammad-arib",
+  "chatgpt-wrong-math-verify-ai-answers": "asif-ali",
   "maritime-daily-2026-10-28-arctic-sea-ice-minimum": "sharmeen-asif",
   "maritime-daily-2026-10-27-marine-heatwaves-ocean-heat-records": "asif-ali",
   "uae-tanker-oil-spill-beaches-closed": "abdul-latif",

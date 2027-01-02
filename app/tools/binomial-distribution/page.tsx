@@ -3,11 +3,12 @@ import ToolShell from "@/components/career/ToolShell";
 import ToolGuide from "../ToolGuide";
 import { BINOMIAL_CONFIG } from "@/components/career/dist-discrete";
 import { DiscreteDistTool } from "@/components/career/dist-shared";
+import { OG_IMAGES } from "@/lib/seo";
 
 export const metadata: Metadata = {
-  title: "Binomial Distribution Calculator — Exact & Cumulative Probabilities",
+  title: { absolute: "Binomial Distribution Calculator — Exact & Cumulative Probabilities" },
   description: "Compute binomial probabilities B(n, p) for exact and cumulative outcomes, with the mean, variance and PMF chart. Free, private, in your browser.",
-  openGraph: {
+  openGraph: { images: OG_IMAGES,
     title: "Binomial Distribution Calculator — Exact & Cumulative Probabilities | AstolixGen",
     description: "Compute binomial probabilities B(n, p) for exact and cumulative outcomes, with the mean, variance and PMF chart. Free, private, in your browser.",
     url: "https://astolixgen.com/tools/binomial-distribution",

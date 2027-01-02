@@ -4,9 +4,10 @@ import SectionHeading from "@/components/SectionHeading";
 import Reveal from "@/components/Reveal";
 import { posts } from "@/lib/data";
 import { PostCards } from "@/components/BlogList";
+import { OG_IMAGES } from "@/lib/seo";
 
 export const metadata: Metadata = {
-  openGraph: {
+  openGraph: { images: OG_IMAGES,
     title: "Maritime Daily | AstolixGen",
     description: "Regular original posts on maritime climate awareness and change: ocean warming, sea-level rise, coastal communities and what it means for Pakistan's coast. Every post carries its sources and a credited photo.",
     url: "https://astolixgen.com/maritime-daily",

@@ -2,11 +2,12 @@ import type { Metadata } from "next";
 import ToolShell from "@/components/career/ToolShell";
 import ToolGuide from "../ToolGuide";
 import { StatisticsCalculator } from "@/components/career/stats-descriptive";
+import { OG_IMAGES } from "@/lib/seo";
 
 export const metadata: Metadata = {
-  title: "Free Statistics Calculator — Summary Statistics by Group",
+  title: { absolute: "Free Statistics Calculator — Summary Statistics by Group" },
   description: "Paste grouped data and get count, mean, median, standard deviation and range for every group, with the working shown. Free, private, in your browser.",
-  openGraph: {
+  openGraph: { images: OG_IMAGES,
     title: "Free Statistics Calculator | Summary Statistics by Group",
     description: "Paste grouped data and get count, mean, median, standard deviation and range for every group, with the working shown. Free, private, in your browser.",
     url: "https://astolixgen.com/tools/statistics-calculator",

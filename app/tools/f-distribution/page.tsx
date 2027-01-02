@@ -3,11 +3,12 @@ import ToolShell from "@/components/career/ToolShell";
 import ToolGuide from "../ToolGuide";
 import { F_CONFIG } from "@/components/career/dist-continuous";
 import { ContinuousDistTool } from "@/components/career/dist-shared";
+import { OG_IMAGES } from "@/lib/seo";
 
 export const metadata: Metadata = {
-  title: "F Distribution Calculator — Probabilities & Quantiles",
+  title: { absolute: "F Distribution Calculator — Probabilities & Quantiles" },
   description: "Compute F-distribution probabilities and critical values for any degrees of freedom, with the curve and shaded tails. Free, private, in your browser.",
-  openGraph: {
+  openGraph: { images: OG_IMAGES,
     title: "F Distribution Calculator — Probabilities & Quantiles | AstolixGen",
     description: "Compute F-distribution probabilities and critical values for any degrees of freedom, with the curve and shaded tails. Free, private, in your browser.",
     url: "https://astolixgen.com/tools/f-distribution",

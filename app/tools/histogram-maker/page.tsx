@@ -2,12 +2,13 @@ import type { Metadata } from "next";
 import ToolShell from "@/components/career/ToolShell";
 import ToolGuide from "../ToolGuide";
 import HistogramMaker from "@/components/career/HistogramMaker";
+import { OG_IMAGES } from "@/lib/seo";
 
 export const metadata: Metadata = {
-  title: "Free Histogram Maker — Upload CSV/Excel & Build Accurate Histograms",
+  title: { absolute: "Free Histogram Maker — Upload CSV/Excel & Build Accurate Histograms" },
   description:
     "Upload a CSV or Excel file, pick a numeric column, and get an accurate histogram instantly — automatic or custom bins, hover values for every bar, full statistics and a frequency table, with Word-ready export. Free and private: everything runs in your browser.",
-  openGraph: {
+  openGraph: { images: OG_IMAGES,
     title: "Free Histogram Maker | AstolixGen",
     description: "Upload CSV or Excel, get an accurate histogram with hover values, statistics and a frequency table — assignment-ready and free.",
     url: "https://astolixgen.com/tools/histogram-maker",

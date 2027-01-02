@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { COUNTRIES, ROLE_PAGES } from "@/lib/career";
+import { COUNTRIES, ROLE_PAGES, SHORT_RESUME_GUIDES } from "@/lib/career";
+import { OG_IMAGES } from "@/lib/seo";
+import { pageTitle, metaDescription } from "@/lib/seo";
 
 const ALL = [
   ...COUNTRIES.map((c) => ({ slug: c.slug, kind: "country" as const })),
@@ -16,10 +18,11 @@ export function generateMetadata({ params }: { params: { slug: string } }): Meta
   const c = COUNTRIES.find((x) => x.slug === params.slug);
   if (c) {
     return {
-      title: `Resume Builder for ${c.name} — ${c.docName} Format, Rules & Free Builder`,
-      description: `How to write a ${c.docName} for ${c.name}: recommended length (${c.length}), photo rules, what to include and omit, spelling conventions and required documents — then build yours free with the format applied.`,
+      title: pageTitle(`Resume Format for ${c.name}: Rules & Free Builder`),
+      description: `How to write a resume or CV for ${c.name}: length, photo rules, what to include and leave out, spelling and documents. Then build yours free.`,
+      robots: SHORT_RESUME_GUIDES.has(c.slug) ? { index: false, follow: true } : undefined,
       alternates: { canonical: `https://astolixgen.com/resume-builder/${c.slug}` },
-      openGraph: {
+      openGraph: { images: OG_IMAGES,
         title: `Resume Builder for ${c.name} — ${c.docName} Format, Rules & Free Builder | AstolixGen`,
         description: `How to write a ${c.docName} for ${c.name}: recommended length (${c.length}), photo rules, what to include and omit, spelling conventions and required documents — then build yours free with the format applied.`,
         url: `https://astolixgen.com/resume-builder/${c.slug}`,
@@ -34,10 +37,11 @@ export function generateMetadata({ params }: { params: { slug: string } }): Meta
   const r = ROLE_PAGES.find((x) => x.slug === params.slug);
   if (r) {
     return {
-      title: `${r.name} Resume Builder — Skills, Summary & Free Templates`,
-      description: `${r.intro} Includes the skills employers screen for, a summary framework and practical tips — then build your ${r.name.toLowerCase()} resume free.`,
+      title: pageTitle(`${r.name} Resume: Skills, Summary & Free Builder`),
+      description: metaDescription(r.intro),
+      robots: SHORT_RESUME_GUIDES.has(r.slug) ? { index: false, follow: true } : undefined,
       alternates: { canonical: `https://astolixgen.com/resume-builder/${r.slug}` },
-      openGraph: {
+      openGraph: { images: OG_IMAGES,
         title: `${r.name} Resume Builder — Skills, Summary & Free Templates | AstolixGen`,
         description: `${r.intro} Includes the skills employers screen for, a summary framework and practical tips — then build your ${r.name.toLowerCase()} resume free.`,
         url: `https://astolixgen.com/resume-builder/${r.slug}`,

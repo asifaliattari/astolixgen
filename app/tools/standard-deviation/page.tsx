@@ -2,11 +2,12 @@ import type { Metadata } from "next";
 import ToolShell from "@/components/career/ToolShell";
 import ToolGuide from "../ToolGuide";
 import { StandardDeviation } from "@/components/career/stats-averages";
+import { OG_IMAGES } from "@/lib/seo";
 
 export const metadata: Metadata = {
-  title: "Free Standard Deviation Calculator — Sample & Population, APA Style",
+  title: { absolute: "Free Standard Deviation Calculator — Sample & Population, APA Style" },
   description: "Calculate sample and population standard deviation with step-by-step working and an APA-style result line. Free, private, in your browser.",
-  openGraph: {
+  openGraph: { images: OG_IMAGES,
     title: "Free Standard Deviation Calculator | Sample & Population, APA Style",
     description: "Calculate sample and population standard deviation with step-by-step working and an APA-style result line. Free, private, in your browser.",
     url: "https://astolixgen.com/tools/standard-deviation",

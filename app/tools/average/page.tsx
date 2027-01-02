@@ -2,11 +2,12 @@ import type { Metadata } from "next";
 import ToolShell from "@/components/career/ToolShell";
 import ToolGuide from "../ToolGuide";
 import { Average } from "@/components/career/stats-averages";
+import { OG_IMAGES } from "@/lib/seo";
 
 export const metadata: Metadata = {
   title: "Free Average Calculator — Mean, Sum, Count",
   description: "Find the average of any list of numbers, with the sum and count and step-by-step working. Free, private, in your browser.",
-  openGraph: {
+  openGraph: { images: OG_IMAGES,
     title: "Free Average Calculator | Mean, Sum, Count",
     description: "Find the average of any list of numbers, with the sum and count and step-by-step working. Free, private, in your browser.",
     url: "https://astolixgen.com/tools/average",

@@ -2,11 +2,12 @@ import type { Metadata } from "next";
 import ToolShell from "@/components/career/ToolShell";
 import ToolGuide from "../ToolGuide";
 import { VennDiagramMaker } from "@/components/career/charts-sets";
+import { OG_IMAGES } from "@/lib/seo";
 
 export const metadata: Metadata = {
   title: "Free Venn Diagram Maker — 2 and 3 Sets with Counts",
   description: "Draw a 2-set or 3-set Venn diagram from your own counts, with counts and percentages on every region. Free, private, in your browser.",
-  openGraph: {
+  openGraph: { images: OG_IMAGES,
     title: "Free Venn Diagram Maker — 2 and 3 Sets with Counts | AstolixGen",
     description: "Draw a 2-set or 3-set Venn diagram from your own counts, with counts and percentages on every region. Free, private, in your browser.",
     url: "https://astolixgen.com/tools/venn-diagram-maker",

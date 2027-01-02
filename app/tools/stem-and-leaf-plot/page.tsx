@@ -2,11 +2,12 @@ import type { Metadata } from "next";
 import ToolShell from "@/components/career/ToolShell";
 import ToolGuide from "../ToolGuide";
 import { StemAndLeafPlot } from "@/components/career/charts-distribution";
+import { OG_IMAGES } from "@/lib/seo";
 
 export const metadata: Metadata = {
-  title: "Free Stem-and-Leaf Plot Maker — Sorted Stems & Leaves",
+  title: { absolute: "Free Stem-and-Leaf Plot Maker — Sorted Stems & Leaves" },
   description: "Build a stem-and-leaf plot from your own numbers, with a key, counts per stem and step-by-step working. Free, private, in your browser.",
-  openGraph: {
+  openGraph: { images: OG_IMAGES,
     title: "Free Stem-and-Leaf Plot Maker — Sorted Stems & Leaves | AstolixGen",
     description: "Build a stem-and-leaf plot from your own numbers, with a key, counts per stem and step-by-step working. Free, private, in your browser.",
     url: "https://astolixgen.com/tools/stem-and-leaf-plot",

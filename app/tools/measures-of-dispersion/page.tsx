@@ -2,11 +2,12 @@ import type { Metadata } from "next";
 import ToolShell from "@/components/career/ToolShell";
 import ToolGuide from "../ToolGuide";
 import { MeasuresOfDispersion } from "@/components/career/stats-descriptive";
+import { OG_IMAGES } from "@/lib/seo";
 
 export const metadata: Metadata = {
-  title: "Free Measures of Dispersion Calculator — Range, IQR, Variance, SD, CV",
+  title: { absolute: "Free Measures of Dispersion Calculator — Range, IQR, Variance, SD, CV" },
   description: "Measure spread with range, IQR, variance, standard deviation, coefficient of variation and mean absolute deviation, with step-by-step working. Free, private, in your browser.",
-  openGraph: {
+  openGraph: { images: OG_IMAGES,
     title: "Free Measures of Dispersion Calculator | Range, IQR, Variance, SD, CV",
     description: "Measure spread with range, IQR, variance, standard deviation, coefficient of variation and mean absolute deviation, with step-by-step working. Free, private, in your browser.",
     url: "https://astolixgen.com/tools/measures-of-dispersion",

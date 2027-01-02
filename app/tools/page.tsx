@@ -4,12 +4,12 @@ import SectionHeading from "@/components/SectionHeading";
 import Reveal from "@/components/Reveal";
 import { TOOLS } from "@/lib/career-tools";
 import { COUNTRIES, ROLE_PAGES } from "@/lib/career";
+import { OG_IMAGES } from "@/lib/seo";
 
 export const metadata: Metadata = {
-  title: "Free AI Resume Builder & Career Tools — ATS Checker, Cover Letters",
-  description:
-    "Free career tools by AstolixGen: an ATS-friendly resume builder with country guides for Pakistan, the Gulf, Europe, the US, Canada, Australia and New Zealand, an ATS resume checker, cover letter and job application email generators, and 70 practical tools and guides. Private by design — files you upload are processed in your browser; only text you send via an optional AI button leaves your browser (to OpenAI via our server, not stored).",
-  openGraph: {
+  title: { absolute: "Free Resume Tools, Statistics Calculators & Chart Makers" },
+  description: "Free tools that run in your browser: resume builder, ATS resume checker, cover letters, statistics calculators and chart makers. No sign-up.",
+  openGraph: { images: OG_IMAGES,
     title: "Free AI Resume Builder & Career Tools | AstolixGen",
     description: "Build an ATS-friendly resume for 17 country guides, check it against real job descriptions, and generate cover letters and application emails — free, private, in your browser.",
     url: "https://astolixgen.com/tools",

@@ -2,11 +2,12 @@ import type { Metadata } from "next";
 import ToolShell from "@/components/career/ToolShell";
 import ToolGuide from "../ToolGuide";
 import { RocCurveCalculator } from "@/components/career/charts-sets";
+import { OG_IMAGES } from "@/lib/seo";
 
 export const metadata: Metadata = {
-  title: "Free ROC Curve Calculator — AUC, Threshold & Youden's Index",
+  title: { absolute: "Free ROC Curve Calculator — AUC, Threshold & Youden's Index" },
   description: "Draw an ROC curve from your own scores and labels: AUC, optimal threshold, step-by-step working. Free, private, in your browser.",
-  openGraph: {
+  openGraph: { images: OG_IMAGES,
     title: "Free ROC Curve Calculator — AUC, Threshold & Youden's Index | AstolixGen",
     description: "Draw an ROC curve from your own scores and labels: AUC, optimal threshold, step-by-step working. Free, private, in your browser.",
     url: "https://astolixgen.com/tools/roc-curve-calculator",

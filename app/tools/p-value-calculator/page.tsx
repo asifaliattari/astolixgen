@@ -2,11 +2,12 @@ import type { Metadata } from "next";
 import ToolShell from "@/components/career/ToolShell";
 import ToolGuide from "../ToolGuide";
 import { PValueCalculator } from "@/components/career/dist-pvalue";
+import { OG_IMAGES } from "@/lib/seo";
 
 export const metadata: Metadata = {
   title: "P-Value Calculator — z, t, Chi-Squared & F",
   description: "Convert a test statistic to a p-value for z, t, chi-squared or F, one- or two-tailed, with the shaded tail area. Free, private, in your browser.",
-  openGraph: {
+  openGraph: { images: OG_IMAGES,
     title: "P-Value Calculator — z, t, Chi-Squared & F | AstolixGen",
     description: "Convert a test statistic to a p-value for z, t, chi-squared or F, one- or two-tailed, with the shaded tail area. Free, private, in your browser.",
     url: "https://astolixgen.com/tools/p-value-calculator",

@@ -3,11 +3,12 @@ import ToolShell from "@/components/career/ToolShell";
 import ToolGuide from "../ToolGuide";
 import { T_CONFIG } from "@/components/career/dist-continuous";
 import { ContinuousDistTool } from "@/components/career/dist-shared";
+import { OG_IMAGES } from "@/lib/seo";
 
 export const metadata: Metadata = {
-  title: "t Distribution Calculator — Probabilities & Quantiles by Degrees of Freedom",
+  title: { absolute: "t Distribution Calculator — Probabilities & Quantiles by Degrees of Freedom" },
   description: "Compute t-distribution probabilities and critical values for any degrees of freedom, with the curve compared against the standard normal. Free, private, in your browser.",
-  openGraph: {
+  openGraph: { images: OG_IMAGES,
     title: "t Distribution Calculator — Probabilities & Quantiles by Degrees of Freedom | AstolixGen",
     description: "Compute t-distribution probabilities and critical values for any degrees of freedom, with the curve compared against the standard normal. Free, private, in your browser.",
     url: "https://astolixgen.com/tools/t-distribution",

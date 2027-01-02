@@ -5,7 +5,9 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import Reveal from "@/components/Reveal";
 import books from "@/lib/books.json";
+import { pageTitle } from "@/lib/seo";
 import bookparts from "@/lib/bookparts.json";
+import BreadcrumbJsonLd from "@/components/BreadcrumbJsonLd";
 
 type Book = (typeof books)[number];
 
@@ -61,6 +63,28 @@ function getToc(html: string, bookTitle: string): { id: string; title: string }[
     .map(({ id, title }) => ({ id, title }));
 }
 
+/** One <h1> per page: the page title. Book HTML that uses <h1> for its chapters
+ *  moves down one level; the class keeps each heading looking as before. */
+function demoteHeadings(html: string): string {
+  if (!/<h1[\s>]/.test(html)) return html;
+  return html.replace(/<(\/?)h([1-4])(?=[\s>])/g, (_m, slash: string, level: string) =>
+    slash ? `</h${Number(level) + 1}` : `<h${Number(level) + 1} class="bh${level}"`,
+  );
+}
+
+/** Search description built from the book's own chapter titles. */
+function bookDescription(book: Book, toc: { title: string }[], isGuide: boolean): string {
+  const topics = toc
+    .map((c) => c.title.replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/^Chapter\s+\d+\s*[:.—–-]*\s*/i, "").replace(/^\d+[.)]\s*/, ""))
+    .filter((c) => c && !/^(introduction|references|glossary|appendix|afterword|preface|conclusion|figure)/i.test(c));
+  let text = `Free ${isGuide ? "short guide" : "book"} to read online, ${book.chapters} chapters, no sign-up. ${book.title}`;
+  topics.forEach((topic, i) => {
+    const next = `${text}${text.includes("Covers: ") ? "; " : ". Covers: "}${topic}`;
+    if (i < 4 && next.length <= 158) text = next;
+  });
+  return /[.?!]$/.test(text) ? text : `${text}.`;
+}
+
 export function generateStaticParams() {
   return books.map((b) => ({ slug: b.slug }));
 }
@@ -68,15 +92,15 @@ export function generateStaticParams() {
 export function generateMetadata({ params }: { params: { slug: string } }): Metadata {
   const book = getBook(params.slug);
   if (!book) return { title: "Book not found" };
+  const isGuide = book.number >= 31 && book.number <= 40;
+  const description = bookDescription(book, getToc(getHtml(book.slug), book.title), isGuide);
   return {
     alternates: { canonical: `https://astolixgen.com/learn/${book.slug}` },
-    title: `${book.title} — ${
-      book.number >= 31 && book.number <= 40 ? "Free Concise Guide" : "Free Book"
-    }`,
-    description: book.description,
+    title: pageTitle(`${book.title} — ${isGuide ? "Free Guide" : "Free Book"}`),
+    description,
     openGraph: {
       title: `${book.title} | AstolixGen Learning Library`,
-      description: book.description,
+      description,
       url: `https://astolixgen.com/learn/${book.slug}`,
       type: "article",
       images: book.cover ? [{ url: `https://astolixgen.com${book.cover}` }] : undefined,
@@ -84,7 +108,7 @@ export function generateMetadata({ params }: { params: { slug: string } }): Meta
     twitter: {
       card: "summary_large_image",
       title: `${book.title} | AstolixGen Learning Library`,
-      description: book.description,
+      description,
       images: book.cover ? [`https://astolixgen.com${book.cover}`] : undefined,
     },
   };
@@ -106,6 +130,7 @@ export default function BookPage({ params }: { params: { slug: string } }) {
 
   return (
     <>
+      <BreadcrumbJsonLd trail={[{ name: "Learning Library", path: "/learn" }, { name: book.title, path: `/learn/${book.slug}` }]} />
       <article className="bg-grid bg-glow pt-16">
         <div className="mx-auto max-w-6xl px-4 pt-16 sm:px-6 md:pt-20">
           <Reveal>
@@ -173,7 +198,7 @@ export default function BookPage({ params }: { params: { slug: string } }) {
       <div className="mx-auto max-w-3xl px-4 pb-16 sm:px-6">
         <div
           className="book-content mt-10"
-          dangerouslySetInnerHTML={{ __html: html }}
+          dangerouslySetInnerHTML={{ __html: demoteHeadings(html) }}
         />
 
         <nav className="mt-14 grid gap-4 border-t border-white/10 pt-8 sm:grid-cols-2">

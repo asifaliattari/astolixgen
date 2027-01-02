@@ -3,9 +3,10 @@ import SectionHeading from "@/components/SectionHeading";
 import ContactForm from "@/components/ContactForm";
 import Reveal from "@/components/Reveal";
 import { company } from "@/lib/data";
+import { OG_IMAGES } from "@/lib/seo";
 
 export const metadata: Metadata = {
-  openGraph: {
+  openGraph: { images: OG_IMAGES,
     title: "Contact | AstolixGen",
     description: "Contact AstolixGen — tell us what you want to automate or build. Phone, email and socials for Asif Ali in Karachi, Pakistan.",
     url: "https://astolixgen.com/contact",

@@ -2,11 +2,12 @@ import type { Metadata } from "next";
 import ToolShell from "@/components/career/ToolShell";
 import ToolGuide from "../ToolGuide";
 import { LineChartMaker } from "@/components/career/charts-xy";
+import { OG_IMAGES } from "@/lib/seo";
 
 export const metadata: Metadata = {
-  title: "Free Line Chart Maker — Trends Over Time & Categories",
+  title: { absolute: "Free Line Chart Maker — Trends Over Time & Categories" },
   description: "Draw a line chart from your own data: multiple series, markers, data labels and exports. Free, private, in your browser.",
-  openGraph: {
+  openGraph: { images: OG_IMAGES,
     title: "Free Line Chart Maker — Trends Over Time & Categories | AstolixGen",
     description: "Draw a line chart from your own data: multiple series, markers, data labels and exports. Free, private, in your browser.",
     url: "https://astolixgen.com/tools/line-chart-maker",

@@ -3,9 +3,10 @@ import SectionHeading from "@/components/SectionHeading";
 import ProjectCard from "@/components/ProjectCard";
 import Reveal from "@/components/Reveal";
 import { projects } from "@/lib/data";
+import { OG_IMAGES } from "@/lib/seo";
 
 export const metadata: Metadata = {
-  openGraph: {
+  openGraph: { images: OG_IMAGES,
     title: "Projects | AstolixGen",
     description: "AstolixGen projects and R&D: the AgriSense IoT concept, WhatsApp business automation concept, and AI creative production.",
     url: "https://astolixgen.com/projects",

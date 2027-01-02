@@ -4,9 +4,8 @@ import SectionHeading from "@/components/SectionHeading";
 import { COUNTRIES, ROLE_PAGES } from "@/lib/career";
 
 export const metadata: Metadata = {
-  title: "Resume Builder by Country — Pakistan, Gulf, Europe, USA, Canada, Australia",
-  description:
-    "Country-specific resume and CV guidance with a free builder: Pakistan, India, Bangladesh, Saudi Arabia, UAE, Qatar, Kuwait, Bahrain, Oman, Germany, Italy, the UK, the USA, Canada, Australia and New Zealand — plus fresh graduate, software engineer, data analyst and office assistant guides.",
+  title: "Resume and CV Format by Country: Free Guides",
+  description: "How resumes and CVs differ by country: length, photo rules, what to include and leave out. Guides for Pakistan, the Gulf, Europe, the USA and more.",
   alternates: { canonical: "https://astolixgen.com/resume-builder" },
 };
 
@@ -25,6 +24,7 @@ export default function ResumeBuilderIndex() {
           title="One builder, the right rules for every market"
           description="A photo is normal in Riyadh and a rejection risk in New York. Italy expects a GDPR line; Germany wants certificates; Australia accepts four pages. Choose your target country for its exact conventions — then build with them applied."
           align="left"
+          as="h1"
         />
       </div>
       <figure className="mt-10 max-w-3xl">

@@ -4,9 +4,10 @@ import SectionHeading from "@/components/SectionHeading";
 import ServiceCard from "@/components/ServiceCard";
 import Reveal from "@/components/Reveal";
 import { services } from "@/lib/data";
+import { OG_IMAGES } from "@/lib/seo";
 
 export const metadata: Metadata = {
-  openGraph: {
+  openGraph: { images: OG_IMAGES,
     title: "Services | AstolixGen",
     description: "AstolixGen services: AI solutions, AI automation & agents, software & web development, data & analytics, IoT solutions, AI creative studio, and AI education & training.",
     url: "https://astolixgen.com/services",

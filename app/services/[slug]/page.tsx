@@ -4,6 +4,8 @@ import type { Metadata } from "next";
 import Reveal from "@/components/Reveal";
 import InstantDashboard from "@/components/InstantDashboard";
 import { company, services } from "@/lib/data";
+import { OG_IMAGES, metaDescription } from "@/lib/seo";
+import BreadcrumbJsonLd from "@/components/BreadcrumbJsonLd";
 
 /** Live demo titles keyed by service slug — drives the portfolio section. */
 const DEMO_TITLES: Record<string, string> = {
@@ -26,8 +28,8 @@ export function generateMetadata({ params }: { params: { slug: string } }): Meta
   return {
     alternates: { canonical: `https://astolixgen.com/services/${service.slug}` },
     title: service.name,
-    description: service.short,
-    openGraph: {
+    description: metaDescription(`${service.short} ${service.description[0]}`),
+    openGraph: { images: OG_IMAGES,
       title: `${service.name} | AstolixGen`,
       description: service.short,
       url: `https://astolixgen.com/services/${service.slug}`,
@@ -48,6 +50,7 @@ export default function ServiceDetailPage({ params }: { params: { slug: string }
 
   return (
     <>
+      <BreadcrumbJsonLd trail={[{ name: "Services", path: "/services" }, { name: service.name, path: `/services/${service.slug}` }]} />
       {/* Header */}
       <section className="bg-grid bg-glow pt-16">
         <div className="mx-auto max-w-6xl px-4 pb-14 pt-16 sm:px-6 md:pt-20">

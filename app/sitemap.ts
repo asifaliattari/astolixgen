@@ -2,13 +2,13 @@ import type { MetadataRoute } from "next";
 import { SITE_URL, services, projects, posts, team } from "@/lib/data";
 import { TOOLS } from "@/lib/career-tools";
 import { DAILY_TOOLS } from "@/lib/daily-tools";
-import { COUNTRIES, ROLE_PAGES } from "@/lib/career";
+import { COUNTRIES, ROLE_PAGES, SHORT_RESUME_GUIDES } from "@/lib/career";
 import books from "@/lib/books.json";
 import { allClimateTopics } from "@/lib/climate-topics";
 
 /** Static sitemap: all routes are statically generated. */
 export default function sitemap(): MetadataRoute.Sitemap {
-  const staticRoutes = ["", "/about", "/services", "/projects", "/impact", "/marine-pollution", "/maritime-daily", "/learn", "/blog", "/contact", "/privacy", "/terms", "/tools", "/resume-builder", "/daily-tools", "/editorial-policy", "/researchhub", "/climate", "/blueguard", "/research", "/solutions", "/hbchs-water"];
+  const staticRoutes = ["", "/about", "/services", "/projects", "/impact", "/marine-pollution", "/maritime-daily", "/learn", "/blog", "/contact", "/privacy", "/terms", "/tools", "/resume-builder", "/daily-tools", "/editorial-policy", "/disclaimer", "/researchhub", "/climate", "/blueguard", "/research", "/solutions", "/hbchs-water"];
 
   const entries: MetadataRoute.Sitemap = staticRoutes.map((route) => ({
     url: `${SITE_URL}${route}`,
@@ -86,7 +86,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     priority: 0.8,
   }));
 
-  const careerRoutes = [...COUNTRIES, ...ROLE_PAGES].map((c) => ({
+  const careerRoutes = [...COUNTRIES, ...ROLE_PAGES].filter((c) => !SHORT_RESUME_GUIDES.has(c.slug)).map((c) => ({
     url: `${SITE_URL}/resume-builder/${c.slug}`,
     changeFrequency: "monthly" as const,
     priority: 0.7,

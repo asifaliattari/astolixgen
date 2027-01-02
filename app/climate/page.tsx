@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import Reveal from "@/components/Reveal";
+import ClimateSlider from "@/components/ClimateSlider";
 import SectionHeading from "@/components/SectionHeading";
 import { hubCategories } from "@/lib/climate";
 
 export const metadata: Metadata = {
   alternates: { canonical: "https://astolixgen.com/climate" },
-  title: "Explore Climate & Environment | AstolixGen",
+  title: "Explore Climate & Environment",
   description:
     "Plain-language climate learning: climate science, oceans, land and forests, water, energy and adaptation — with verified facts, sources and student research ideas.",
 };
@@ -67,6 +68,10 @@ export default function ClimateHubPage() {
           ))}
         </div>
       </section>
+
+      <div className="pb-16">
+        <ClimateSlider />
+      </div>
 
       <section className="mx-auto max-w-6xl px-4 pb-14 sm:px-6">
         <SectionHeading

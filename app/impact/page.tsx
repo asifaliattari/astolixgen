@@ -4,9 +4,10 @@ import SectionHeading from "@/components/SectionHeading";
 import Reveal from "@/components/Reveal";
 import VideoEmbed from "@/components/VideoEmbed";
 import { impactStories, impactPhotos, company } from "@/lib/data";
+import { OG_IMAGES } from "@/lib/seo";
 
 export const metadata: Metadata = {
-  openGraph: {
+  openGraph: { images: OG_IMAGES,
     title: "Impact | AstolixGen",
     description: "AstolixGen in the field — spreading AI and IT education across Pakistan, from rural KPK mountain communities to low-cost schools in Karachi. Real visits, real videos.",
     url: "https://astolixgen.com/impact",

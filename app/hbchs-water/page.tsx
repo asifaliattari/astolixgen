@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { hbchsWater, type SectionStatus } from "@/lib/hbchs-water-data";
+import { OG_IMAGES } from "@/lib/seo";
 
 const TITLE = "HBCHS Water Schedule: Naval Colony Water Turn Today";
 const DESCRIPTION =
@@ -9,7 +10,7 @@ export const metadata: Metadata = {
   title: { absolute: TITLE },
   description: DESCRIPTION,
   alternates: { canonical: "https://astolixgen.com/hbchs-water" },
-  openGraph: {
+  openGraph: { images: OG_IMAGES,
     type: "website",
     siteName: "AstolixGen",
     title: TITLE,

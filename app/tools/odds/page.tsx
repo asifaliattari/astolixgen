@@ -2,11 +2,12 @@ import type { Metadata } from "next";
 import ToolShell from "@/components/career/ToolShell";
 import ToolGuide from "../ToolGuide";
 import { Odds } from "@/components/career/stats-counting";
+import { OG_IMAGES } from "@/lib/seo";
 
 export const metadata: Metadata = {
   title: "Free Odds Calculator — Odds to Probability & Back",
   description: "Convert odds to probability and probability to odds, with step-by-step working. Free, private, in your browser.",
-  openGraph: {
+  openGraph: { images: OG_IMAGES,
     title: "Free Odds Calculator | Odds to Probability & Back",
     description: "Convert odds to probability and probability to odds, with step-by-step working. Free, private, in your browser.",
     url: "https://astolixgen.com/tools/odds",

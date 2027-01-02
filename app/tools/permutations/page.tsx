@@ -2,11 +2,12 @@ import type { Metadata } from "next";
 import ToolShell from "@/components/career/ToolShell";
 import ToolGuide from "../ToolGuide";
 import { Permutations } from "@/components/career/stats-counting";
+import { OG_IMAGES } from "@/lib/seo";
 
 export const metadata: Metadata = {
-  title: "Free Permutations Calculator — With & Without Repetition",
+  title: { absolute: "Free Permutations Calculator — With & Without Repetition" },
   description: "Calculate permutations nPr, with or without repetition, with the cancelled working shown. Free, private, in your browser.",
-  openGraph: {
+  openGraph: { images: OG_IMAGES,
     title: "Free Permutations Calculator | With & Without Repetition",
     description: "Calculate permutations nPr, with or without repetition, with the cancelled working shown. Free, private, in your browser.",
     url: "https://astolixgen.com/tools/permutations",

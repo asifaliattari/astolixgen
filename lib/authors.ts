@@ -20,6 +20,7 @@ import type { BlogPost } from "./posts";
  * Anything unmapped falls back to Asif Ali.
  */
 export const POST_AUTHORS: Record<string, string> = {
+  "tasman-spirit-oil-spill-karachi-2003": "asif-ali",
   "indus-delta-mangroves-living-sea-wall": "asif-ali",
   "pakistan-first-astronaut-zeeshan-ali-tiangong": "sharmeen-asif",
   "climate-change-pakistan-heat-floods": "asif-ali",

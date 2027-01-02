@@ -13,10 +13,12 @@ export interface BlogPost {
   body: string[];
 }
 
+import { posts2027 } from "./posts-2027";
 import { archivePosts } from "./posts-archive";
 import { archivePosts2 } from "./posts-archive-2";
 
 export const posts: BlogPost[] = [
+  ...posts2027,
 {
   "slug": "indus-delta-mangroves-living-sea-wall",
   "title": "Pakistan's Living Sea Wall: The Indus Delta Mangroves That Guard Our Coast",

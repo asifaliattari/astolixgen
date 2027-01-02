@@ -104,7 +104,7 @@ export default function BlueGuardPage() {
         <div className="mt-10 grid gap-5 sm:grid-cols-2">
           {[
             { title: "AI-assisted environmental incident reporting", desc: "A structured way to report what was seen, where, and with what evidence — so reports are comparable, not just phone calls.", status: "Prototype" as const },
-            { title: "Satellite and remote-sensing data integration", desc: "Satellite detections of possible oil slicks, checked every 12 hours and shown on a map.", status: "Implemented" as const },
+            { title: "Satellite and remote-sensing data integration", desc: "Satellite detections of possible oil slicks, shown on a map. The automatic 12-hour check is paused since 30 December 2026.", status: "Implemented" as const },
             { title: "Geographical incident mapping", desc: "Every detection on a map with a rolling 30-day window, so the current picture is always visible.", status: "Implemented" as const },
             { title: "Environmental authority directories", desc: "Who to contact, in which country, for which kind of incident — with the procedure for each.", status: "Prototype" as const },
             { title: "Community and researcher reporting", desc: "Students, researchers and coastal communities can report what they observe, with photos and coordinates.", status: "Research stage" as const },
@@ -211,9 +211,9 @@ export default function BlueGuardPage() {
             </thead>
             <tbody>
               {[
-                { f: "Live slick detection (SkyTruth Cerulean)", s: "Implemented" as const, n: "Potential slicks detected from satellite data, checked every 12 hours." },
-                { f: "Vessel data (Global Fishing Watch)", s: "Implemented" as const, n: "Live vessel positions where coverage exists. Karachi coast: 0 — no free receiver covers Pakistan’s coast." },
-                { f: "Coastal Watch alerts", s: "Implemented" as const, n: "12-hour checks for 19 named coasts — Karachi, the German Bight, Singapore, Boston, Plymouth and 8 USA areas." },
+                { f: "Live slick detection (SkyTruth Cerulean)", s: "Implemented" as const, n: "Potential slicks detected from satellite data. The automatic 12-hour check is paused since 30 December 2026." },
+                { f: "Vessel data (Global Fishing Watch)", s: "Implemented" as const, n: "No live ship positions now: our live source, AISStream, closed on 31 December 2026 and we need a new one. Karachi coast: 0 — no free receiver covers Pakistan’s coast." },
+                { f: "Coastal Watch alerts", s: "Implemented" as const, n: "Built to check 19 named coasts every 12 hours; paused since 30 December 2026 — Karachi, the German Bight, Singapore, Boston, Plymouth and 8 USA areas." },
                 { f: "Map — rolling 30-day window", s: "Implemented" as const, n: "The map always shows the last 30 days of detections." },
                 { f: "Own AI detection model", s: "Research stage" as const, n: "A training pipeline exists, not a trained model. Detections today come from Cerulean, not our own model." },
                 { f: "Login + email confirmation", s: "Implemented" as const, n: "Live on Render since 17 Nov 2026 — login with email confirmation, 24-hour JWT tokens." },
@@ -249,7 +249,7 @@ export default function BlueGuardPage() {
         />
         <div className="mt-10 grid gap-5 md:grid-cols-2 lg:grid-cols-4">
           {[
-            { phase: "Done", items: ["Live Cerulean detection and map", "Coastal Watch 12-hour checks", "GFW vessel data", "Public climate showcase (this site)", "Login + email confirmation — live 17 Nov 2026"] },
+            { phase: "Done", items: ["Live Cerulean detection and map", "Coastal Watch checks (now paused)", "GFW vessel data", "Public climate showcase (this site)", "Login + email confirmation — live 17 Nov 2026"] },
             { phase: "Now", items: ["Student access model (this page)", "BlueGuard showcase and documentation", "MIT Climate & Energy Prize application"] },
             { phase: "Next", items: ["Seed authorities directory (19 organisations)", "Incident reporting for verified students", "Own shore AIS receiver for Karachi"] },
             { phase: "Future", items: ["Urdu community alerts", "Gadani shipbreaking focus", "Field visits for ground-truthing (Karachi first)", "Detection-to-action with authorities"] },

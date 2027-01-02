@@ -255,9 +255,12 @@ export default function MarinePollutionPage() {
                 <p>
                   Karachi has lived this lesson. In 2003 the tanker{" "}
                   <strong className="text-slate-200">Tasman Spirit</strong>{" "}
-                  grounded off Clifton and released thousands of tonnes of
-                  crude onto the city&apos;s beaches — a cleanup that took
-                  months and a shoreline that carried the marks for years.
+                  grounded at the entrance to Karachi Port and spilled about
+                  27,000 to 30,000 tonnes of crude. Much of it landed on
+                  Clifton Beach. By September the beach was largely clear, but
+                  some oil stayed buried. Sources:{" "}
+                  <a href="https://cedre.fr/en/resources/incident-information-sheets/tasman-spirit" target="_blank" rel="noopener noreferrer" className="text-accent hover:text-white">Cedre</a>,{" "}
+                  <a href="https://www.itopf.org/in-action/case-studies/tasman-spirit-pakistan-2003/" target="_blank" rel="noopener noreferrer" className="text-accent hover:text-white">ITOPF</a>.
                 </p>
               </div>
             </Reveal>

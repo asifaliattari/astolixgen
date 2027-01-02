@@ -8,6 +8,8 @@ import AuthorBox from "@/components/AuthorBox";
 import { authorForPost } from "@/lib/authors";
 import { readTimeOf } from "@/components/BlogList";
 import { posts, SITE_URL } from "@/lib/data";
+import { pageTitle, metaDescription } from "@/lib/seo";
+import BreadcrumbJsonLd from "@/components/BreadcrumbJsonLd";
 
 type RichPart = string | { href: string; text: string } | { bold: string };
 
@@ -64,8 +66,8 @@ export function generateMetadata({ params }: { params: { slug: string } }): Meta
   if (!post) return { title: "Article not found" };
   return {
     alternates: { canonical: `https://astolixgen.com/blog/${post.slug}` },
-    title: post.title,
-    description: post.excerpt,
+    title: pageTitle(post.title),
+    description: metaDescription(post.excerpt),
     openGraph: {
       title: `${post.title} | AstolixGen`,
       description: post.excerpt,
@@ -117,6 +119,7 @@ export default function BlogPostPage({ params }: { params: { slug: string } }) {
 
   return (
     <>
+      <BreadcrumbJsonLd trail={[{ name: "Articles", path: "/blog" }, { name: post.title, path: `/blog/${post.slug}` }]} />
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(articleSchema) }}

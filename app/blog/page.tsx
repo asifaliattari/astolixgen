@@ -4,9 +4,10 @@ import SectionHeading from "@/components/SectionHeading";
 import Reveal from "@/components/Reveal";
 import { posts } from "@/lib/data";
 import { CategoryNav, Pagination, PostCards, allCategories, paginate } from "@/components/BlogList";
+import { OG_IMAGES } from "@/lib/seo";
 
 export const metadata: Metadata = {
-  openGraph: {
+  openGraph: { images: OG_IMAGES,
     title: "Blog | AstolixGen",
     description: "AstolixGen insights — practical notes on AI and automation, ocean and marine-pollution reporting, and scam-awareness guides.",
     url: "https://astolixgen.com/blog",

@@ -2,11 +2,12 @@ import type { Metadata } from "next";
 import ToolShell from "@/components/career/ToolShell";
 import ToolGuide from "../ToolGuide";
 import { Probability } from "@/components/career/stats-counting";
+import { OG_IMAGES } from "@/lib/seo";
 
 export const metadata: Metadata = {
-  title: "Free Probability Calculator — Union, Intersection, Conditional, Bayes",
+  title: { absolute: "Free Probability Calculator — Union, Intersection, Conditional, Bayes" },
   description: "Calculate unions, intersections, conditional probabilities and Bayes' theorem, with step-by-step working. Free, private, in your browser.",
-  openGraph: {
+  openGraph: { images: OG_IMAGES,
     title: "Free Probability Calculator | Union, Intersection, Conditional, Bayes",
     description: "Calculate unions, intersections, conditional probabilities and Bayes' theorem, with step-by-step working. Free, private, in your browser.",
     url: "https://astolixgen.com/tools/probability",

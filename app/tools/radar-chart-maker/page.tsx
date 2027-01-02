@@ -2,11 +2,12 @@ import type { Metadata } from "next";
 import ToolShell from "@/components/career/ToolShell";
 import ToolGuide from "../ToolGuide";
 import { RadarChartMaker } from "@/components/career/charts-xy";
+import { OG_IMAGES } from "@/lib/seo";
 
 export const metadata: Metadata = {
-  title: "Free Radar Chart Maker — Compare Profiles Across Categories",
+  title: { absolute: "Free Radar Chart Maker — Compare Profiles Across Categories" },
   description: "Draw a radar chart from your own data: multiple series as shapes across shared categories. Free, private, in your browser.",
-  openGraph: {
+  openGraph: { images: OG_IMAGES,
     title: "Free Radar Chart Maker — Compare Profiles Across Categories | AstolixGen",
     description: "Draw a radar chart from your own data: multiple series as shapes across shared categories. Free, private, in your browser.",
     url: "https://astolixgen.com/tools/radar-chart-maker",

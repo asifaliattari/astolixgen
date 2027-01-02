@@ -2,12 +2,13 @@ import type { Metadata } from "next";
 import ToolShell from "@/components/career/ToolShell";
 import ToolGuide from "../ToolGuide";
 import AtsChecker from "@/components/career/AtsChecker";
+import { OG_IMAGES } from "@/lib/seo";
 
 export const metadata: Metadata = {
-  title: "Free ATS Resume Checker — Score & Keyword Match Against Any Job",
+  title: { absolute: "Free ATS Resume Checker — Score & Keyword Match Against Any Job" },
   description:
     "Paste your resume and a job description to get a compatibility score, a keyword and skills match report, missing skills, structure checks and prioritised fixes. Free and private — the analysis runs in your browser. No false guarantees: we explain exactly what the score can and cannot tell you.",
-  openGraph: {
+  openGraph: { images: OG_IMAGES,
     title: "Free ATS Resume Checker | AstolixGen",
     description: "Score your resume against a real job description: keyword coverage, missing skills, structure and achievement checks — with honest limits.",
     url: "https://astolixgen.com/tools/ats-resume-checker",

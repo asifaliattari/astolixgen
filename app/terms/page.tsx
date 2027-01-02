@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import Reveal from "@/components/Reveal";
 import { company } from "@/lib/data";
+import { OG_IMAGES } from "@/lib/seo";
 
 export const metadata: Metadata = {
-  openGraph: {
+  openGraph: { images: OG_IMAGES,
     title: "Terms of Service | AstolixGen",
     description: "Terms of Service of AstolixGen (astolixgen.com) — the rules for using our website, demos, learning library and services.",
     url: "https://astolixgen.com/terms",

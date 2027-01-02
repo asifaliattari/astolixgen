@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import Reveal from "@/components/Reveal";
+import { OG_IMAGES } from "@/lib/seo";
 
 export const metadata: Metadata = {
-  openGraph: {
+  openGraph: { images: OG_IMAGES,
     title: "Disclaimer | AstolixGen",
     description:
       "Disclaimer for AstolixGen (astolixgen.com): educational content only, not professional advice, AI-generated illustrations are labelled, external links, and advertising disclosure.",

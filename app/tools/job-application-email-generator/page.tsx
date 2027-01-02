@@ -2,12 +2,13 @@ import type { Metadata } from "next";
 import ToolShell from "@/components/career/ToolShell";
 import ToolGuide from "../ToolGuide";
 import EmailGenerator from "@/components/career/EmailGenerator";
+import { OG_IMAGES } from "@/lib/seo";
 
 export const metadata: Metadata = {
-  title: "Free Job Application Email Generator — HR, Follow-Up, Recruiter & Thank-You Emails",
+  title: { absolute: "Free Job Application Email Generator — HR, Follow-Up, Recruiter & Thank-You Emails" },
   description:
     "Generate professional job emails in seconds: send your resume to HR, apply for a vacancy, follow up politely, contact a recruiter, request an internship, apply for entry-level roles, or thank an interviewer. Short, medium and formal versions.",
-  openGraph: {
+  openGraph: { images: OG_IMAGES,
     title: "Free Job Application Email Generator | AstolixGen",
     description: "Seven professional job email types in three lengths — generated from your details, ready to copy and send.",
     url: "https://astolixgen.com/tools/job-application-email-generator",

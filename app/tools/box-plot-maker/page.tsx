@@ -2,11 +2,12 @@ import type { Metadata } from "next";
 import ToolShell from "@/components/career/ToolShell";
 import ToolGuide from "../ToolGuide";
 import { BoxPlotMaker } from "@/components/career/charts-distribution";
+import { OG_IMAGES } from "@/lib/seo";
 
 export const metadata: Metadata = {
   title: "Free Box Plot Maker — Five-Number Summary & Outliers",
   description: "Draw a box plot from your own data: quartiles, median, whiskers and outliers, with step-by-step working. Free, private, in your browser.",
-  openGraph: {
+  openGraph: { images: OG_IMAGES,
     title: "Free Box Plot Maker — Five-Number Summary & Outliers | AstolixGen",
     description: "Draw a box plot from your own data: quartiles, median, whiskers and outliers, with step-by-step working. Free, private, in your browser.",
     url: "https://astolixgen.com/tools/box-plot-maker",

@@ -2,11 +2,12 @@ import type { Metadata } from "next";
 import ToolShell from "@/components/career/ToolShell";
 import ToolGuide from "../ToolGuide";
 import { Outliers } from "@/components/career/stats-relations";
+import { OG_IMAGES } from "@/lib/seo";
 
 export const metadata: Metadata = {
   title: "Free Outliers Calculator — Tukey Fences & Z-Scores",
   description: "Find outliers with Tukey's fences (boxplot rule) and Z-scores, with every value's Z-score listed. Free, private, in your browser.",
-  openGraph: {
+  openGraph: { images: OG_IMAGES,
     title: "Free Outliers Calculator | Tukey Fences & Z-Scores",
     description: "Find outliers with Tukey's fences (boxplot rule) and Z-scores, with every value's Z-score listed. Free, private, in your browser.",
     url: "https://astolixgen.com/tools/outliers",

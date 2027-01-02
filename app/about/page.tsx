@@ -3,9 +3,10 @@ import type { Metadata } from "next";
 import SectionHeading from "@/components/SectionHeading";
 import Reveal from "@/components/Reveal";
 import { founder, values, company, team } from "@/lib/data";
+import { OG_IMAGES } from "@/lib/seo";
 
 export const metadata: Metadata = {
-  openGraph: {
+  openGraph: { images: OG_IMAGES,
     title: "About | AstolixGen",
     description: "About AstolixGen — an AI, automation and digital solutions company founded by Asif Ali in Karachi, Pakistan. Practical intelligent systems, honest scoping, clean code.",
     url: "https://astolixgen.com/about",
@@ -59,6 +60,16 @@ export default function AboutPage() {
                 On top of that foundation we layer modern AI — assistants grounded in your own
                 documents, agents that handle routine conversations, and IoT concepts that bring
                 the physical world into view.
+              </p>
+              <p>
+                The same skills now serve the sea and the climate. We publish free guides and
+                articles on{" "}
+                <Link href="/marine-pollution" className="text-accent hover:text-white">marine pollution</Link>{" "}
+                and{" "}
+                <Link href="/climate" className="text-accent hover:text-white">climate change</Link>, and we
+                are building{" "}
+                <Link href="/blueguard" className="text-accent hover:text-white">BlueGuard AI</Link>, which
+                maps possible oil slicks seen by satellite.
               </p>
               <p>
                 We&apos;re a small, senior team. You talk directly to the people building your

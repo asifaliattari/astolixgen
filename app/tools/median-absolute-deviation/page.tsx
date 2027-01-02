@@ -2,11 +2,12 @@ import type { Metadata } from "next";
 import ToolShell from "@/components/career/ToolShell";
 import ToolGuide from "../ToolGuide";
 import { MedianAbsoluteDeviation } from "@/components/career/stats-relations";
+import { OG_IMAGES } from "@/lib/seo";
 
 export const metadata: Metadata = {
   title: "Free Median Absolute Deviation Calculator",
   description: "Calculate the median absolute deviation (median |x − median|), with a robust SD estimate, step by step. Free, private, in your browser.",
-  openGraph: {
+  openGraph: { images: OG_IMAGES,
     title: "Free Median Absolute Deviation Calculator",
     description: "Calculate the median absolute deviation (median |x − median|), with a robust SD estimate, step by step. Free, private, in your browser.",
     url: "https://astolixgen.com/tools/median-absolute-deviation",

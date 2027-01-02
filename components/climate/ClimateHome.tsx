@@ -1,7 +1,7 @@
 import Link from "next/link";
 import Reveal from "@/components/Reveal";
 import SectionHeading from "@/components/SectionHeading";
-import { climateChallenges, hubCategories, MIT_NOTE } from "@/lib/climate";
+import { climateChallenges, MIT_NOTE } from "@/lib/climate";
 
 /** Why Climate Action Matters — 10 challenge cards, each linking to a real page. */
 export function WhyMatters() {
@@ -39,35 +39,6 @@ export function WhyMatters() {
             <span className="mt-3 inline-block text-sm font-medium text-sea">Open the Learning Centre →</span>
           </Link>
         </Reveal>
-      </div>
-    </section>
-  );
-}
-
-/** Explore Climate & Environment — the Learning Centre preview (6 categories). */
-export function HubPreview() {
-  return (
-    <section className="mx-auto max-w-6xl px-4 pt-20 sm:px-6">
-      <SectionHeading
-        eyebrow="Climate Knowledge & Learning Centre"
-        title="Explore Climate & Environment"
-        description="Plain-language explanations for general readers, with deeper references for students. Every topic answers: what is the problem, why does it happen, who is affected, what is the evidence, and what can help?"
-      />
-      <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-        {hubCategories.map((c, i) => (
-          <Reveal key={c.title} delay={(i % 3) * 90}>
-            <Link
-              href={c.href}
-              className="card-border group block h-full rounded-2xl p-5 transition-all duration-300 hover:-translate-y-1 hover:border-accent/40"
-            >
-              <h3 className="font-display text-base font-semibold text-white transition-colors group-hover:text-accent">
-                {c.title}
-              </h3>
-              <p className="mt-1.5 text-sm leading-relaxed text-slate-400">{c.desc}</p>
-              <span className="mt-3 inline-block text-sm font-medium text-accent">Explore →</span>
-            </Link>
-          </Reveal>
-        ))}
       </div>
     </section>
   );

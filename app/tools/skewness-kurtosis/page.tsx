@@ -2,11 +2,12 @@ import type { Metadata } from "next";
 import ToolShell from "@/components/career/ToolShell";
 import ToolGuide from "../ToolGuide";
 import { SkewnessKurtosis } from "@/components/career/stats-relations";
+import { OG_IMAGES } from "@/lib/seo";
 
 export const metadata: Metadata = {
   title: "Free Skewness and Kurtosis Calculator",
   description: "Calculate skewness and excess kurtosis (sample and population), with interpretation. Free, private, in your browser.",
-  openGraph: {
+  openGraph: { images: OG_IMAGES,
     title: "Free Skewness and Kurtosis Calculator",
     description: "Calculate skewness and excess kurtosis (sample and population), with interpretation. Free, private, in your browser.",
     url: "https://astolixgen.com/tools/skewness-kurtosis",

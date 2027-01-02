@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { DAILY_TOOLS } from "@/lib/daily-tools";
+import { OG_IMAGES } from "@/lib/seo";
 
 export const metadata: Metadata = {
-  title: "Free Daily Tools — Image Resizer, Compressor, Password Generator & More",
-  description:
-    "Free small daily-life tools by AstolixGen: resize and compress images, generate strong passwords, convert units, calculate age, count words, and magnify photos or text. No sign-up — most tools run entirely in your browser.",
-  openGraph: {
+  title: "Free Daily Tools: Images, PDF, Passwords & More",
+  description: "Free everyday tools: resize and compress images, edit PDFs, write equations, make strong passwords, convert units and count words. No sign-up.",
+  openGraph: { images: OG_IMAGES,
     title: "Free Daily Tools | AstolixGen",
     description: "Small, useful, free tools for everyday tasks — image resize, image compression, passwords, unit conversion, age and word counting, plus a magnifier.",
     url: "https://astolixgen.com/daily-tools",

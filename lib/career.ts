@@ -854,3 +854,10 @@ export function generateSummary(opts: {
     `Results-focused ${role} bringing ${yrs || "solid"} experience and strengths in ${skillText}. Combines technical depth with ${opts.strength || "a calm, organised working style"}. Now seeking a ${role} role where measurable impact matters more than titles.`,
   ];
 }
+
+/** Guides under about 250 words. They stay on the site but out of search results
+ *  and the sitemap until they are written out in full. Remove a slug once its guide is. */
+export const SHORT_RESUME_GUIDES = new Set([
+  "india", "bangladesh", "qatar", "kuwait", "bahrain", "oman", "canada", "new-zealand",
+  "fresh-graduate", "software-engineer", "data-analyst", "office-assistant",
+]);

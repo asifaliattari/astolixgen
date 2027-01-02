@@ -2,11 +2,12 @@ import type { Metadata } from "next";
 import ToolShell from "@/components/career/ToolShell";
 import ToolGuide from "../ToolGuide";
 import { Percentile } from "@/components/career/stats-counting";
+import { OG_IMAGES } from "@/lib/seo";
 
 export const metadata: Metadata = {
   title: "Free Percentile Calculator — Value & Rank",
   description: "Find the value at any percentile and the percentile rank of any value, with step-by-step working. Free, private, in your browser.",
-  openGraph: {
+  openGraph: { images: OG_IMAGES,
     title: "Free Percentile Calculator | Value & Rank",
     description: "Find the value at any percentile and the percentile rank of any value, with step-by-step working. Free, private, in your browser.",
     url: "https://astolixgen.com/tools/percentile",

@@ -3,12 +3,13 @@ import ToolShell from "@/components/career/ToolShell";
 import ToolGuide from "../ToolGuide";
 import ResumeBuilder from "@/components/career/ResumeBuilder";
 import BuilderLandingSections from "@/components/career/BuilderLandingSections";
+import { OG_IMAGES } from "@/lib/seo";
 
 export const metadata: Metadata = {
-  title: "Free AI Resume Builder — ATS-Friendly, Country Formats, Print / Save as PDF",
+  title: { absolute: "Free AI Resume Builder — ATS-Friendly, Country Formats, Print / Save as PDF" },
   description:
     "Build a professional, ATS-friendly resume step by step: 6 templates, country formats for Pakistan, Saudi Arabia, UAE, Germany, Italy, the USA, Canada, Australia and more. Smart summary and bullet help, real-time preview, PDF and Word export. Free, no sign-up, fully private — runs in your browser.",
-  openGraph: {
+  openGraph: { images: OG_IMAGES,
     title: "Free AI Resume Builder | AstolixGen",
     description: "Step-by-step resume builder with country-specific formats, 6 ATS-safe templates, smart writing help and PDF export. Nothing is uploaded — it all runs in your browser.",
     url: "https://astolixgen.com/tools/ai-resume-builder",

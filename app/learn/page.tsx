@@ -1,8 +1,8 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import Reveal from "@/components/Reveal";
-import SectionHeading from "@/components/SectionHeading";
 import books from "@/lib/books.json";
+import { OG_IMAGES } from "@/lib/seo";
 
 export const metadata: Metadata = {
   twitter: {
@@ -11,10 +11,9 @@ export const metadata: Metadata = {
     description: "51 free titles on AI, data, and IoT — 41 illustrated books and 10 concise guides, written for researcher and publication students.",
   },
   alternates: { canonical: "https://astolixgen.com/learn" },
-  title: "Learning Library — Free Books & Concise Guides",
-  description:
-    "AstolixGen's free learning library: 51 titles covering AI, machine learning, data analytics, Power BI, IoT, and automation — 41 illustrated books and 10 concise guides, written for researcher and publication students.",
-  openGraph: {
+  title: "Free Books on AI, Data, Python, Power BI and IoT",
+  description: "Read 51 free books and guides online: AI, machine learning, Python, SQL, Power BI, IoT, automation and maritime climate. No sign-up.",
+  openGraph: { images: OG_IMAGES,
     title: "Learning Library | AstolixGen",
     description:
       "51 free titles on AI, data, and IoT — 41 illustrated books and 10 concise guides, written for researcher and publication students.",
@@ -22,6 +21,17 @@ export const metadata: Metadata = {
     type: "website",
   },
 };
+
+/** Book numbers run in subject order, so each subject is one range. */
+const SUBJECTS = [
+  { id: "ocean-climate", name: "Ocean and climate", from: 51, to: 51, about: "Safety, precautions and life at sea as the climate changes." },
+  { id: "ai-basics", name: "AI and machine learning basics", from: 1, to: 10, about: "Start here: what AI is, how models learn, and how to check that they work." },
+  { id: "deep-learning", name: "Deep learning and language models", from: 11, to: 20, about: "PyTorch, image and sequence models, transformers, prompts, RAG and AI agents." },
+  { id: "data", name: "Data analytics and Power BI", from: 21, to: 28, about: "SQL, Excel to Power BI, DAX, data models, dashboards and telling a story with data." },
+  { id: "iot", name: "IoT and sensors", from: 29, to: 38, about: "Devices, ESP32 projects, MQTT, TinyML, air quality, farming and IoT security." },
+  { id: "automation", name: "Automation and AI for business", from: 39, to: 45, about: "Process automation, no-code tools, APIs, chatbots and what automation costs and saves." },
+  { id: "careers", name: "Ethics, learning path and careers", from: 46, to: 50, about: "AI ethics, a learning roadmap, portfolios, publishing research and career paths." },
+];
 
 export default function LearnPage() {
   return (
@@ -45,13 +55,23 @@ export default function LearnPage() {
       </section>
 
       <section className="mx-auto max-w-6xl px-4 pb-20 sm:px-6">
-        <SectionHeading
-          eyebrow="The collection"
-          title="Browse the library"
-          description="Pick a cover and start reading. Most titles include diagrams, worked examples, and real references."
-        />
+        <nav aria-label="Subjects" className="flex flex-wrap gap-2">
+          {SUBJECTS.map((s) => (
+            <a
+              key={s.id}
+              href={`#${s.id}`}
+              className="rounded-full border border-white/10 bg-white/[0.03] px-4 py-2 text-sm text-slate-300 transition hover:border-accent/50 hover:text-accent"
+            >
+              {s.name}
+            </a>
+          ))}
+        </nav>
+        {SUBJECTS.map((s) => (
+        <div key={s.id} id={s.id} className="scroll-mt-20 pt-12">
+        <h2 className="font-display text-2xl font-bold tracking-tight text-white">{s.name}</h2>
+        <p className="mb-6 mt-2 max-w-2xl text-sm leading-relaxed text-slate-400">{s.about}</p>
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-          {books.map((b, i) => (
+          {books.filter((b) => b.number >= s.from && b.number <= s.to).map((b, i) => (
             <Reveal key={b.slug} delay={(i % 5) * 60}>
               <Link
                 href={`/learn/${b.slug}`}
@@ -87,6 +107,8 @@ export default function LearnPage() {
             </Reveal>
           ))}
         </div>
+        </div>
+        ))}
       </section>
     </>
   );

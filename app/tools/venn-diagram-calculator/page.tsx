@@ -2,11 +2,12 @@ import type { Metadata } from "next";
 import ToolShell from "@/components/career/ToolShell";
 import ToolGuide from "../ToolGuide";
 import { VennDiagramCalculator } from "@/components/career/charts-sets";
+import { OG_IMAGES } from "@/lib/seo";
 
 export const metadata: Metadata = {
-  title: "Free Venn Diagram Calculator — Union, Intersection, Difference",
+  title: { absolute: "Free Venn Diagram Calculator — Union, Intersection, Difference" },
   description: "Compare two lists with set operations: union, intersection, difference and symmetric difference, with every item listed. Free, private, in your browser.",
-  openGraph: {
+  openGraph: { images: OG_IMAGES,
     title: "Free Venn Diagram Calculator — Union, Intersection, Difference | AstolixGen",
     description: "Compare two lists with set operations: union, intersection, difference and symmetric difference, with every item listed. Free, private, in your browser.",
     url: "https://astolixgen.com/tools/venn-diagram-calculator",

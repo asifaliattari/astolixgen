@@ -3,11 +3,12 @@ import ToolShell from "@/components/career/ToolShell";
 import ToolGuide from "../ToolGuide";
 import { WEIBULL_CONFIG } from "@/components/career/dist-continuous";
 import { ContinuousDistTool } from "@/components/career/dist-shared";
+import { OG_IMAGES } from "@/lib/seo";
 
 export const metadata: Metadata = {
-  title: "Weibull Distribution Calculator — Probabilities & Quantiles",
+  title: { absolute: "Weibull Distribution Calculator — Probabilities & Quantiles" },
   description: "Compute Weibull probabilities and quantiles for any shape and scale, with the curve and shaded tails. Free, private, in your browser.",
-  openGraph: {
+  openGraph: { images: OG_IMAGES,
     title: "Weibull Distribution Calculator — Probabilities & Quantiles | AstolixGen",
     description: "Compute Weibull probabilities and quantiles for any shape and scale, with the curve and shaded tails. Free, private, in your browser.",
     url: "https://astolixgen.com/tools/weibull-distribution",

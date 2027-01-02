@@ -2,12 +2,13 @@ import type { Metadata } from "next";
 import ToolShell from "@/components/career/ToolShell";
 import ToolGuide from "../ToolGuide";
 import AtsFixer from "@/components/career/AtsFixer";
+import { OG_IMAGES } from "@/lib/seo";
 
 export const metadata: Metadata = {
-  title: "Free ATS Resume Fixer — Upload Any CV, Get an ATS-Friendly Version",
+  title: { absolute: "Free ATS Resume Fixer — Upload Any CV, Get an ATS-Friendly Version" },
   description:
     "Upload any CV (PDF, Word, photo or text) and get back a clean, single-column ATS-friendly resume: standard headings, stronger bullets, deduped skills, plus a list of weaknesses fixed and what still needs your real facts. Free and private — everything runs in your browser.",
-  openGraph: {
+  openGraph: { images: OG_IMAGES,
     title: "Free ATS Resume Fixer | AstolixGen",
     description: "Upload any CV, see its weaknesses, and download a fixed ATS-friendly version — without inventing any facts.",
     url: "https://astolixgen.com/tools/ats-resume-fixer",

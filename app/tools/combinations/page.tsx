@@ -2,11 +2,12 @@ import type { Metadata } from "next";
 import ToolShell from "@/components/career/ToolShell";
 import ToolGuide from "../ToolGuide";
 import { Combinations } from "@/components/career/stats-counting";
+import { OG_IMAGES } from "@/lib/seo";
 
 export const metadata: Metadata = {
-  title: "Free Combinations Calculator — With & Without Repetition",
+  title: { absolute: "Free Combinations Calculator — With & Without Repetition" },
   description: "Calculate combinations nCr, with or without repetition, with the cancelled working shown. Free, private, in your browser.",
-  openGraph: {
+  openGraph: { images: OG_IMAGES,
     title: "Free Combinations Calculator | With & Without Repetition",
     description: "Calculate combinations nCr, with or without repetition, with the cancelled working shown. Free, private, in your browser.",
     url: "https://astolixgen.com/tools/combinations",

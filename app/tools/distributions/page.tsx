@@ -2,11 +2,12 @@ import type { Metadata } from "next";
 import ToolShell from "@/components/career/ToolShell";
 import ToolGuide from "../ToolGuide";
 import { DistributionsHub } from "@/components/career/dist-pvalue";
+import { OG_IMAGES } from "@/lib/seo";
 
 export const metadata: Metadata = {
-  title: "Distributions Calculator — Normal, Binomial, t, Chi-Squared, F, Poisson & More",
+  title: { absolute: "Distributions Calculator — Normal, Binomial, t, Chi-Squared, F, Poisson & More" },
   description: "One hub for all eight distributions: normal, binomial, t, chi-squared, F, Poisson, Weibull and exponential — probabilities, quantiles and curves. Free, private, in your browser.",
-  openGraph: {
+  openGraph: { images: OG_IMAGES,
     title: "Distributions Calculator — Normal, Binomial, t, Chi-Squared, F, Poisson & More | AstolixGen",
     description: "One hub for all eight distributions: normal, binomial, t, chi-squared, F, Poisson, Weibull and exponential — probabilities, quantiles and curves. Free, private, in your browser.",
     url: "https://astolixgen.com/tools/distributions",

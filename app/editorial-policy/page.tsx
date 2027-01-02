@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import SectionHeading from "@/components/SectionHeading";
 import Reveal from "@/components/Reveal";
+import { OG_IMAGES } from "@/lib/seo";
 
 export const metadata: Metadata = {
-  openGraph: {
+  openGraph: { images: OG_IMAGES,
     title: "Editorial Policy | AstolixGen",
     description:
       "How AstolixGen publishes: who writes and reviews our articles and books, how facts are checked against cited sources, how AI is used, and how corrections are made.",
@@ -58,8 +59,8 @@ export default function EditorialPolicyPage() {
             <p className="mt-3 leading-relaxed text-slate-400">
               Articles, books and guides on this site are written by members
               of the AstolixGen team and reviewed by another member of the
-              team before publication. Articles and books are currently
-              credited to AstolixGen as a whole, not to an individual author.
+              team before publication. Articles carry an
+              author&apos;s name; books are credited to AstolixGen as a whole.
               If you want to know who is behind the company, the{" "}
               <a href="/about" className="text-accent underline underline-offset-4 hover:text-white">
                 About page

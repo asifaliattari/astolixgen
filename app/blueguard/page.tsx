@@ -5,9 +5,8 @@ import SectionHeading from "@/components/SectionHeading";
 
 export const metadata: Metadata = {
   alternates: { canonical: "https://astolixgen.com/blueguard" },
-  title: "BlueGuard AI — Intelligent Technology for Marine and Environmental Protection",
-  description:
-    "BlueGuard AI is an environmental technology initiative exploring how artificial intelligence, digital reporting, geospatial information and connected monitoring systems can support the detection, reporting and response to marine and environmental threats.",
+  title: { absolute: "BlueGuard AI: Oil Spill & Marine Pollution Monitoring" },
+  description: "BlueGuard AI maps possible oil slicks seen by satellite. See how it works, what is a prototype, what is still research, and where it is going.",
 };
 
 /** Status label colours: Implemented (sea), Prototype (accent), Research stage (violet), Future (slate). */

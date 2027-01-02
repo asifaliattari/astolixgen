@@ -2,11 +2,12 @@ import type { Metadata } from "next";
 import ToolShell from "@/components/career/ToolShell";
 import ToolGuide from "../ToolGuide";
 import { SampleMean } from "@/components/career/stats-averages";
+import { OG_IMAGES } from "@/lib/seo";
 
 export const metadata: Metadata = {
   title: "Free Sample Mean Calculator",
   description: "Calculate the mean of a sample, with the sum, count and standard error of the mean. Free, private, in your browser.",
-  openGraph: {
+  openGraph: { images: OG_IMAGES,
     title: "Free Sample Mean Calculator",
     description: "Calculate the mean of a sample, with the sum, count and standard error of the mean. Free, private, in your browser.",
     url: "https://astolixgen.com/tools/sample-mean",

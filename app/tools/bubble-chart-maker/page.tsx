@@ -2,11 +2,12 @@ import type { Metadata } from "next";
 import ToolShell from "@/components/career/ToolShell";
 import ToolGuide from "../ToolGuide";
 import { BubbleChartMaker } from "@/components/career/charts-xy";
+import { OG_IMAGES } from "@/lib/seo";
 
 export const metadata: Metadata = {
   title: "Free Bubble Chart Maker — X, Y & Size in One Chart",
   description: "Draw a bubble chart from your own data: x, y and size, with area-proportional bubbles. Free, private, in your browser.",
-  openGraph: {
+  openGraph: { images: OG_IMAGES,
     title: "Free Bubble Chart Maker — X, Y & Size in One Chart | AstolixGen",
     description: "Draw a bubble chart from your own data: x, y and size, with area-proportional bubbles. Free, private, in your browser.",
     url: "https://astolixgen.com/tools/bubble-chart-maker",

@@ -2,11 +2,12 @@ import type { Metadata } from "next";
 import ToolShell from "@/components/career/ToolShell";
 import ToolGuide from "../ToolGuide";
 import { ScatterChartMaker } from "@/components/career/charts-xy";
+import { OG_IMAGES } from "@/lib/seo";
 
 export const metadata: Metadata = {
   title: "Free Scatter Chart Maker — Trend Line & Correlation",
   description: "Draw a scatter chart from your own data: least-squares trend line, equation and Pearson r, step by step. Free, private, in your browser.",
-  openGraph: {
+  openGraph: { images: OG_IMAGES,
     title: "Free Scatter Chart Maker — Trend Line & Correlation | AstolixGen",
     description: "Draw a scatter chart from your own data: least-squares trend line, equation and Pearson r, step by step. Free, private, in your browser.",
     url: "https://astolixgen.com/tools/scatter-chart-maker",

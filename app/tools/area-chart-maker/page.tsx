@@ -2,11 +2,12 @@ import type { Metadata } from "next";
 import ToolShell from "@/components/career/ToolShell";
 import ToolGuide from "../ToolGuide";
 import { AreaChartMaker } from "@/components/career/charts-xy";
+import { OG_IMAGES } from "@/lib/seo";
 
 export const metadata: Metadata = {
   title: "Free Area Chart Maker — Stacked & Unstacked Areas",
   description: "Draw an area chart from your own data: stacked or unstacked areas, with exact values on hover. Free, private, in your browser.",
-  openGraph: {
+  openGraph: { images: OG_IMAGES,
     title: "Free Area Chart Maker — Stacked & Unstacked Areas | AstolixGen",
     description: "Draw an area chart from your own data: stacked or unstacked areas, with exact values on hover. Free, private, in your browser.",
     url: "https://astolixgen.com/tools/area-chart-maker",

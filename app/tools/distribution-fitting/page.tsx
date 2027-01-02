@@ -2,11 +2,12 @@ import type { Metadata } from "next";
 import ToolShell from "@/components/career/ToolShell";
 import ToolGuide from "../ToolGuide";
 import { DistributionFitting } from "@/components/career/dist-fitting";
+import { OG_IMAGES } from "@/lib/seo";
 
 export const metadata: Metadata = {
-  title: "Distribution Fitting — Fit Data to Normal, Exponential, Poisson & Lognormal",
+  title: { absolute: "Distribution Fitting — Fit Data to Normal, Exponential, Poisson & Lognormal" },
   description: "Fit your data to normal, exponential, Poisson and lognormal distributions by maximum likelihood, ranked by AIC and BIC with a KS goodness-of-fit test. Free, private, in your browser.",
-  openGraph: {
+  openGraph: { images: OG_IMAGES,
     title: "Distribution Fitting — Fit Data to Normal, Exponential, Poisson & Lognormal | AstolixGen",
     description: "Fit your data to normal, exponential, Poisson and lognormal distributions by maximum likelihood, ranked by AIC and BIC with a KS goodness-of-fit test. Free, private, in your browser.",
     url: "https://astolixgen.com/tools/distribution-fitting",

@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import Reveal from "@/components/Reveal";
 import { company } from "@/lib/data";
+import { OG_IMAGES } from "@/lib/seo";
 
 export const metadata: Metadata = {
-  openGraph: {
+  openGraph: { images: OG_IMAGES,
     title: "Privacy Policy | AstolixGen",
     description: "Privacy Policy of AstolixGen (astolixgen.com) — what data we collect, how we use cookies, Google AdSense advertising, and your rights.",
     url: "https://astolixgen.com/privacy",

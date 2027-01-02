@@ -2,11 +2,12 @@ import type { Metadata } from "next";
 import ToolShell from "@/components/career/ToolShell";
 import ToolGuide from "../ToolGuide";
 import { ViolinPlotMaker } from "@/components/career/charts-distribution";
+import { OG_IMAGES } from "@/lib/seo";
 
 export const metadata: Metadata = {
   title: "Free Violin Plot Maker — KDE Density with Box Plot",
   description: "Draw a violin plot from your own data — Gaussian KDE density with a box plot inside, Silverman bandwidth, step-by-step working. Free, private, in your browser.",
-  openGraph: {
+  openGraph: { images: OG_IMAGES,
     title: "Free Violin Plot Maker — KDE Density with Box Plot | AstolixGen",
     description: "Draw a violin plot from your own data — Gaussian KDE density with a box plot inside, Silverman bandwidth, step-by-step working. Free, private, in your browser.",
     url: "https://astolixgen.com/tools/violin-plot-maker",

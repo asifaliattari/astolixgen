@@ -2,11 +2,12 @@ import type { Metadata } from "next";
 import ToolShell from "@/components/career/ToolShell";
 import ToolGuide from "../ToolGuide";
 import { MeanAbsoluteDeviation } from "@/components/career/stats-relations";
+import { OG_IMAGES } from "@/lib/seo";
 
 export const metadata: Metadata = {
   title: "Free Mean Absolute Deviation Calculator",
   description: "Calculate the mean absolute deviation (average |x − mean|), with step-by-step working. Free, private, in your browser.",
-  openGraph: {
+  openGraph: { images: OG_IMAGES,
     title: "Free Mean Absolute Deviation Calculator",
     description: "Calculate the mean absolute deviation (average |x − mean|), with step-by-step working. Free, private, in your browser.",
     url: "https://astolixgen.com/tools/mean-absolute-deviation",

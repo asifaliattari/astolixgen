@@ -2,11 +2,12 @@ import type { Metadata } from "next";
 import ToolShell from "@/components/career/ToolShell";
 import ToolGuide from "../ToolGuide";
 import { TTable } from "@/components/career/dist-tables";
+import { OG_IMAGES } from "@/lib/seo";
 
 export const metadata: Metadata = {
   title: "t Table — Critical t Values by Degrees of Freedom",
   description: "Interactive t table: critical t values for any degrees of freedom and alpha, computed live from the same quantile function as the calculator. Free, private, in your browser.",
-  openGraph: {
+  openGraph: { images: OG_IMAGES,
     title: "t Table — Critical t Values by Degrees of Freedom | AstolixGen",
     description: "Interactive t table: critical t values for any degrees of freedom and alpha, computed live from the same quantile function as the calculator. Free, private, in your browser.",
     url: "https://astolixgen.com/tools/t-table",

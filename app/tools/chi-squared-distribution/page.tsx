@@ -3,11 +3,12 @@ import ToolShell from "@/components/career/ToolShell";
 import ToolGuide from "../ToolGuide";
 import { CHISQ_CONFIG } from "@/components/career/dist-continuous";
 import { ContinuousDistTool } from "@/components/career/dist-shared";
+import { OG_IMAGES } from "@/lib/seo";
 
 export const metadata: Metadata = {
-  title: "Chi-Squared Distribution Calculator — Probabilities & Quantiles",
+  title: { absolute: "Chi-Squared Distribution Calculator — Probabilities & Quantiles" },
   description: "Compute chi-squared probabilities and critical values for any degrees of freedom, with the curve and shaded tails. Free, private, in your browser.",
-  openGraph: {
+  openGraph: { images: OG_IMAGES,
     title: "Chi-Squared Distribution Calculator — Probabilities & Quantiles | AstolixGen",
     description: "Compute chi-squared probabilities and critical values for any degrees of freedom, with the curve and shaded tails. Free, private, in your browser.",
     url: "https://astolixgen.com/tools/chi-squared-distribution",

@@ -3,11 +3,12 @@ import ToolShell from "@/components/career/ToolShell";
 import ToolGuide from "../ToolGuide";
 import { EXP_CONFIG } from "@/components/career/dist-continuous";
 import { ContinuousDistTool } from "@/components/career/dist-shared";
+import { OG_IMAGES } from "@/lib/seo";
 
 export const metadata: Metadata = {
-  title: "Exponential Distribution Calculator — Probabilities & Quantiles",
+  title: { absolute: "Exponential Distribution Calculator — Probabilities & Quantiles" },
   description: "Compute exponential probabilities and quantiles for any rate, with the curve and the memoryless property. Free, private, in your browser.",
-  openGraph: {
+  openGraph: { images: OG_IMAGES,
     title: "Exponential Distribution Calculator — Probabilities & Quantiles | AstolixGen",
     description: "Compute exponential probabilities and quantiles for any rate, with the curve and the memoryless property. Free, private, in your browser.",
     url: "https://astolixgen.com/tools/exponential-distribution",

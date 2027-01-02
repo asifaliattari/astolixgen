@@ -3,11 +3,12 @@ import ToolShell from "@/components/career/ToolShell";
 import ToolGuide from "../ToolGuide";
 import { POISSON_CONFIG } from "@/components/career/dist-discrete";
 import { DiscreteDistTool } from "@/components/career/dist-shared";
+import { OG_IMAGES } from "@/lib/seo";
 
 export const metadata: Metadata = {
-  title: "Poisson Distribution Calculator — Probabilities for Rare Events",
+  title: { absolute: "Poisson Distribution Calculator — Probabilities for Rare Events" },
   description: "Compute Poisson probabilities P(X = k) and cumulative probabilities for any rate λ, with the PMF chart. Free, private, in your browser.",
-  openGraph: {
+  openGraph: { images: OG_IMAGES,
     title: "Poisson Distribution Calculator — Probabilities for Rare Events | AstolixGen",
     description: "Compute Poisson probabilities P(X = k) and cumulative probabilities for any rate λ, with the PMF chart. Free, private, in your browser.",
     url: "https://astolixgen.com/tools/poisson-distribution",

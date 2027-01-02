@@ -12,6 +12,7 @@ import {
   postCategory,
 } from "@/components/BlogList";
 import { posts } from "@/lib/data";
+import { OG_IMAGES } from "@/lib/seo";
 
 const CATEGORY_INTROS: Record<string, string> = {
   Climate:
@@ -41,7 +42,7 @@ export function generateMetadata({ params }: { params: { category: string } }): 
     alternates: { canonical: `https://astolixgen.com/blog/category/${params.category}` },
     title: `${category} articles`,
     description,
-    openGraph: {
+    openGraph: { images: OG_IMAGES,
       title: `${category} articles | AstolixGen`,
       description,
       url: `https://astolixgen.com/blog/category/${params.category}`,

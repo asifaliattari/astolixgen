@@ -7,6 +7,7 @@ import {
 } from "@/components/daily-tools/DailyTools";
 import { MathEquationEditor } from "@/components/daily-tools/MathEquationEditor";
 import { PdfEditor } from "@/components/daily-tools/PdfEditor";
+import { OG_IMAGES, metaDescription } from "@/lib/seo";
 
 const COMPONENTS: Record<string, () => React.JSX.Element> = {
   "image-resizer": ImageResizer,
@@ -32,8 +33,8 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   if (!tool) return {};
   return {
     title: `${tool.name} — Free Daily Tool`,
-    description: tool.lede,
-    openGraph: { title: `${tool.name} | AstolixGen`, description: tool.lede, url: `https://astolixgen.com/daily-tools/${slug}` },
+    description: metaDescription(tool.lede),
+    openGraph: { images: OG_IMAGES, title: `${tool.name} | AstolixGen`, description: tool.lede, url: `https://astolixgen.com/daily-tools/${slug}` },
     alternates: { canonical: `https://astolixgen.com/daily-tools/${slug}` },
   };
 }

@@ -5,7 +5,7 @@ import SectionHeading from "@/components/SectionHeading";
 
 export const metadata: Metadata = {
   alternates: { canonical: "https://astolixgen.com/solutions" },
-  title: "Solutions & Innovation — Ideas That Can Become Solutions | AstolixGen",
+  title: { absolute: "Climate Solutions: Cost, Feasibility and Limits | AstolixGen" },
   description:
     "Eight climate challenges and the solutions that address them — with feasibility, cost, limitations and an honest proven-or-experimental label for each.",
 };

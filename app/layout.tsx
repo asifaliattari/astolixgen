@@ -8,6 +8,7 @@ import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import ConsentManager from "@/components/ConsentManager";
 import { company } from "@/lib/data";
+import { OG_IMAGES } from "@/lib/seo";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -46,17 +47,15 @@ export const metadata: Metadata = {
     description:
       "We build intelligent digital systems that connect AI, automation, software and the physical world.",
     url: "https://astolixgen.com",
-    // Default OG image: the site logo (public/logo-128.png). Per-page images
-    // are set by pages that have an obvious image (blog articles, books,
-    // marine-pollution). Do not invent a branded card — no larger logo exists.
-    images: [{ url: "/logo-128.png", width: 128, height: 128, alt: "AstolixGen logo" }],
+    // Pages with their own image (articles, books) override this one.
+    images: OG_IMAGES,
   },
   twitter: {
-    card: "summary",
+    card: "summary_large_image",
     title: "AstolixGen — AI, Automation & Digital Solutions",
     description:
       "We build intelligent digital systems that connect AI, automation, software and the physical world.",
-    images: ["/logo-128.png"],
+    images: ["/og-default.png"],
   },
 };
 
@@ -70,6 +69,8 @@ const jsonLd = {
       "@type": "Organization",
       name: "AstolixGen",
       url: "https://astolixgen.com",
+      logo: "https://astolixgen.com/logo-128.png",
+      email: company.email,
       sameAs: [company.socials.linkedin, company.socials.github, company.socials.youtube],
     },
     {

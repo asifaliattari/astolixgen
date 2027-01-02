@@ -2,11 +2,12 @@ import type { Metadata } from "next";
 import ToolShell from "@/components/career/ToolShell";
 import ToolGuide from "../ToolGuide";
 import { CoefficientOfVariation } from "@/components/career/stats-averages";
+import { OG_IMAGES } from "@/lib/seo";
 
 export const metadata: Metadata = {
   title: "Free Coefficient of Variation Calculator",
   description: "Find the coefficient of variation (SD ÷ mean × 100) to compare the relative spread of data sets on different scales. Free, private, in your browser.",
-  openGraph: {
+  openGraph: { images: OG_IMAGES,
     title: "Free Coefficient of Variation Calculator",
     description: "Find the coefficient of variation (SD ÷ mean × 100) to compare the relative spread of data sets on different scales. Free, private, in your browser.",
     url: "https://astolixgen.com/tools/coefficient-of-variation",
